@@ -16,15 +16,15 @@
 在 PineaSDK 目录执行电脑回归。
 
 ```powershell
-python -IB -m unittest discover -s tests -p "test_navigation22.py" -v
+python -IB -m unittest discover -s tests -p "test_navigation.py" -v
 ```
 
-[电脑测试](../tests/test_navigation22.py) 覆盖 51 个应用的侧边输入、应用内部滑动、底边回桌面、拖动取消以及 49 个托管入口的读取流程。电脑测试使用模拟事件回调。
+[电脑测试](../tests/test_navigation.py) 覆盖 51 个应用的侧边输入、应用内部滑动、底边回桌面、拖动取消以及 49 个托管入口的读取流程。电脑测试使用模拟事件回调。
 
 在已安装的板上，从暂存的 PineaSDK 目录执行下列命令。
 
 ```sh
-python3 -IBu tests/navigation22.py --installed
+python3 -IBu tests/navigation_checks.py --installed
 ```
 
-[板端离线测试](../tests/navigation22.py) 加载已安装的 51 份 ARM64 动态库，调用真实的初始化、事件及关闭函数。它向左右边缘注入合成事件，检查撤销侧滑、根页退出，以及 21 个含有二级页、菜单或确认框的代表性应用。适配器、渲染、定时器和触摸输入均使用替身。测试不访问镜头、麦克风、外设、相册内容或云服务，也不验证这些硬件及业务功能。使用 `--candidate` 可在当前安装库上配合暂存的运行时和桌面导航代码做升级前检查。
+[板端离线测试](../tests/navigation_checks.py) 加载已安装的 51 份 ARM64 动态库，调用真实的初始化、事件及关闭函数。它向左右边缘注入合成事件，检查撤销侧滑、根页退出，以及 21 个含有二级页、菜单或确认框的代表性应用。适配器、渲染、定时器和触摸输入均使用替身。测试不访问镜头、麦克风、外设、相册内容或云服务，也不验证这些硬件及业务功能。使用 `--candidate` 可在当前安装库上配合暂存的运行时和桌面导航代码做升级前检查。

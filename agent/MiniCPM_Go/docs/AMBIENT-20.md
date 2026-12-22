@@ -27,11 +27,11 @@ OS04D10 的采集模式会影响视频输入和内存池布局，具体见 [Maix
 
 ## 如何复测
 
-在板端暂存根目录放置 `projects/MiniCPM_Go/app`、`projects/MiniCPM_Go/tests/ambient_ab20.py` 和 `desk/tools`。保持系统桌面空闲，启用本地或云端陪伴模式。在该暂存根目录执行以下命令。
+在板端暂存根目录放置 `projects/MiniCPM_Go/app`、`projects/MiniCPM_Go/tests/ambient_camera_benchmark.py` 和 `desk/tools`。保持系统桌面空闲，启用本地或云端陪伴模式。在该暂存根目录执行以下命令。
 
 ```sh
-python3 -IBu projects/MiniCPM_Go/tests/ambient_ab20.py --idle-camera base candidate candidate_arena
-python3 -IBu projects/MiniCPM_Go/tests/ambient_ab20.py --idle-camera quality_1440 quality_720 quality_1440
+python3 -IBu projects/MiniCPM_Go/tests/ambient_camera_benchmark.py --idle-camera base candidate candidate_arena
+python3 -IBu projects/MiniCPM_Go/tests/ambient_camera_benchmark.py --idle-camera quality_1440 quality_720 quality_1440
 ```
 
-[复测脚本](../tests/ambient_ab20.py) 暂停常驻识别并在退出时恢复。base 读取当前安装的版本，发布后如需复现原版对照应使用发布前的环境。第二行对比两种输入的汇总亮度、离散度、相邻像素对比度和极暗极亮比例，计算这些统计本身会占用 CPU，不能混入第一组性能比较。脚本不保存或上传采集画面和识别内容。
+[复测脚本](../tests/ambient_camera_benchmark.py) 暂停常驻识别并在退出时恢复。base 读取当前安装的版本，发布后如需复现原版对照应使用发布前的环境。第二行对比两种输入的汇总亮度、离散度、相邻像素对比度和极暗极亮比例，计算这些统计本身会占用 CPU，不能混入第一组性能比较。脚本不保存或上传采集画面和识别内容。

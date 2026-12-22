@@ -17,10 +17,10 @@
 | cgroup | CONFIG_CGROUPS=y。CONFIG_MEMCG、CONFIG_CGROUP_PIDS、CONFIG_CGROUP_SCHED 未设置。根控制器列表为空，服务目录缺少 memory.max 和 pids.max。配置的 80 MiB 和 10 个任务当前无内核保证 |
 | 进程隔离 | 升级前 MiniCPM Go 的一个进程已观察到 NoNewPrivs、Seccomp 过滤模式和不同于 PID 1 的挂载命名空间。状态服务仅观察到 NoNewPrivs。桌面组四个进程在该次快照中上述计数均为 0。升级后请使用本轮新采样数据 |
 
-[板端只读检查](../tools/kernel_audit26.py)只依赖 Python 标准库。在本板执行时不带参数，使用以下命令。
+[板端只读检查](../tools/kernel_audit.py)只依赖 Python 标准库。在本板执行时不带参数，使用以下命令。
 
 ```sh
-python3 -IB tools/kernel_audit26.py
+python3 -IB tools/kernel_audit.py
 ```
 
 输出不含文件内容、命令行、内核地址、磁盘序列号或进程名。对 /boot 仅检查表中五个已知路径的文件属性。空数组表示可读取且没有已知控制器，null 表示节点、值或权限不足以判断。模块计数来自 sysfs 的 initstate 文件，磁盘检查限定在 /soc/ko、/opt/ko、/opt/lib/modules、/usr/local/ko 和对应版本的 /lib/modules。服务统计取自服务组直接成员的进程主线程，无法证明每个线程、后代进程或每条过滤规则都符合预期。
@@ -57,7 +57,7 @@ python3 -IB tools/kernel_audit26.py
 set -euo pipefail
 : "${SDK:?}" "${KERNEL_ROOT:?}" "${BASE_CONFIG:?}"
 K="$SDK/kernel/linux/linux-4.19.125"
-AUDIT="$KERNEL_ROOT/tools/kernel_audit26.py"
+AUDIT="$KERNEL_ROOT/tools/kernel_audit.py"
 test -r "$BASE_CONFIG" && test -r "$K/init/Kconfig" && test -r "$AUDIT" || exit 2
 command -v aarch64-none-linux-gnu-gcc >/dev/null
 umask 077

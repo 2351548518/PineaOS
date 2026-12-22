@@ -27,10 +27,10 @@
 | 位置 | 职责 |
 |---|---|
 | [session.hpp](../native/agent/runtime/session.hpp) 和 [loop.hpp](../native/agent/runtime/loop.hpp) | 每次由模型根据目标和真实结果选择一个工具。执行后写回结果，重新计算可用工具。无真实终端执行回执时不会通过需要执行代码的目标。 |
-| [screen51.hpp](../native/agent/tools/screen51.hpp) 和 [operator51.py](../../../desktop/PineaDesk/app/operator51.py) | 绑定应用、窗口和画面版本。打开、读取、点控件、返回、回桌面、查看允许的截图。触屏接管或回执不明时停下。 |
+| [screen.hpp](../native/agent/tools/screen.hpp) 和 [screen_operator.py](../../../desktop/PineaDesk/app/screen_operator.py) | 绑定应用、窗口和画面版本。打开、读取、点控件、返回、回桌面、查看允许的截图。触屏接管或回执不明时停下。 |
 | [Rust 画布](../../../frameworks/PineaUI/src/canvas.rs) 和 [SDK](../../../frameworks/PineaSDK/src/lib.rs) | 从本次绘制中导出按钮、标题和选中状态。只在启用观察的页面记录控件。 |
-| [断点](../native/agent/runtime/checkpoint51.hpp) 和 [启动恢复](../native/agent/runtime/recover51.hpp) | 回执和游标同事务落盘。保留工作目录、工具历史与已用次数。已提交且已释放窗口的步骤可以续跑。悬而未决的点击、正在操作的窗口、撤权以及导出阶段都不自动重放。 |
-| [记忆](../app/memory/) 和 [技能](../skills/) | 两类数据分开管理。[上下文](../native/agent/context/context51.hpp)只检索当前会话明确共享的偏好，最多 4 项、共 480 个字符。技能先提供目录，模型按需加载正文。未共享的私人记录不会因此自动发送。 |
+| [断点](../native/agent/runtime/checkpoint.hpp) 和 [启动恢复](../native/agent/runtime/recover.hpp) | 回执和游标同事务落盘。保留工作目录、工具历史与已用次数。已提交且已释放窗口的步骤可以续跑。悬而未决的点击、正在操作的窗口、撤权以及导出阶段都不自动重放。 |
+| [记忆](../app/memory/) 和 [技能](../skills/) | 两类数据分开管理。[上下文](../native/agent/context/turn_context.hpp)只检索当前会话明确共享的偏好，最多 4 项、共 480 个字符。技能先提供目录，模型按需加载正文。未共享的私人记录不会因此自动发送。 |
 | [MCP 与 Cordis](MCP-51.md) | 本机 MCP 客户端和受限的 Node 服务通过套接字通信。插件按授权和工具结构筛选。仅安装了时长转换和测量摘要。 |
 
 原生任务单轮设有 96 步、88 次工具调用和 32 次续跑上限。默认每 8 步或约 37.5 秒在下一个安全点让出执行器。同一轮持有窗口时暂不切段，窗口租期约 23 秒，单个执行进程有超时保护。任务可以追问，回答要绑定原任务编号。收到 MAP 429 时，安全断点可延后重排，等待时间至少为 20 秒、60 秒，同一断点最多两次。应用仍在前台时只允许短时重试模型请求。没有完成回执时查看任务明细，避免重复执行。
@@ -54,7 +54,7 @@ ctl=/opt/pineacam/minicpm-go/goctl
 
 正常使用无需电脑。界面、O5 音频和部分兼容工具仍有 Python 代码，Cordis 按需启动 Node。原生桌面可执行文件也嵌入了 CPython。完整 Android 无障碍树、任意应用的自由坐标控制、所有 npm 包和远程 MCP 主机均未覆盖。
 
-电脑回归从 MiniCPM_Go 运行 `python -B tools/layout.py test -q tests`。PineaDesk 与 PineaSDK 各自运行 `python -B -m pytest -q tests`。板端 C++ 编译使用 [build_worker51.py](../tools/build_worker51.py)，一次只构建一个目标。可用内存不足时停止，保留旧文件。
+电脑回归从 MiniCPM_Go 运行 `python -B tools/layout.py test -q tests`。PineaDesk 与 PineaSDK 各自运行 `python -B -m pytest -q tests`。板端 C++ 编译使用 [build_worker.py](../tools/build_worker.py)，一次只构建一个目标。可用内存不足时停止，保留旧文件。
 
 ## 本机回退
 
@@ -62,8 +62,8 @@ ctl=/opt/pineacam/minicpm-go/goctl
 
 ```sh
 cd /root/pinea-v022-session/desk/qa48/mgo
-python3 -IB tools/release51.py --verify v51-kb2y_j8v
-python3 -IB tools/release51.py --restore v51-kb2y_j8v
+python3 -IB tools/release_screen_agent.py --verify v51-kb2y_j8v
+python3 -IB tools/release_screen_agent.py --restore v51-kb2y_j8v
 python3 -IB native/agent/mcp51/setup.py --disable
 ```
 
@@ -71,10 +71,10 @@ python3 -IB native/agent/mcp51/setup.py --disable
 
 ## 复查
 
-离线运行 `python -B tests/verify_agent51_evidence.py answer7 answer4` 可核验已保存的工具日志，无需联网或调用模型。测试从已安装的普通聊天页控件提交，模拟发送动作，用真实桌面进程核对页面。语音测试另行使用生成的音频。没有采集以往用户对话作为测试集。
+离线运行 `python -B tests/verify_context_evidence.py answer7 answer4` 可核验已保存的工具日志，无需联网或调用模型。测试从已安装的普通聊天页控件提交，模拟发送动作，用真实桌面进程核对页面。语音测试另行使用生成的音频。没有采集以往用户对话作为测试集。
 
 测试中遇到过错误的两分支连做、截图要求误判、模型重复加载同一技能，以及 HTTP 429。保留了[防重复与限流测试](qa51/safety51.log)和[窗口退出测试](qa51/loop51.log)。解决了这些具体问题，无法保证模型在所有自然语言表述下都选对分支。
 
 电脑端回归分别为 [MiniCPM Go](../build/windows51-last.log) 545 项通过、22 项跳过，[PineaDesk](../../../desktop/PineaDesk/build/windows51-final.log) 561 项通过、36 项跳过，[PineaSDK](../../../frameworks/PineaSDK/build/windows51-fixed.log) 96 项通过、1 项跳过。板端并行编译曾导致可用内存降至 8 MiB，终止冗余编译后恢复。新构建脚本限制并发，最近一次编译 Agent 时可用内存最低为 157 MiB。
 
-板上复测用 [qa51_live.py](../tests/qa51_live.py)。仅在已配对开发板、空闲桌面和无共享快照的测试会话中运行。它会消耗 MAP 额度并新增任务。运行目录是 `/root/pinea-v022-session/desk`。例如 `python3 -IBu qa48/mgo/tests/qa51_live.py --paid --case long` 会执行上面的三应用任务。`--case visual` 会向 MAP 发送实际跑分选择页。请先核对当前应用、会话和权限。
+板上复测用 [qa_live.py](../tests/qa_live.py)。仅在已配对开发板、空闲桌面和无共享快照的测试会话中运行。它会消耗 MAP 额度并新增任务。运行目录是 `/root/pinea-v022-session/desk`。例如 `python3 -IBu qa48/mgo/tests/qa_live.py --paid --case long` 会执行上面的三应用任务。`--case visual` 会向 MAP 发送实际跑分选择页。请先核对当前应用、会话和权限。

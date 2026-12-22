@@ -6,7 +6,7 @@
 
 > 打开跑分，记住最初选中的项目，试选 NPU 后再还原。如果最初选的是 CPU，就去设置看一下显示页再退回设置首页，否则去相册把排序反过来再复原。做完回桌面。
 
-[逐题结果与原始回执](qa53/验收记录.md) · [原生界面边界](UI53.md) · [控件接口](../../../desktop/PineaDesk/docs/OPERATOR-53.md) · [测试方法](QA-53.md)
+[逐题结果与原始回执](qa53/acceptance.md) · [原生界面边界](UI53.md) · [控件接口](../../../desktop/PineaDesk/docs/OPERATOR-53.md) · [测试方法](QA-53.md)
 
 ## 原生前台的实测范围
 
@@ -23,15 +23,15 @@
 
 ## Agent 如何处理条件与失败
 
-- [窗口接口](../native/agent/tools/screen51.hpp)与[控件解析](../native/agent/tools/navigation53.hpp)使用绑定的窗口、版本号、当前可用控件和中心位置。已选中、已失效、位置冲突或不在授权范围内的目标都不会被点按。未收到确定回执时停止，防止重复执行。
-- [桌面适配](../../../desktop/PineaDesk/app/operator51.py)等待视觉模型实际产出画面，再发布可点的暂停按钮。列表首屏为空时短暂等待其加载。此举避免把渲染出的初始标题当作模型已就绪的证据。
+- [窗口接口](../native/agent/tools/screen.hpp)与[控件解析](../native/agent/tools/navigation.hpp)使用绑定的窗口、版本号、当前可用控件和中心位置。已选中、已失效、位置冲突或不在授权范围内的目标都不会被点按。未收到确定回执时停止，防止重复执行。
+- [桌面适配](../../../desktop/PineaDesk/app/screen_operator.py)等待视觉模型实际产出画面，再发布可点的暂停按钮。列表首屏为空时短暂等待其加载。此举避免把渲染出的初始标题当作模型已就绪的证据。
 - 模型选择应用和动作。运行时在用户要求复原时记录初始选项、模式、排序、页码和暂停状态等值，阻止状态未恢复就直接退出。对能由互斥选项直接验证的等值条件，排除与实际高亮项冲突的分支。复杂条件仍靠模型判断。
 - [执行器](../native/agent/runtime/session.hpp)在跨应用条件任务完成后撤销工具。最后一轮只提交简化的公开回执给 MiniCPM5-2B 汇总，空回复最多重试一次。模型选择动作使用 MiniCPM-V-4.7-35B-A3B 的工具调用能力。本批次只传文本化控件，不传截图或相机帧。日常使用明确请求看图时，按页面策略开放遮罩图，跑分静态选择页可用完整界面。
-- [程序执行核对](../native/agent/tools/program53.hpp)使用命令参数、可见工作区脚本、退出码和超时状态。单独打印命令文字不构成运行脚本的证据。脚本改变会撤销旧结果。对能证明执行的命令语法取保守子集，建议用 `python3 main.py` 单独执行。此检查不验证程序算法是否正确。文件导出另行验证用户原话中的完整文件名与写入意图。
+- [程序执行核对](../native/agent/tools/program_tools.hpp)使用命令参数、可见工作区脚本、退出码和超时状态。单独打印命令文字不构成运行脚本的证据。脚本改变会撤销旧结果。对能证明执行的命令语法取保守子集，建议用 `python3 main.py` 单独执行。此检查不验证程序算法是否正确。文件导出另行验证用户原话中的完整文件名与写入意图。
 
 ## 测试口径
 
-[板端验收器](../tests/qa53_map.py)使用与正式执行器同源、启用测试隔离的编译版本。真实模型调用真实控件，任务数据库是临时的。限制工具范围为本次允许的窗口动作，关闭私人记忆、技能、截图上传等路径。模型看不到评分器与分支答案。没有把真实照片、语音、聊天、日志、亮度数值或模型识别结果发给云端。没有通过真实用户会话逐条手动输入或用实体麦克风说出这 54 句话。
+[板端验收器](../tests/qa_map_ui.py)使用与正式执行器同源、启用测试隔离的编译版本。真实模型调用真实控件，任务数据库是临时的。限制工具范围为本次允许的窗口动作，关闭私人记忆、技能、截图上传等路径。模型看不到评分器与分支答案。没有把真实照片、语音、聊天、日志、亮度数值或模型识别结果发给云端。没有通过真实用户会话逐条手动输入或用实体麦克风说出这 54 句话。
 
 - 单应用首轮 48/51。AI 检测器遭遇请求限流、人体姿态遗漏恢复、单目深度在首帧就绪前点按。三项修复或退避后复测通过。按每题最后一轮计算为 51/51，跨多个开发版本。
 - 条件任务首轮 1/3。开发期暴露过误选条件、翻页未复原、结束后继续调用工具及总结格式错误。最后两批共 9/9，每次有 8 个已确认的窗口事件。用时中位数 9.71 秒，范围 9.36 至 11.97 秒。
@@ -59,9 +59,9 @@
 电脑上在 MiniCPM_Go 目录执行以下命令。重算不会调用模型。
 
 ```powershell
-python -IB tests/verify_agent53_evidence.py
-python -IB tools/report53.py
-python -IB tests/test_qa53_goals.py
+python -IB tests/verify_ui_evidence.py
+python -IB tools/report_ui.py
+python -IB tests/test_qa_goals.py
 ```
 
 板端发布备份位于 `/root/minicpm-go-rollback/v53-60scj_it`。电脑备份 [backup53.zip](../build/system53/backup53.zip) 包含原程序和权限、摘要清单，不含会话和密钥。SHA-256 为 `bfaa629a66d64a974265260b7ac108ca4321309b5ffcfd16a968eb4938e7041f`。
@@ -70,12 +70,12 @@ python -IB tests/test_qa53_goals.py
 
 ```sh
 cd /root/pinea-v022-session/desk/qa48/mgo
-/usr/local/bin/python3 -IB tools/release53.py --verify v53-60scj_it
-/usr/local/bin/python3 -IB tools/activate_extensions52.py --verify
+/usr/local/bin/python3 -IB tools/release_ui.py --verify v53-60scj_it
+/usr/local/bin/python3 -IB tools/activate_extensions.py --verify
 ```
 
 如果需要恢复到上一个版本，先回到桌面并结束正在运行的任务。在同一目录执行以下命令。回退会恢复该版本的桌面和 Agent 程序，并移除本次新增的原生前台。
 
 ```sh
-/usr/local/bin/python3 -IB tools/release53.py --restore v53-60scj_it
+/usr/local/bin/python3 -IB tools/release_ui.py --restore v53-60scj_it
 ```

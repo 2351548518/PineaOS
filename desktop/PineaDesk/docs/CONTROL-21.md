@@ -14,7 +14,7 @@ Android 的[窗口焦点说明](https://developer.android.com/reference/android/
 
 ## 实现与边界
 
-* [C++ 会话管理器](../launcher/session_manager.cpp) 由 systemd 启动，在正常会话直接执行 [ARM64 前端](../native/frontend21.c)。[构建器](../native/compile21.py) 把 29 个桌面模块和 native_blit 通过 Cython 编译为内置模块。构建清单记录源文件、可执行文件与 libpython 的 SHA-256。
+* [C++ 会话管理器](../launcher/session_manager.cpp) 由 systemd 启动，在正常会话直接执行 [ARM64 前端](../native/frontend.c)。[构建器](../native/compile_frontend.py) 把 29 个桌面模块和 native_blit 通过 Cython 编译为内置模块。构建清单记录源文件、可执行文件与 libpython 的 SHA-256。
 * [Rust 手势与合成](../control_center/shade.rs) 根据按下位置决定本次触摸的归属，处理短拉、回拉、侧滑、速度、松手缓动和遮罩。面板和底层分别持有图像，拖动时只混合露出的区域。展开时保留应用最新帧，停止向显示层提交被完全遮挡的内容。
 * [控制中心](../app/shade.py) 只接管显示和输入。[桌面](../app/main.py) 继续处理应用消息、共享帧和确认应答。[设置与相册](../../../frameworks/PineaSDK/app/pinea_runtime.py) 在同一个页面实例上继续轮询，退出面板不会重建导航栈。面板内容按[分区缓存](../app/quick_panel.py)生成，设备状态定期更新。
 * 前端仍动态链接 CPython 3.13，依赖 MaixPy、Pillow 及部分 Python 对象。个别独立工作进程与异常恢复也使用 Python。前端当前没有实现完全去掉 Python 运行时。外部独占显示或绕过桌面的程序不经过这层输入路由。
@@ -24,7 +24,7 @@ Android 的[窗口焦点说明](https://developer.android.com/reference/android/
 
 性能和用例记录见本地测试数据（`control-21-results.json`）。事件由测试脚本注入板上触控接口，测试时桌面宠物暂停。测试只读取进程、帧计数和显示状态，不保存或上传照片、录音或应用画面。
 
-* [主回归](../tests/qa21_resume.py) 覆盖桌面、MiniCPM Go、跑分选择器、设置的设备信息二级页和相机预览。最终版本完成 1780 次显示检查，背光和显示提交计数未发现中断。对比窗口前后的进程启动时间、库映射和共享帧标识。设置页收起面板再侧滑一次仍在设置内。
+* [主回归](../tests/qa_resume.py) 覆盖桌面、MiniCPM Go、跑分选择器、设置的设备信息二级页和相机预览。最终版本完成 1780 次显示检查，背光和显示提交计数未发现中断。对比窗口前后的进程启动时间、库映射和共享帧标识。设置页收起面板再侧滑一次仍在设置内。
 * 相机启动时需等到驱动给出首个有效帧率。面板完全展开后的三段检查，分别收到 36、36、30 帧，VIN 为 24.02 Hz。三段的相机进程相同。没有实际拍照或录像。
 * [额外回归](../tests/rust_navigation.py) 覆盖分类、目标检测、手势分类、人体姿态、姿态解算和本地聊天，另在桌面第 4 页验证下拉再收起后仍在原页。其他应用共享同一条托管路径，尚未逐个真机复测。亮度、边缘冲突和触摸穿透用模拟屏幕和实板 Rust 动态库验证，没有改变设备亮度。
 * 主回归从松手到应用内面板展开状态为 110～115 ms，收起为 85～113 ms，包含设置页内快捷入口后的收起。测试按约 24 ms 间隔轮询。测量没有使用外置高速相机，不能给出物理触屏延迟或保证每一帧都无黑屏。
@@ -50,11 +50,11 @@ MiniCPM Go 和跑分单独按约 4 ms 间隔采样，显示控制器报告 59.27
 
 ```sh
 cd /root/pinea-v016-72e9/desk
-python3 -IBu tests/qa21_resume.py --idle-all
-python3 -IBu tests/qa14_paths.py --idle-shades
+python3 -IBu tests/qa_resume.py --idle-all
+python3 -IBu tests/qa_paths.py --idle-shades
 python3 -IBu tests/rust_navigation.py --idle-navigation --panels
 sleep 8
-python3 -IBu tests/idle20.py --idle
+python3 -IBu tests/idle_home.py --idle
 ```
 
 ## 重建与回退
@@ -62,24 +62,24 @@ python3 -IBu tests/idle20.py --idle
 电脑在 PineaDesk 目录使用本地已准备好的工具链。构建时使用 native/.cross21 内的 Cython、Zig、目标 Python 头文件与 libpython，Rust 构建使用相邻 PineaSDK 的交叉工具链。
 
 ```powershell
-python -IB native/test21.py
+python -IB native/test_native_frontend.py
 python -IB native/build.py
-python -IB native/compile21.py --jobs 5
+python -IB native/compile_frontend.py --jobs 5
 ```
 
 本板的暂存目录保留在 /root/pinea-v016-72e9/desk。发布需要同时暂存相同版本的桌面、会话管理器、前端和原生库，以及相邻 projects 目录下的 SDK 运行时和 Go 集成文件。不要单独替换运行中的前端文件。已备份到 /root/pineadesk-rollback。以下只读命令核对当前构建、四份快照、12 个文件及 SDK 切换顺序。
 
 ```sh
 cd /root/pinea-v016-72e9/desk
-python3 -IBu tools/publish21.py --check
-python3 -IBu tools/publish21.py --check-restore native21-yt3x00zw native21-cyknlm34 native21-mlpyhwa_ native21-15ywpbzb
+python3 -IBu tools/publish_frontend.py --check
+python3 -IBu tools/publish_frontend.py --check-restore native21-yt3x00zw native21-cyknlm34 native21-mlpyhwa_ native21-15ywpbzb
 ```
 
 若要撤销本轮全部变动，先让设备停留桌面，使用以下命令。脚本会重新核验版本，另存现有文件，切换 SDK，并重启一次图形服务。只有核验原始版本完全一致才可执行。若设备此后又更新过，请先核对最新快照。
 
 ```sh
 cd /root/pinea-v016-72e9/desk
-python3 -IBu tools/publish21.py --idle-restore native21-yt3x00zw native21-cyknlm34 native21-mlpyhwa_ native21-15ywpbzb
+python3 -IBu tools/publish_frontend.py --idle-restore native21-yt3x00zw native21-cyknlm34 native21-mlpyhwa_ native21-15ywpbzb
 ```
 
 本次仅验证回退计划，未实际回退最后安装的版本。

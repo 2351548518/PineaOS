@@ -4,7 +4,7 @@
 
 | 覆盖 | 节点来源 |
 | --- | --- |
-| 显示、触控、图层及背光 | [窗口输出](../../desktop/PineaDesk/window/window24.cpp)、[触控](../../desktop/PineaDesk/app/native_input.py)、[图层](../../desktop/PineaDesk/app/native_return.py)、[亮度](../../frameworks/PineaSDK/app/sdk_controls.py) |
+| 显示、触控、图层及背光 | [窗口输出](../../desktop/PineaDesk/window/window_surface.cpp)、[触控](../../desktop/PineaDesk/app/native_input.py)、[图层](../../desktop/PineaDesk/app/native_return.py)、[亮度](../../frameworks/PineaSDK/app/sdk_controls.py) |
 | MIPI、NPU、声卡、Wi-Fi、蓝牙 | [Agent 设备上下文](../../agent/MiniCPM_Go/native/agent/context/environment.hpp) |
 | ISP、NPU 时钟、串口 | [本地感知](../../agent/MiniCPM_Go/app/ambient/ambient_sensor.py)、[设置](../../apps/settings/src/settings.rs)、[热成像串口](../../apps/thermal160_camera/app/sensor_adapter.py) |
 | 电池、温度、CPU 时钟 | [电源与传感器](../../hardware/ax630c/power.rs) |

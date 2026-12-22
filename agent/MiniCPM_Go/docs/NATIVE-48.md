@@ -54,7 +54,7 @@ ctl=/opt/pineacam/minicpm-go/goctl
 
 ### SSH 下单独做的 G++ 实验
 
-[独立脚本](../tests/qa48_shell.sh) 在普通用户的 SSH 会话中用 `mktemp` 创建私有目录，生成 CSV 和 C++ 源码，直接调用系统 `g++` 编译，再用系统工具核对排序、去重、分组求和与失败退出。脚本结束时清理临时目录。[实测记录](qa48/shell.log)中 9 行输入筛出 7 行，去重后 6 行分成 3 组，合计 70，异常输入以退出码 7 结束且没有部分输出。编译用时 4780 毫秒，总耗时 4880 毫秒。
+[独立脚本](../tests/qa_shell.sh) 在普通用户的 SSH 会话中用 `mktemp` 创建私有目录，生成 CSV 和 C++ 源码，直接调用系统 `g++` 编译，再用系统工具核对排序、去重、分组求和与失败退出。脚本结束时清理临时目录。[实测记录](qa48/shell.log)中 9 行输入筛出 7 行，去重后 6 行分成 3 组，合计 70，异常输入以退出码 7 结束且没有部分输出。编译用时 4780 毫秒，总耗时 4880 毫秒。
 
 这项实验验证了板子的编译工具链和独立 SSH 环境。第 48 版的 `go_exec`、`goctl terminal` 和 `goctl run` 均未向模型开放 G++、任意 Shell 或 SSH 控制权。
 
@@ -78,10 +78,10 @@ ctl=/opt/pineacam/minicpm-go/goctl
 | 验收项 | 结果与证据 |
 | --- | --- |
 | 跨平台回归 | [Windows](qa48/windows.log) 520 通过、22 跳过，另有 58 条警告。跳过项在板端分为 [13 项平台相关测试](qa48/test-board48.log)和 [9 项原生终端测试](qa48/terminal-test.log)，两组均通过。 |
-| 本机执行 | [发布版测试](qa48/qa-release.log)覆盖 24 个场景、32 个任务、128 条步骤记录。36 次进程调用中位耗时 30.79 毫秒，P95 为 100.95 毫秒。测试含 64 步长链、超限、断点、询问、取消、文件与管线边界。另见[测试源码](../tests/qa48_local.py)。 |
+| 本机执行 | [发布版测试](qa48/qa-release.log)覆盖 24 个场景、32 个任务、128 条步骤记录。36 次进程调用中位耗时 30.79 毫秒，P95 为 100.95 毫秒。测试含 64 步长链、超限、断点、询问、取消、文件与管线边界。另见[测试源码](../tests/qa_local.py)。 |
 | 调度 | [调整前](qa48/queue-before.log)与[调整后](qa48/queue.log)各一次同类测试，本机任务完成从 394.95 降到 48.34 毫秒，终端任务从 354.78 降到 46.82 毫秒。最终 4 项完成、2 项取消，等待期间重启后没有重复执行。 |
 | 原生循环与隔离 | [循环测试](qa48/qa-loop.log)、[沙箱](qa48/sandbox-test.log)、[17 项写入意图断言](qa48/test-admission.log)、[记忆和技能边界](qa48/test-context.log)通过。[已安装 Lua](qa48/installed-lua.log)两次运算各带核对，共 4 步，179.31 毫秒。 |
-| MAP 联调 | [合成数据测试](../tests/qa48_map.py)共 7 类场景、8 次尝试、累计 26 次请求。[记录](qa48/conversation.log)中管线场景第一次在文件写入时因授权不明确被拒绝，后一次通过。7 类场景最终均有成功记录，不能解读为每次模型调用都能成功。 |
+| MAP 联调 | [合成数据测试](../tests/qa_map_tools.py)共 7 类场景、8 次尝试、累计 26 次请求。[记录](qa48/conversation.log)中管线场景第一次在文件写入时因授权不明确被拒绝，后一次通过。7 类场景最终均有成功记录，不能解读为每次模型调用都能成功。 |
 | 命令行与前台 | [goctl](qa48/goctl.log)记录本机 5 步 154.1 毫秒，终端 72.6 毫秒。[设置读回](qa48/read48.log)记录约 1.9 秒完成三步，亮度仍为 61%，返回桌面后进程号保持不变。 |
 | 空闲开销 | [服务快照](qa48/health-final.log)记录主服务 RSS 4920 kB、PSS 1925 kB、私有脏页 696 kB，采样时没有子进程。四个原生可执行程序均未直接链接 Python 库。该快照不含打开界面、语音处理或启动工作进程时的峰值。 |
 
@@ -95,13 +95,13 @@ ctl=/opt/pineacam/minicpm-go/goctl
 2. 在该板的 root SSH 会话里先做只读版本与健康检查。若校验失败，停止恢复，核对当前版本、备份和脚本来源。
 
 ```sh
-python3 -IB /root/pinea-v022-session/desk/qa48/mgo/tools/service_release48.py --check-restore native48-2ct3l9nt
+python3 -IB /root/pinea-v022-session/desk/qa48/mgo/tools/release_service_native.py --check-restore native48-2ct3l9nt
 ```
 
 3. 确认要退回旧版后，执行空闲恢复。脚本会再次检查桌面、任务、文件摘要及服务状态。完成后检查 `systemctl is-active minicpm-go.service`。
 
 ```sh
-python3 -IB /root/pinea-v022-session/desk/qa48/mgo/tools/service_release48.py --idle-restore native48-2ct3l9nt
+python3 -IB /root/pinea-v022-session/desk/qa48/mgo/tools/release_service_native.py --idle-restore native48-2ct3l9nt
 ```
 
-脚本及检查逻辑见 [service_release48.py](../tools/service_release48.py) 和 [service_release25.py](../tools/service_release25.py)。不要使用 Python 的 `-O` 模式运行，因为恢复依赖断言校验。
+脚本及检查逻辑见 [release_service_native.py](../tools/release_service_native.py) 和 [release_service_isolation.py](../tools/release_service_isolation.py)。不要使用 Python 的 `-O` 模式运行，因为恢复依赖断言校验。

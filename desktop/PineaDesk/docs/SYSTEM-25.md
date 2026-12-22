@@ -16,11 +16,11 @@
 
 ## 已修复
 
-1. **应用失败与控制中心**。错误提示出现前先解除硬件或软件遮罩。设置、相册 SDK 调用异常后重新绑定原应用，保证收起面板返回正确页面。错误提示不再引导用户长按进入已移除的入口。[回归用例](../tests/test_recovery25.py)用模拟故障验证，未强杀真实前台进程。
-2. **长拖动与相机**。先非阻塞读取排队心跳，再决定是否超时。过期手势和旧预览不再重放。空队列超时、实际断连和错误报文仍立即报错。真机[连续拖动 8.5 秒](../tests/qa25_drag.py)，陪伴进程、启动时间与媒体租约均保持不变。旧兼容路径重新打开触屏时也会重新获取输入文件描述符。
-3. **控制中心首次出现延迟**。原来直接扫描 2.34 MiB 无缓存双页，显存获取和完整透明检查为 105.89、110.22、106.48 毫秒。改为每次连续复制 4 KiB 到缓存后归并，实测 30.59、29.03、27.75 毫秒。检查覆盖双页的每个像素，包括边界及非零 RGB 残留，图层被占用时继续回退。详见[图层代码](../window/window24.cpp)。
+1. **应用失败与控制中心**。错误提示出现前先解除硬件或软件遮罩。设置、相册 SDK 调用异常后重新绑定原应用，保证收起面板返回正确页面。错误提示不再引导用户长按进入已移除的入口。[回归用例](../tests/test_recovery.py)用模拟故障验证，未强杀真实前台进程。
+2. **长拖动与相机**。先非阻塞读取排队心跳，再决定是否超时。过期手势和旧预览不再重放。空队列超时、实际断连和错误报文仍立即报错。真机[连续拖动 8.5 秒](../tests/qa_drag.py)，陪伴进程、启动时间与媒体租约均保持不变。旧兼容路径重新打开触屏时也会重新获取输入文件描述符。
+3. **控制中心首次出现延迟**。原来直接扫描 2.34 MiB 无缓存双页，显存获取和完整透明检查为 105.89、110.22、106.48 毫秒。改为每次连续复制 4 KiB 到缓存后归并，实测 30.59、29.03、27.75 毫秒。检查覆盖双页的每个像素，包括边界及非零 RGB 残留，图层被占用时继续回退。详见[图层代码](../window/window_surface.cpp)。
 4. **后台恢复**。已修复 MiniCPM Go 调度器异常返回成功、第二实例修改任务状态、中断任务缺少消息、异常与取消后的私有临时输入残留。测试用独立数据库、合成文件及本地回环端口，原版有 6 个检查失败，新版 11 项全部通过。未清扫既有用户文件。
-5. **基础系统**。原来 /etc/hosts 仅含一个换行符，权限 0600 导致解析服务报过 4 次访问错误。备份后改为 0644，未改文件内容。验证了两个低权限账号可读并用系统解析器查询 localhost。USB 网络脚本原先使用默认的 235 个租约，实际地址池从 100 到 200 共 101 个。已在[受版本校验的配置生成函数](../../../system/init/boot25.py)中明确为 101。用模拟网段核验两路生成结果及 bash 语法。当前连接未重建，需下次自然启动再确认启动日志。
+5. **基础系统**。原来 /etc/hosts 仅含一个换行符，权限 0600 导致解析服务报过 4 次访问错误。备份后改为 0644，未改文件内容。验证了两个低权限账号可读并用系统解析器查询 localhost。USB 网络脚本原先使用默认的 235 个租约，实际地址池从 100 到 200 共 101 个。已在[受版本校验的配置生成函数](../../../system/init/boot_checks.py)中明确为 101。用模拟网段核验两路生成结果及 bash 语法。当前连接未重建，需下次自然启动再确认启动日志。
 6. **构建与测试**。修复同一应用 ID 被重复调度并发写同一构建目标。旧版兼容测试隔离板上已安装的 SDK，另测已安装情况。翻页测试只等待前一个测试释放的宠物资源重新就绪，用户触摸仍立即中止。计时测试把主画面提交和覆盖层翻页分开记录。
 
 ## 板上验收
@@ -36,7 +36,7 @@
 
 ### 控制中心首次提交
 
-[记录脚本](../tests/qa14_paths.py)从按下起计时，计入触摸移动到识别阈值的时间。第一组已更新桌面故障恢复逻辑，第二组额外更换显存读取方式。计数器变化只表示软件提交成功，未使用光学仪器验证像素显示或测量触摸到发光延迟。
+[记录脚本](../tests/qa_paths.py)从按下起计时，计入触摸移动到识别阈值的时间。第一组已更新桌面故障恢复逻辑，第二组额外更换显存读取方式。计数器变化只表示软件提交成功，未使用光学仪器验证像素显示或测量触摸到发光延迟。
 
 | 操作 | 原检查耗时下的首帧 | 分块检查后的首帧 |
 |---|---:|---:|
@@ -55,7 +55,7 @@
 
 ## 优先改进项
 
-1. **资源限制未生效**。本机 /proc/config.gz 明确显示 CONFIG_MEMCG、CONFIG_CGROUP_PIDS 和 CONFIG_CGROUP_SCHED 未设置。根 cgroup.controllers 为空，服务组没有 memory.max、pids.max。配置的 80 MiB 和 10 任务上限不能作为实际隔离保证。参见 [Linux cgroup v2 文档](https://docs.kernel.org/admin-guide/cgroup-v2.html)。[巡检脚本](../tests/system25.py)会同时记录配置值和实际控制器。建议先在保留救援启动的内核副本中启用相应控制器，实测模型、音频和插件进程树的峰值后再决定配额。未更换当前内核，未用地址空间上限替代物理内存限制。
+1. **资源限制未生效**。本机 /proc/config.gz 明确显示 CONFIG_MEMCG、CONFIG_CGROUP_PIDS 和 CONFIG_CGROUP_SCHED 未设置。根 cgroup.controllers 为空，服务组没有 memory.max、pids.max。配置的 80 MiB 和 10 任务上限不能作为实际隔离保证。参见 [Linux cgroup v2 文档](https://docs.kernel.org/admin-guide/cgroup-v2.html)。[巡检脚本](../tests/system_health.py)会同时记录配置值和实际控制器。建议先在保留救援启动的内核副本中启用相应控制器，实测模型、音频和插件进程树的峰值后再决定配额。未更换当前内核，未用地址空间上限替代物理内存限制。
 2. **权限边界**。桌面、部分应用和相机进程仍使用 root。检查了主要部署目录下 189 个 Python、动态库和脚本文件，未发现不是 root 所有或允许组和其他用户写入的普通文件。文件完整性不能代替进程隔离。建议优先把联网、插件和文件访问移到低权限服务，只有设备代理持有必要硬件权限。
 3. **故障恢复**。桌面可以处理进程退出，还需要单独检测假死。先采集事件循环心跳、最近一次帧提交时间、前台状态和退出原因，设置硬件交接豁免，验证无误后再接入 watchdog。强杀期间若驱动保留覆盖层，仍存在残留风险，当前不会强行擦除陌生画面。后台 HTTP 与定时调度需要分离慢连接读写。
 4. **维护成本**。19 个 Rust 项目直接引用同级项目中的源文件，桌面与 SDK 中也有多份应用清单。建议将共享代码逐批迁到 PineaSDK，从统一清单生成入口、能力和版本校验表，保留独立项目和单独构建。
@@ -65,29 +65,29 @@
 板上进入 `/root/pinea-v022-session/desk`。以下检查命令用于已配对的当前板子。巡检须在首页运行，只读取统计和本地接口，不会拉起应用。最后四项分别校验当前桌面、两次桌面更新、MiniCPM Go 服务和启动项的快照及发布文件。
 
 ```sh
-python3 -IBu tests/system25.py 15
-python3 -IBu tests/qa25_render.py
-python3 -IBu ../projects/PineaSDK/tests/navigation22.py --installed
-python3 -IBu tools/publish25.py --check
-python3 -IBu tools/publish25.py --check-restore recovery25-_ff39uep recovery25-1tsrbapi
-python3 -IBu ../projects/MiniCPM_Go/tools/service_release25.py --check-restore service25-dtg31g_0
-python3 -IBu tools/boot25.py --verify boot25-ztc5z4km
+python3 -IBu tests/system_health.py 15
+python3 -IBu tests/qa_render.py
+python3 -IBu ../projects/PineaSDK/tests/navigation_checks.py --installed
+python3 -IBu tools/publish_session.py --check
+python3 -IBu tools/publish_session.py --check-restore recovery25-_ff39uep recovery25-1tsrbapi
+python3 -IBu ../projects/MiniCPM_Go/tools/release_service_isolation.py --check-restore service25-dtg31g_0
+python3 -IBu tools/boot_checks.py --verify boot25-ztc5z4km
 ```
 
 需要回退时按组件分别执行。图形和后台恢复只在桌面空闲时运行，后台使用维护上下文临时让出陪伴镜头。命令会重启对应的服务。最后一条会重新引入原来的 hosts 访问问题和 USB 租约告警，仅在需要恢复原文件时使用。
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish25.py --idle-restore recovery25-_ff39uep recovery25-1tsrbapi
+python3 -IBu tools/publish_session.py --idle-restore recovery25-_ff39uep recovery25-1tsrbapi
 python3 -IBu - <<'PY'
 import subprocess,sys
 sys.path.insert(0,"tools")
 from verify_buddy import maintenance
 with maintenance():
-    subprocess.run([sys.executable,"-IBu","../projects/MiniCPM_Go/tools/service_release25.py",
+    subprocess.run([sys.executable,"-IBu","../projects/MiniCPM_Go/tools/release_service_isolation.py",
                     "--idle-restore","service25-dtg31g_0"],check=True)
 PY
-python3 -IBu tools/boot25.py --restore boot25-ztc5z4km
+python3 -IBu tools/boot_checks.py --restore boot25-ztc5z4km
 ```
 
 没有执行刷机或冷启动。本轮未完整验收真实云端账户、音频通话、跨网连接、第三方商店、专用外设、传感器识别精度或多日稳定性。没有把代码完整性、离屏绘制及导航覆盖计为实际业务全覆盖。

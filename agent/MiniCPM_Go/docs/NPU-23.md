@@ -23,4 +23,4 @@
 
 - 保留手势优先、每轮至多一项低频任务。记录取帧、掌检、关键点、人脸、物品、预览各阶段的墙钟时间和线程 CPU。若超出 50 毫秒，先延后低频任务并限制连续延期，避免人脸跟踪超出 850 毫秒。已确认的挥手应立即发给桌面。[MaixPy 双缓冲](https://wiki.sipeed.com/maixpy/doc/zh/vision/dual_buff.html) 返回上次结果，低频模型会额外延迟一个调用周期。
 - 只有取得 [帧序号和 PTS](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_global_type.h#L312-L329) 且校准时间单位、时钟来源和采样位置后，才用它们估算帧龄。20 Hz 是调用目标，不能证明每轮都拿到最新画面。
-- 用 [同机对照脚本](../tests/ambient_ab20.py) 分别测预览开关、无人、单手、多手，固定照度和曝光模式，交替重复基线与候选。报告 P95、最大间隔、超时、CPU、PSS 和释放后的 CMM 残留。[回放脚本](../tests/ambient_wave_samples.py) 覆盖六组往返和四组反例，另需核验随机起手时刻、丢帧和不同照度。全程只保留统计值。
+- 用 [同机对照脚本](../tests/ambient_camera_benchmark.py) 分别测预览开关、无人、单手、多手，固定照度和曝光模式，交替重复基线与候选。报告 P95、最大间隔、超时、CPU、PSS 和释放后的 CMM 残留。[回放脚本](../tests/ambient_wave_samples.py) 覆盖六组往返和四组反例，另需核验随机起手时刻、丢帧和不同照度。全程只保留统计值。

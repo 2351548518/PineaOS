@@ -6,7 +6,7 @@
 | --- | --- |
 | 桌面和对话图标 | [icons](icons/) |
 | 桌面图标渐变和控制中心风景颜色 | [themes](themes/palette.toml)、[wallpapers](wallpapers/palette.toml) |
-| 设置文字蒙版生成器 | [fonts/menu58.py](fonts/menu58.py) |
+| 设置文字蒙版生成器 | [fonts/menu_masks.py](fonts/menu_masks.py) |
 | 宠物动作与帧格式 | [PineaPet](../frameworks/PineaPet/buddy_cat.py)、[pets](pets/) |
 | 本地参考音频格式 | [sounds/voice.toml](sounds/voice.toml) |
 

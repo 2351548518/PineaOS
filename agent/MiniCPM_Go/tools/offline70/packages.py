@@ -11,7 +11,7 @@ from cross import CACHE, ROOT
 
 here = CACHE / "emulation"
 sys.path.insert(0, str(ROOT.parents[1] / "system/kernel/tools"))
-from kernel29_inputs import JAMMY, BASE as DEFAULT_BASE
+from kernel_inputs import JAMMY, BASE as DEFAULT_BASE
 
 BASE = Path(os.getenv("PINEA_QEMU_CACHE", DEFAULT_BASE)).resolve()
 

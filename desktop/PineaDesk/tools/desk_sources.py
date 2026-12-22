@@ -1,15 +1,41 @@
 """Map checkout sources to the flat module names of the display client."""
+from io import BytesIO
 from pathlib import Path
+import tokenize
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = {"system_bar.py": "status_bar/system_bar.py"}
 BRIDGE = b"# PineaDesk source bridge."
 
 
+def published_name(name):
+    """Preserve the Python module ABI shared with already installed SDK clients."""
+    return "operator51.py" if name == "screen_operator.py" else name
+
+
+def published_bytes(path):
+    """Translate import identifiers only. Preserve strings, comments and line numbers."""
+    data = path.read_bytes()
+    if path.name not in ("agent_bridge.py", "session.py"):
+        return data
+    tokens = []
+    for token in tokenize.tokenize(BytesIO(data).readline):
+        if token.type == tokenize.NAME and token.string == "screen_operator":
+            token = token._replace(string="operator51")
+        tokens.append(token)
+    return tokenize.untokenize(tokens)
+
+
 def app_source(name, root=ROOT):
     if not name or Path(name).name != name or name in (".", "..") or any(c in name for c in "/\\:"):
         raise ValueError("Expected one release filename")
     path = root / "app" / name
+    if name == "operator51.py":
+        source = path.with_name("screen_operator.py")
+        if source.exists():
+            if path.exists() or path.is_symlink():
+                raise ValueError("Duplicate screen operator")
+            path = source
     if name in MODULES:
         if path.resolve(strict=True) != path:
             raise ValueError("Invalid module path")
@@ -31,13 +57,13 @@ NATIVE = {
     "settings_vo.cpp": "../../hardware/display",
     "pineadesk.hpp": "../../hardware/display",
     "session_manager.cpp": "launcher",
-    "wm26.h": "window",
-    "wm26.cpp": "window",
-    "wm_status26.cpp": "window",
-    "window24.cpp": "window",
-    "shell22.rs": "gestures",
+    "window_manager.h": "window",
+    "window_manager.cpp": "window",
+    "window_status.cpp": "window",
+    "window_surface.cpp": "window",
+    "shell_gestures.rs": "gestures",
     "shade.rs": "control_center",
-    "layers22.rs": "compositor",
+    "layers.rs": "compositor",
     "blit.rs": "compositor",
 }
 

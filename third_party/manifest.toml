@@ -32,7 +32,7 @@ evidence = ["agent/MiniCPM_Go/app/voice/protocol.py", "websockets"]
 source = "https://pypi.org/project/zstandard/"
 ci = "0.25.0"
 usage = "内核测试输入解压"
-evidence = ["system/kernel/tools/kernel29_vm.py", "zstandard"]
+evidence = ["system/kernel/tools/kernel_vm.py", "zstandard"]
 
 [python.requests]
 source = "https://pypi.org/project/requests/"
@@ -57,7 +57,7 @@ evidence = ["agent/MiniCPM_Go/tools/board.py", "paramiko"]
 [python.pytest]
 source = "https://pypi.org/project/pytest/"
 usage = "独立回归套件"
-evidence = ["agent/MiniCPM_Go/tests/test_pet57.py", "pytest"]
+evidence = ["agent/MiniCPM_Go/tests/test_pet_interaction.py", "pytest"]
 
 [python.websocket-client]
 source = "https://pypi.org/project/websocket-client/"
@@ -67,12 +67,12 @@ evidence = ["agent/MiniCPM_Go/tests/community_browser.py", "websocket"]
 [python.kconfiglib]
 source = "https://pypi.org/project/kconfiglib/"
 usage = "离线内核配置检查"
-evidence = ["system/kernel/tools/kernel27_probe.py", "kconfiglib"]
+evidence = ["system/kernel/tools/kernel_probe.py", "kconfiglib"]
 
 [python.pyelftools]
 source = "https://pypi.org/project/pyelftools/"
 usage = "ARM64 ELF 检查"
-evidence = ["system/kernel/tools/kernel29_abi.py", "elftools"]
+evidence = ["system/kernel/tools/kernel_abi.py", "elftools"]
 
 [component.rust]
 source = "https://www.rust-lang.org"
@@ -82,17 +82,17 @@ evidence = ["frameworks/PineaSDK/build.py", "rustc"]
 [component.zig]
 source = "https://ziglang.org"
 usage = "桌面与 Agent 的 C/C++ 交叉编译"
-evidence = ["desktop/PineaDesk/native/compile21.py", "ziglang"]
+evidence = ["desktop/PineaDesk/native/compile_frontend.py", "ziglang"]
 
 [component.qemu]
 source = "https://www.qemu.org"
 usage = "离线内核和 ABI 仿真"
-evidence = ["system/kernel/tools/kernel29_vm.py", "prepare_qemu"]
+evidence = ["system/kernel/tools/kernel_vm.py", "prepare_qemu"]
 
 [component.python]
 source = "https://www.python.org"
 usage = "CPython 宿主与 Python 设备适配"
-evidence = ["desktop/PineaDesk/native/frontend21.c", "Python.h"]
+evidence = ["desktop/PineaDesk/native/frontend.c", "Python.h"]
 
 [component.icu]
 source = "https://icu.unicode.org"
@@ -132,12 +132,12 @@ evidence = ["apps/camera/app/capture_adapter.py", "ffmpeg"]
 [component.zlib]
 source = "https://zlib.net"
 usage = "桌面图块压缩"
-evidence = ["desktop/PineaDesk/native/tiles29.c", "zlib.h"]
+evidence = ["desktop/PineaDesk/native/tiles.c", "zlib.h"]
 
 [component.libdrm]
 source = "https://gitlab.freedesktop.org/mesa/drm"
 usage = "显示平面诊断"
-evidence = ["desktop/PineaDesk/tools/planes24.c", "xf86drm.h"]
+evidence = ["desktop/PineaDesk/tools/planes.c", "xf86drm.h"]
 
 [component.bluez]
 source = "https://www.bluez.org"
@@ -217,8 +217,8 @@ sha256 = "628de0b4b3b7873ca1cb6c7c9a16c42e69a04084e11168a39ade2fbcfb5487a2"
 generator = "frameworks/PineaSDK/tools/pinyin_index.py"
 sha256 = "f9d9e946e02cd9e9a1d8b54e05af337d1822a2cfb758ea9c2baa57324554327c"
 
-[generated."apps/settings/src/menu58.bin"]
-generator = "apps/settings/tools/menu58.py"
+[generated."apps/settings/src/menu_masks.bin"]
+generator = "apps/settings/tools/menu_masks.py"
 sha256 = "22809213db6537689eb8930f3f3d955ea1fd217644d47c9240353a3d1b30318c"
 
 [local]

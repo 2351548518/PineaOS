@@ -16,7 +16,7 @@ python -B build.py --test --bundle
 
 构建产物为 ARM64 应用库 `build/libapp.so`、板端 Linux 测试程序 `build/tests` 和独立更新包 `build/benchmark.zip`。更新包需要板端已安装的 PineaSDK 16。可加 `--release` 启用 ThinLTO。构建只在电脑上生成文件，不会自动安装或运行板端测试。
 
-电脑可运行 `python -B tests/test_benchmark_adapter16.py` 做模拟测试。详见[指标定义、温度限制及短测方法](PORT.md)。[硬件短测脚本](tests/smoke.py) 会运行实际负载。
+电脑可运行 `python -B tests/test_benchmark_adapter.py` 做模拟测试。详见[指标定义、温度限制及短测方法](PORT.md)。[硬件短测脚本](tests/smoke.py) 会运行实际负载。
 
 ## 原版备份
 

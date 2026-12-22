@@ -38,17 +38,17 @@ Windows 上使用已启用的 WHPX 和[便携 QEMU](https://qemu.weilnetz.de/w64
 使用 64 位 Windows、可用的 WHPX、已安装的 7-Zip 和 Python 3.12，Python 需要当前环境内的 zstandard 0.23.0。进入仓库的 system/kernel 目录执行。完整离线包解到新的空目录即可用同样的相对路径。首次在新目录解包 QEMU 时，若 7z.exe 不在 PATH，给第一条命令附加 --sevenzip 和已有 7z.exe 的绝对路径。
 
 ~~~powershell
-python -IB tools/kernel29_inputs.py
-python -IB tools/kernel29_vm.py test
-python -IB tools/kernel29_vm.py pids
-python -IB tools/kernel29_check.py pids
-python -IB tests/test_kernel29.py -v
-python -IB tools/kernel29_bundle.py pids --full
+python -IB tools/kernel_inputs.py
+python -IB tools/kernel_vm.py test
+python -IB tools/kernel_vm.py pids
+python -IB tools/kernel_check.py pids
+python -IB tests/test_kernel.py -v
+python -IB tools/kernel_bundle.py pids --full
 ~~~
 
-脚本默认禁用下载。仅在明确给 kernel29_inputs.py 传入 --fetch 时才请求公开的软件包和 SDK 文件。先前 [KERNEL-27](KERNEL-27.md) 的源码、配置、探针日志、Python wheel 及本机驱动备份仍需保留在原路径。完整包将这些输入一并封装，仅供本地使用。简版不带 --full，保留核查结果、输入摘要和脚本。两种包均在生成后回读并逐文件校验 SHA-256。
+脚本默认禁用下载。仅在明确给 kernel_inputs.py 传入 --fetch 时才请求公开的软件包和 SDK 文件。先前 [KERNEL-27](KERNEL-27.md) 的源码、配置、探针日志、Python wheel 及本机驱动备份仍需保留在原路径。完整包将这些输入一并封装，仅供本地使用。简版不带 --full，保留核查结果、输入摘要和脚本。两种包均在生成后回读并逐文件校验 SHA-256。
 
-结果文件 build/kernel29/pids.raw 的实际格式为带尾部填充的 tar。文件内含编译产物、四档配置、探针、符号表和日志。该文件没有分区表。kernel29_check.py 检查白名单、串口确认、数据哈希、ARM64 魔数、内核版本、镜像中嵌入的 IKCONFIG 与控制器符号、ABI 计数和模块依赖。任何额外的元数据差异、导入缺失或导出冲突都会阻止通过复核。生成的 pids.json 始终明确标记 boot_tested 和 flash_approved 为 false。
+结果文件 build/kernel29/pids.raw 的实际格式为带尾部填充的 tar。文件内含编译产物、四档配置、探针、符号表和日志。该文件没有分区表。kernel_check.py 检查白名单、串口确认、数据哈希、ARM64 魔数、内核版本、镜像中嵌入的 IKCONFIG 与控制器符号、ABI 计数和模块依赖。任何额外的元数据差异、导入缺失或导出冲突都会阻止通过复核。生成的 pids.json 始终明确标记 boot_tested 和 flash_approved 为 false。
 
 ## 仍缺少的验证
 
@@ -56,7 +56,7 @@ python -IB tools/kernel29_bundle.py pids --full
 
 ## 驱动布局的额外实测
 
-用 [kernel29_layout.py](../tools/kernel29_layout.py) 只读解析备份 .ko 中的 DWARF 类型定义，交叉比较 原始数据（`../build/kernel29/driver-layout.json`）。每种结构选取第一个有完整大小的定义，不把未定义或缺少调试信息当作匹配。共 6 个模块保留了可比信息，余下 22 个 AX 模块没有可比的 .debug_info。无证据证明后者的访问偏移安全。
+用 [kernel_layout.py](../tools/kernel_layout.py) 只读解析备份 .ko 中的 DWARF 类型定义，交叉比较 原始数据（`../build/kernel29/driver-layout.json`）。每种结构选取第一个有完整大小的定义，不把未定义或缺少调试信息当作匹配。共 6 个模块保留了可比信息，余下 22 个 AX 模块没有可比的 .debug_info。无证据证明后者的访问偏移安全。
 
 | 构建配置 | 与原版驱动中已知类型不同的模块数 | 主要差异 |
 |---|---:|---|
@@ -74,7 +74,7 @@ python -IB tools/kernel29_bundle.py pids --full
 附加核验命令使用当前项目目录中的脚本和 27 版备份。
 
 ~~~powershell
-python -IB tools/kernel29_layout.py
+python -IB tools/kernel_layout.py
 ~~~
 
 ## 从完整离线包独立复现

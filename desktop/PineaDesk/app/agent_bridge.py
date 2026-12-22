@@ -217,11 +217,11 @@ def go_offer(client,blocked):
         raw=_read(stamp)
         packet=json.loads(raw.decode("utf8"),object_pairs_hook=_fields)
         if "owner" in packet:
-            import operator51
-            r=operator51.parse51(raw)
+            import screen_operator
+            r=screen_operator.parse51(raw)
             if r["op"]=="check_photo":
                 _consumed=stamp
-                operator51.check_photo(r)
+                screen_operator.check_photo(r)
                 return False
             if r["op"] not in ("open","open_photo") or r["owner"]!=r["tag"] or r["rev"]:
                 return False
@@ -316,7 +316,7 @@ def poll(host):
     try:
         raw = _read(stamp)
         if b'"owner"' in raw:
-            from operator51 import dispatch
+            from screen_operator import dispatch
             return dispatch(host,raw,stamp)
         tag, start, steps = _parse(raw, time.monotonic())
         run=scoped(json.loads(raw.decode("utf8")))

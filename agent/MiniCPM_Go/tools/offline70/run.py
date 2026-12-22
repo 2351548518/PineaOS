@@ -11,8 +11,8 @@ HARDWARE = {
 }
 HARDWARE["lease_tests"] = SERVICES/"lease-tests"
 from packages import here,BASE,index,package,arm,emulator
-from kernel29_vm import Cpio,data_tar
-from kernel29_inputs import verify_qemu
+from kernel_vm import Cpio,data_tar
+from kernel_inputs import verify_qemu
 
 def add_inputs(fs,tmp,names):
     ix=index('main','amd64')
@@ -111,8 +111,8 @@ if [ -x /tests/lease_tests ]; then
         echo "HARDWARE70 $name rejected missing activation"
     done
 fi
-if [ -e /maixapp/apps/app.info ] && [ -x /tests/environment70 ]; then
-    /bin/busybox timeout 15 /bin/arm64 -cpu cortex-a53 /tests/environment70 --live
+if [ -e /maixapp/apps/app.info ] && [ -x /tests/environment ]; then
+    /bin/busybox timeout 15 /bin/arm64 -cpu cortex-a53 /tests/environment --live
 fi
 rc=0
 for test in """+' '.join(names)+"""; do

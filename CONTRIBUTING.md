@@ -9,6 +9,16 @@
 3. 用 `git add <具体文件>` 和 `git diff --cached` 复核提交内容。检查新路径、工作区锁文件、临时输出及敏感信息。
 4. 在 PR 中列出测试、未测项及回退办法。合并后以同一提交打包。
 
+## 源码规范
+
+源码文件使用简短的英文小写下划线命名，例如 `screen_operator.py`、`board_acceptance.py`。版本、批次和开发轮次放在 Git 历史或发布清单中。算法、协议和硬件型号中的必要数字可保留，例如 `o5_native.cpp` 和 `i2c`。新增技术名词时同步维护 [文件检查器](tools/quality/source_style.py) 和 [正反例](tests/integration/test_source_style.py)。约定入口如 `__init__.py`、`Makefile` 及带优先级的系统脚本保留原语义。
+
+全仓库使用 UTF-8 无 BOM，源文件以换行结束，去除行尾空格，缩进遵循 [.editorconfig](.editorconfig)。Windows 命令脚本使用 CRLF，其他源码使用 LF。Rust 按 rustfmt 约定编写，Python 遵循 PEP 8，C/C++ 保持已有模块的括号风格，避免在同一行堆叠多条语句。代码格式调整与行为修改分开评审，涉及序列化、测试向量和二进制校验的源文件需逐一核实输出。
+
+[旧路径索引](tools/quality/source_names.toml) 记录仓库内文件的移动。可运行 `python -IB -X utf8 tools/quality/source_style.py --lookup agent/MiniCPM_Go/app/runtime/bridge54.py` 查询。继续移动文件时同步更新映射目标。新增文件先暂存再运行 `python -IB -X utf8 tools/pinea.py check`。CI 自动检查命名、大小写冲突、路径映射、文本编码、缩进和空白。
+
+板端文件名、服务名、评测批次 ID 和 ABI 与源码名分别维护。部署使用 [Agent 映射](agent/MiniCPM_Go/tools/layout.py) 和 [桌面映射](desktop/PineaDesk/tools/desk_sources.py)。冻结评测脚本改动会影响源码摘要，应核对新旧差异并更新直接引用的源码校验值，历史采集结果沿用原始批次及回执 ID。运行 `python -IB -X utf8 agent/MiniCPM_Go/tests/recheck_apps.py --self-test` 可离线验证评测加载、正反例和不同批次隔离。
+
 ## 回归测试
 
 先运行 [基础检查](README.md#首次检出)。完整主机回归使用 Python 3.12、FFmpeg 和隔离的 Python 环境。在 Windows PowerShell 下运行以下命令。

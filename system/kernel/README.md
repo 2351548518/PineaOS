@@ -1,10 +1,10 @@
 # 系统内核
 
-[内核配置](config/linux-4.19.125)保留已审查的 cgroup 片段。[校验器](tools/kernel_audit26.py)可从仓库根输出这些片段，也可用 --check-config 校验指定的配置副本。
+[内核配置](config/linux-4.19.125)保留已审查的 cgroup 片段。[校验器](tools/kernel_audit.py)可从仓库根输出这些片段，也可用 --check-config 校验指定的配置副本。
 
 ```sh
-python -IB system/kernel/tools/kernel_audit26.py --fragment
-python -IB system/kernel/tools/kernel_audit26.py --fragment --cpu
+python -IB system/kernel/tools/kernel_audit.py --fragment
+python -IB system/kernel/tools/kernel_audit.py --fragment --cpu
 python -IB -X utf8 -m unittest discover -s system/kernel/tests
 ```
 

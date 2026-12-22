@@ -82,15 +82,15 @@
 
 ```sh
 cd /root/pinea-v016-72e9/desk
-python3 -IB tools/verify14.py
-python3 -IB tests/idle20.py --idle
-python3 -IB tests/qa14_pages.py --idle-pages
-python3 -IB tests/qa14_paths.py --idle-paths
-python3 -IB tests/qa14_paths.py --idle-shades
-python3 -IB tests/qa20_handoff.py --idle-camera
-python3 -IB tests/qa20_camera.py --idle-camera
+python3 -IB tools/verify_artwork.py
+python3 -IB tests/idle_home.py --idle
+python3 -IB tests/qa_pages.py --idle-pages
+python3 -IB tests/qa_paths.py --idle-paths
+python3 -IB tests/qa_paths.py --idle-shades
+python3 -IB tests/qa_handoff.py --idle-camera
+python3 -IB tests/qa_camera_edges.py --idle-camera
 cd ../projects
-python3 -IB PineaSDK/tests/raster20.py --base /opt/pineacam/rust-67m1j8da --candidate /opt/pineacam/apps16
+python3 -IB PineaSDK/tests/raster.py --base /opt/pineacam/rust-67m1j8da --candidate /opt/pineacam/apps16
 ```
 
 下列回退命令只适用于本次发布，按最近一次改动优先的顺序执行，命令失败就停止。每次会短暂重载桌面，等待桌面空闲并核对版本。旧应用库和原文件都保存在板上。本次未执行整套人工回退演练。
@@ -99,10 +99,10 @@ python3 -IB PineaSDK/tests/raster20.py --base /opt/pineacam/rust-67m1j8da --cand
 
 ```sh
 cd /root/pinea-v016-72e9/desk &&
-python3 -IB tools/art20.py --idle-rollback shell20-vtjbcrpd &&
-python3 -IB tools/art20.py --idle-rollback shell20-lv4_gyx7 &&
-python3 -IB tools/art20.py --idle-rollback shell20-11idqsm_ &&
-python3 -IB tools/publish20.py --idle-rollback perf20-nkdl_2uc
+python3 -IB tools/art_home.py --idle-rollback shell20-vtjbcrpd &&
+python3 -IB tools/art_home.py --idle-rollback shell20-lv4_gyx7 &&
+python3 -IB tools/art_home.py --idle-rollback shell20-11idqsm_ &&
+python3 -IB tools/publish_compositor.py --idle-rollback perf20-nkdl_2uc
 ```
 
 如仅需复测，请使用上面的测试命令。回退成功后会恢复之前的静态图缓存，其中第一页缓存可能失效，桌面可回退到实时绘制。请保留 /root/pineadesk-rollback 内的备份、暂存树和两套应用库。

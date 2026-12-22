@@ -15,7 +15,7 @@
 | 读出来（`system33/say.png`） | 先预览最近的云端台词。没有台词时显示伙伴的示例句。确认后交给 VoxCPM2 合成并用扬声器播放，不开麦。 |
 | 实时聊（`system33/talk.png`） | 确认后连接 MiniCPM-o-4.5-Realtime，连接成功再开麦。单次最长 60 秒，点「结束」、侧滑或按 Func 停止。语音期间暂停识别，结束后云端模式恢复镜头。 |
 
-上面的界面图用 [preview33.py](../tools/preview33.py) 和合成数据在电脑上生成，不含真实镜头画面或用户记录。
+上面的界面图用 [preview_companion.py](../tools/preview_companion.py) 和合成数据在电脑上生成，不含真实镜头画面或用户记录。
 
 ## 自动陪伴
 
@@ -41,11 +41,11 @@
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish33.py --check
-python3 -IBu tools/publish33.py --check-restore companion33-409rczhm
+python3 -IBu tools/publish_companion.py --check
+python3 -IBu tools/publish_companion.py --check-restore companion33-409rczhm
 ```
 
-若确需恢复，先切到离线互动，回到空闲桌面，再在上述目录执行 `python3 -IBu tools/publish33.py --idle-restore companion33-409rczhm`。恢复会重启桌面。旧版只认识最多 6 条额度记录，回退后不要删除用量记录来绕过限额。
+若确需恢复，先切到离线互动，回到空闲桌面，再在上述目录执行 `python3 -IBu tools/publish_companion.py --idle-restore companion33-409rczhm`。恢复会重启桌面。旧版只认识最多 6 条额度记录，回退后不要删除用量记录来绕过限额。
 
 ## 实现
 

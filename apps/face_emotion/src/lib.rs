@@ -11,7 +11,7 @@ pinea_sdk::application!(Viewer, APP, Viewer::new());
 struct Viewer {
     started:bool, failed:bool, ready:bool, paused:bool, clean:bool,
     src:[i32;2], latency:u32, faces:Vec<Face>,
-    
+
 }
 struct Preview { x:i32, y:i32, w:i32, h:i32, scale:f32 }
 impl Preview {
@@ -67,7 +67,7 @@ impl Viewer {
                 self.clean=!self.clean;
                 Action::Redraw
             }
-            
+
             _=>Action::None
         }
     }

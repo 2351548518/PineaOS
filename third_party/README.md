@@ -20,7 +20,7 @@ python -IB -X utf8 third_party/test_manifest.py
 | 资源 | 来源、使用方式和分发边界 |
 | --- | --- |
 | 基础拼音表与九键索引 | [ICU 生成器](../agent/MiniCPM_Go/tools/pinyin.py) 使用 Windows ICU 和 GB2312 字符集。[索引生成器](../frameworks/PineaSDK/tools/pinyin_index.py) 处理词序。清单固定两份结果的原始字节摘要。 |
-| 设置菜单字形 | [menu58.py](../apps/settings/tools/menu58.py) 在板端把固定文字转换为掩码。清单固定掩码摘要，设备字体文件留在板端。 |
+| 设置菜单字形 | [menu_masks.py](../apps/settings/tools/menu_masks.py) 在板端把固定文字转换为掩码。清单固定掩码摘要，设备字体文件留在板端。 |
 | 手势模型与样例 | 按[导出步骤](../apps/gesture_classifier/README.md)从本地备份生成，未提供权重时只能验证通用页面和接口。 |
 | 视觉模型和驱动 | [模型目录](../models/pinea_models.py) 提供路径，MaixPy、MaixCDK、AX 系列 SDK 及实际模型由配套固件或本地安装提供。 |
 | 插件与云端 | Node 插件运行包、帐号、语音样本和测试媒体保留在开发机或设备。领取服务凭据和启用云端功能独立于本地构建。 |

@@ -1,8 +1,8 @@
 # PineaDesk 原生前端和画面合成
 
-当前版本见[系统桌面与应用导航](../docs/SHELL-22.md)。[shell22.rs](../gestures/shell22.rs) 管理触摸与传感器的等待时间及手势方向。[layers22.rs](../compositor/layers22.rs) 一次合成应用、顶栏、宠物和状态条，保留降级路径。
+当前版本见[系统桌面与应用导航](../docs/SHELL-22.md)。[shell_gestures.rs](../gestures/shell_gestures.rs) 管理触摸与传感器的等待时间及手势方向。[layers.rs](../compositor/layers.rs) 一次合成应用、顶栏、宠物和状态条，保留降级路径。
 
-见[构建、验证与回滚说明](../docs/CONTROL-21.md)。当前默认入口为 [session_manager.cpp](../launcher/session_manager.cpp) 和 [frontend21.c](frontend21.c)。[shade.rs](../control_center/shade.rs) 管理系统面板的手势归属和合成。完整仓库和旧版暂存工具的用法见[桌面源码分层](../README.md)。
+见[构建、验证与回滚说明](../docs/CONTROL-21.md)。当前默认入口为 [session_manager.cpp](../launcher/session_manager.cpp) 和 [frontend.c](frontend.c)。[shade.rs](../control_center/shade.rs) 管理系统面板的手势归属和合成。完整仓库和旧版暂存工具的用法见[桌面源码分层](../README.md)。
 
 `libpineadesk_blit.so` 处理启动时图标向卡片展开、回桌面时的缩放与渐隐，以及左右翻页时的图标移动与底栏渐变。合成函数读入两张 640×480 同通道顺序的图像，输出一张同规格图。启动动画支持 RGB888，另两种动画也可输出 BGR888。Rust 部分没有文件或网络操作，不保存指针，不在堆上分配内存。前端链接的系统 libc 提供 `memcpy` 和 `memset`。
 
@@ -16,8 +16,8 @@
 
 ```
 python -B tests/test_managed_python.py
-python -IB native/compile21.py
-python -B tests/test_frontend21.py
+python -IB native/compile_frontend.py
+python -B tests/test_frontend.py
 ```
 
 第二条需要本地交叉编译缓存 native/.cross21，包括 Cython、Zig 和目标 Python 3.13 的开发文件。缓存和编译产物不随仓库分发。
@@ -33,7 +33,7 @@ python -B tests/test_native_blit.py -v
 
 构建脚本优先使用`PINEA_TOOLCHAIN` 指向的 Rust 工具链，默认路径为仓库根目录下的 `frameworks/PineaSDK/build/toolchain`。也可通过 `--toolchain` 指定包含 `bin/rustc` 和 `lib/rustlib` 的目录。若使用 PATH 上的 rustc，请预先安装 `aarch64-unknown-linux-gnu` 编译目标。脚本调用 rustc 自带的 rust-lld，全程离线，不依赖 Cargo 包或板端编译器。
 
-使用同一套 Windows 交叉工具链和 SDK 的 `build/sysroot` 后，运行 `python -IB native/test21.py` 可编译 AArch64 手势测试程序到 `build/test_window21`。可用 `PINEA_SYSROOT` 覆盖链接库目录。此命令仅编译，不运行板端测试。
+使用同一套 Windows 交叉工具链和 SDK 的 `build/sysroot` 后，运行 `python -IB native/test_native_frontend.py` 可编译 AArch64 手势测试程序到 `build/test_window21`。可用 `PINEA_SYSROOT` 覆盖链接库目录。此命令仅编译，不运行板端测试。
 
 ARM64 产物固定写入 `native/libpineadesk_blit.so`。Windows 默认运行 Python 桥和文件检查，跳过依赖原生库的内核测试。有宿主 Rust 标准库和系统链接器时可先运行 `python -B native/build.py --host`，生成独立的宿主测试库。此选项优先使用 PATH 中的 Rust。部署到板上时只需把 `native_blit.py` 和 ARM64 的 `.so` 放在一起。
 

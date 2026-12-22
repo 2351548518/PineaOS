@@ -269,7 +269,7 @@ class EntryTransactionTests(unittest.TestCase):
                 info.size = len(data)
                 ar.addfile(info, io.BytesIO(data))
                 hashes[path] = sha(data)
-        with patch.multiple(entries.backup16, DEST=self.root, NAME=archive.name,
+        with patch.multiple(entries.backup_apps, DEST=self.root, NAME=archive.name,
                             verify=lambda a, m: {"files": hashes}), \
                 patch.multiple(entries, ROOT=self.root / "absent-source", PIN=sha(manifest)):
             result = entries.pack([FIRST], restore=True)[FIRST]

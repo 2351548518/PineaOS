@@ -30,13 +30,13 @@
 [程序独立复跑](qa50/replay50.log)核对 1,743 字节原文件和摘要，再用三组输入检验函数分别选出 A、B、C。该次仅验证代码，未让真板再执行三个分支。原程序的 `perform_action` 只打印一条说明，真正的设置和跑分操作发生在程序外的两个设备工具调用中。
 
 - [终端隔离验证](qa50/qa50process.log)共 9 项，覆盖 CSV、JSON、管道、两路输出、错误、超时、隔离、限长和超时后再执行。[兼容路径回归](qa50/regress50e.log)为 24 项、128 步。[Windows 测试](qa50/windows.log)为 525 项通过、22 项跳过、58 个警告。三项结果与真实模型样例分开计算。
-- 运行 `python -B tests/verify_agent50_evidence.py` 能[离线检查](../tests/verify_agent50_evidence.py)六份存档，无需调用模型，亦不执行存档脚本。板端 [qa50_chat.py](../tests/qa50_chat.py) 在开发测试树中支持 `--paid-orders`、`--paid-red`、`--paid-blue`、`--paid-interact`、`--paid-file`。它依赖已安装服务、仅含测试数据的附件、空闲桌面和完全权限会话。会使用 MAP 额度并真实操作指定页面。第 54 题是另一次同路径输入测试。
+- 运行 `python -B tests/verify_terminal_evidence.py` 能[离线检查](../tests/verify_terminal_evidence.py)六份存档，无需调用模型，亦不执行存档脚本。板端 [qa_chat.py](../tests/qa_chat.py) 在开发测试树中支持 `--paid-orders`、`--paid-red`、`--paid-blue`、`--paid-interact`、`--paid-file`。它依赖已安装服务、仅含测试数据的附件、空闲桌面和完全权限会话。会使用 MAP 额度并真实操作指定页面。第 54 题是另一次同路径输入测试。
 - 已知失败也保留。较早的 [44](qa50/agent50-orderD.log) 用重复字典键覆盖订单，结果错误。[45](qa50/agent50-redD.log) 对互斥条件多摸了宠物。改用 35B 调度复杂任务后同题通过，不能保证任意目标总能正确选择。[50](qa50/agent50-interactiveE.log) 与 [51](qa50/agent50-fileE.log) 是验收脚本误判，原脚本只接受 done 格式的提问和纯数字 stdout，已经分别按 review 和带说明的真实结果修正、重测。
 - 板上保留测试 47 的 `qa916c4c53.py` 和 53 的 `qab8e931c4.txt`。早期错误脚本、重复文本和修复题的临时文件已按内容校验并归档到 [archive](qa50/archive/)。板上任务记录仍可核对。
 
 ## 环境与差距
 
-- [安装脚本](../tools/install_shell50.py) 为[原生命令执行器](../native/agent/sandbox/runner.cpp)启用独立低权限账户和 systemd 套接字。隔离根目录内有 Bash、Python 3.10 及部分标准工具。临时目录为 4 MiB tmpfs，每次命令上限约 8 秒。每个任务最多保留 48 个文本文件，共 96 KiB，单文件最多 48,000 字节。工作目录仅在本任务内延续，环境变量和进程不跨命令保留。
+- [安装脚本](../tools/install_shell.py) 为[原生命令执行器](../native/agent/sandbox/runner.cpp)启用独立低权限账户和 systemd 套接字。隔离根目录内有 Bash、Python 3.10 及部分标准工具。临时目录为 4 MiB tmpfs，每次命令上限约 8 秒。每个任务最多保留 48 个文本文件，共 96 KiB，单文件最多 48,000 字节。工作目录仅在本任务内延续，环境变量和进程不跨命令保留。
 - 任务内的代码、命令、终端输出及用户指定的附件可能传给 MAP。不要把私密内容写进目标。终端不直接挂载用户会话、系统日志、真实设备和网络，宿主状态、记录通过单独接口本机显示。模型指定的名字须符合文件名限制，且只有用户显式要求保存的具名新文件才会尝试导出。直接追加已有会话文件使用单独接口和权限检查。
 - 普通聊天按本次请求中的关键词筛选工具，仍可能误判。技能与记忆仅按需开放，跨普通消息缺少连续上下文。O5 实时通话有独立的 Python 工具分派，未统一接入新的文字循环。界面及部分适配器仍依赖 Python。桌面工具不能自主操作任意陌生应用。完整差异见 [dsh-Go 核心框架导读](DSH-CORE.md)。
 
@@ -46,7 +46,7 @@
 
 ```sh
 cd /root/pinea-v022-session/desk/qa48/mgo
-python3 -IB tools/service_release49.py --check-restore bridge49-p7f90qgm
-python3 -IB tools/service_release49.py --idle-restore bridge49-p7f90qgm
-python3 -IB tools/install_shell50.py --disable
+python3 -IB tools/release_service_media.py --check-restore bridge49-p7f90qgm
+python3 -IB tools/release_service_media.py --idle-restore bridge49-p7f90qgm
+python3 -IB tools/install_shell.py --disable
 ```

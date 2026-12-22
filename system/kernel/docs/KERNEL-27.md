@@ -32,10 +32,10 @@
 在仓库的 system/kernel 目录使用 Python 3.11 以上运行。第一次抓取的文件来自固定 GitHub 提交和两个校验过 SHA-256 的 PyPI wheel，均保存在 `build/kernel27`。源码索引脚本只提取指定文本，不解包驱动。核验工具只读取指定的配置备份、ELF 元数据和文件校验值。生成文件以独占模式创建，已存在且内容不符时停止。
 
 ```powershell
-python -IB tools/kernel27_fetch.py
-python -IB tools/kernel27_sources.py
-python -IB tools/kernel27_probe.py --bash (Get-Command bash.exe).Source
-python -IB tools/kernel27_probe.py
+python -IB tools/kernel_fetch.py
+python -IB tools/kernel_sources.py
+python -IB tools/kernel_probe.py --bash (Get-Command bash.exe).Source
+python -IB tools/kernel_probe.py
 ```
 
 运行时需已有 `build/system27/firmware/kernel.config` 及 `build/system27/firmware/soc/ko/`。未传入 `--bash` 时完全使用 Kconfiglib 合并。两种结果分别记录在 `build/kernel27/compatibility.json` 和 `compatibility-pure.json`。其中 `kernel_compiled` 与 `board_abi_confirmed` 描述该 Windows 离线工具的验证范围。
@@ -45,8 +45,8 @@ python -IB tools/kernel27_probe.py
 [Ubuntu 归档签名指纹](https://wiki.ubuntu.com/SecurityTeam/FAQ) 与 [Ubuntu Ports](https://ports.ubuntu.com/ubuntu-ports/dists/) 的 jammy 和 jammy-updates 已用 gpgv 校验。脚本先验证 InRelease 的签名及签名者指纹，再从签名内容取索引 SHA-256，根据已验证的索引核对每个 ARM64 deb 的长度和 SHA-256。索引和签名保存在 `build/kernel27/hostdeps-index`，实际使用的 6 个包和校验清单在 `build/kernel27/hostdeps`。重跑使用本次缓存，避免重现时不经意切换到新版包。
 
 ```powershell
-python -IB tools/kernel27_jammy.py --gpgv (Get-Command gpgv.exe).Source flex m4 libsigsegv2
-python -IB tools/kernel27_jammy.py --gpgv (Get-Command gpgv.exe).Source --suite jammy-updates bison libelf-dev libelf1
+python -IB tools/kernel_jammy.py --gpgv (Get-Command gpgv.exe).Source flex m4 libsigsegv2
+python -IB tools/kernel_jammy.py --gpgv (Get-Command gpgv.exe).Source --suite jammy-updates bison libelf-dev libelf1
 ```
 
 Bison 需要 m4，m4 需要 libsigsegv2。此版本的 libelf-dev 必须与 libelf1 0.186-1ubuntu0.2 配对，板上系统库是 0.186-1ubuntu0.1。因此两者都只解包在独立构建前缀内。解包前在目标机运行 `sha256sum -c SHA256SUMS-*`。通过后使用 `dpkg-deb -x`，不运行安装脚本。给构建子进程单独设置 PATH、BISON_PKGDATADIR、M4、CPATH、LIBRARY_PATH 和 LD_LIBRARY_PATH，避免替换系统库。
@@ -56,10 +56,10 @@ Bison 需要 m4，m4 需要 libsigsegv2。此版本的 libelf-dev 必须与 libe
 用同一编译器的原始配置展开结果作为各候选配置的基线。以下路径指各个 Kbuild 输出目录，检测脚本使用 Python 3.10 及以上，无额外依赖。
 
 ```sh
-python3 -IB tools/kernel27_effective.py stock kernel.config stock/.config
-python3 -IB tools/kernel27_effective.py pids stock/.config pids/.config
-python3 -IB tools/kernel27_effective.py memory-pids stock/.config memory-pids/.config
-python3 -IB tools/kernel27_effective.py memory-pids-cpu stock/.config memory-pids-cpu/.config
+python3 -IB tools/kernel_effective.py stock kernel.config stock/.config
+python3 -IB tools/kernel_effective.py pids stock/.config pids/.config
+python3 -IB tools/kernel_effective.py memory-pids stock/.config memory-pids/.config
+python3 -IB tools/kernel_effective.py memory-pids-cpu stock/.config memory-pids-cpu/.config
 ```
 
 返回 0 表示通过，1 表示有额外变化，2 表示文件缺失、损坏或明显不完整。stock 模式单独列出编译器版本等非布尔变化。候选与同期基线之间不允许任何非布尔变化。对照测试中，直接传入尚未展开的 CPU 合并输入会因缺少 MEMCG_KMEM 与 PAGE_COUNTER 被拒绝。工具无法单凭文件证明它已运行过 olddefconfig，需保留构建日志。

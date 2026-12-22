@@ -343,7 +343,7 @@ def execute(jid):
                     output+="\n\n"+report
                     tokens+=extra
                 except (OSError,ValueError,KeyError,TypeError,IndexError):
-                    output+="\n\nJev 核验未完成，已保留识别结果。" 
+                    output+="\n\nJev 核验未完成，已保留识别结果。"
         state = "done"
     except TurnStop as e:
         output = str(e)

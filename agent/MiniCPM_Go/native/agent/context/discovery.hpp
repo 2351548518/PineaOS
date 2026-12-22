@@ -1,5 +1,5 @@
 #pragma once
-#include "../tools/screen51.hpp"
+#include "../tools/screen.hpp"
 
 namespace native_agent {namespace runtime70 {
 // Match only an imperative with an unresolved application operand. The

@@ -24,7 +24,7 @@ class Inventory(unittest.TestCase):
         self.assertRaisesRegex(ValueError, "review use", CHECK, HERE.parent, self.data)
 
     def test_changed_generated_data(self):
-        self.data["generated"]["apps/settings/src/menu58.bin"]["sha256"] = "0" * 64
+        self.data["generated"]["apps/settings/src/menu_masks.bin"]["sha256"] = "0" * 64
         self.assertRaisesRegex(ValueError, "generator", CHECK, HERE.parent, self.data)
 
     def test_reject_outside_paths(self):

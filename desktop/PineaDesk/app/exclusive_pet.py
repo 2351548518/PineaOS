@@ -303,7 +303,7 @@ def artwork(settings, position):
     skin = _number(settings, "skin", 0, len(NAMES)-1)
     crown = _number(settings, "xp", 0, 10**11) >= 150
     pose = "rest" if _number(settings, "rest", 0, 10**11) > time.time() else "idle"
-    # Match the calibrated AR24 control centre transform (window24.cpp).
+    # Match the calibrated AR24 control centre transform (window_surface.cpp).
     flipped = _panel_flips_y()
     frames = []
     for phase in ((0,) if settings.get("quiet") is True or pose == "rest" else (0, 2)):

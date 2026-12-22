@@ -32,22 +32,22 @@
 - [首次调度 #23](qa49/job49-planner.log)中视觉回复多次提到 7，核验拒绝了含多个数字的文本。修复后将单数字识别要求单独交给视觉模型，核对仍由本地完成。
 - [首次长链 #20](qa49/job49-complex.log)从会话日志数出 15 个前台动作，预期为 7。改用 `本次执行日志` 按会话及任务编号筛选后，#22 得到 7。当时的分支取决于亮度读数，动作数会随路径变化。
 
-在项目根目录运行 `python -IB tests/qa49_validate.py` 可[离线复核](../tests/qa49_validate.py)表中五份记录的回执、顺序和分支。冲突案例以按预期停止为通过条件。该命令不连接硬件，也不重新请求模型。
+在项目根目录运行 `python -IB tests/qa_validate.py` 可[离线复核](../tests/qa_validate.py)表中五份记录的回执、顺序和分支。冲突案例以按预期停止为通过条件。该命令不连接硬件，也不重新请求模型。
 
 ## 从第 49 版退回第 48 版
 
-[安装记录](qa49/release49.log)中的备份为 `/root/minicpm-go-rollback/bridge49-p7f90qgm`。保留该目录、安装暂存文件和[恢复脚本](../tools/service_release49.py)。该备份仅覆盖本次替换的程序与界面文件，不含整卡、数据库或工作区。若已升级到更高版本，先按对应版本的恢复说明退回第 49 版。
+[安装记录](qa49/release49.log)中的备份为 `/root/minicpm-go-rollback/bridge49-p7f90qgm`。保留该目录、安装暂存文件和[恢复脚本](../tools/release_service_media.py)。该备份仅覆盖本次替换的程序与界面文件，不含整卡、数据库或工作区。若已升级到更高版本，先按对应版本的恢复说明退回第 49 版。
 
 1. 结束通话及媒体操作，完成或取消排队、执行中和待回答的任务。收起控制中心，停在空闲桌面。通过该板 root SSH 先只读检查版本、备份与服务状态。
 
 ```sh
-python3 -IB /root/pinea-v022-session/desk/qa48/mgo/tools/service_release49.py --check-restore bridge49-p7f90qgm
+python3 -IB /root/pinea-v022-session/desk/qa48/mgo/tools/release_service_media.py --check-restore bridge49-p7f90qgm
 ```
 
 2. 仅在检查通过并确认要退回第 48 版时执行下一条命令。校验失败时保留现场，核对版本和备份，勿使用 `-O` 绕过断言。
 
 ```sh
-python3 -IB /root/pinea-v022-session/desk/qa48/mgo/tools/service_release49.py --idle-restore bridge49-p7f90qgm
+python3 -IB /root/pinea-v022-session/desk/qa48/mgo/tools/release_service_media.py --idle-restore bridge49-p7f90qgm
 ```
 
 3. 脚本恢复旧文件、移除新增桥接文件和三份样本，重启桌面服务。用 `systemctl is-active pineadesk.service minicpm-go.service` 检查两项服务，确认桌面和 MiniCPM Go 可正常打开。到此已回到第 48 版。只有还要退到更早版本时，才继续按[第 48 版恢复指南](NATIVE-48.md)检查并使用 `native48-2ct3l9nt`。

@@ -50,13 +50,13 @@
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish43.py --check-restore controls43-k66wl5bo &&
-python3 -IBu tools/publish43.py --idle-restore controls43-k66wl5bo
+python3 -IBu tools/publish_audio_route.py --check-restore controls43-k66wl5bo &&
+python3 -IBu tools/publish_audio_route.py --idle-restore controls43-k66wl5bo
 ```
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish42.py --check-restore controls42-braz4hw6 &&
-python3 -IBu tools/publish42.py --idle-restore controls42-braz4hw6
+python3 -IBu tools/publish_controls.py --check-restore controls42-braz4hw6 &&
+python3 -IBu tools/publish_controls.py --idle-restore controls42-braz4hw6
 ```
 

@@ -6,15 +6,15 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import boot25
+import boot_checks
 import boot_repairs
 
 
 class BootGuards(unittest.TestCase):
     def test_unpinned_script_does_not_execute(self):
-        with patch.object(boot25.subprocess, "run") as run:
+        with patch.object(boot_checks.subprocess, "run") as run:
             with self.assertRaises(AssertionError):
-                boot25.candidate(b"unexpected" + boot25.END)
+                boot_checks.candidate(b"unexpected" + boot_checks.END)
             run.assert_not_called()
 
     def test_modified_dropin_prevents_any_partial_undo(self):

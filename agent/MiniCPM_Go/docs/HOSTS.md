@@ -1,6 +1,6 @@
 # 在电脑上管理远程主机
 
-双击项目根目录的 [打开远程主机.cmd](../打开远程主机.cmd)。选中「松果 CAM」，点「新建终端」，在新开的 OpenSSH 窗口里登录。密码输入时屏幕不会回显字符。输入 `exit` 退出当前终端。
+双击项目根目录的 [open_remote_host.cmd](../open_remote_host.cmd)。选中「松果 CAM」，点「新建终端」，在新开的 OpenSSH 窗口里登录。密码输入时屏幕不会回显字符。输入 `exit` 退出当前终端。
 
 需要 Windows、包含 Tk 的 Python 3.10 或更高版本，以及 Windows 自带的 OpenSSH 客户端。也可在项目目录的 PowerShell 窗口运行以下命令。
 

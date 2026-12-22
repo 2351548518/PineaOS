@@ -1,6 +1,6 @@
 //! Optional SDK 16 extension. The desktop borrows immutable, file-backed
 //! masks; unrecognised or dynamic text uses the normal per-session renderer.
-#[path = "menu58.rs"]
+#[path = "menu_masks.rs"]
 mod atlas;
 
 #[repr(C)]

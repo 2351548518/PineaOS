@@ -24,10 +24,10 @@
 
 ```sh
 D=/run/minicpm-native48-tests
-g++ -std=c++17 -O2 -I native/agent tests/native_recovery52.cpp -lcjson -lsqlite3 -o "$D/recovery52"
+g++ -std=c++17 -O2 -I native/agent tests/native_recovery.cpp -lcjson -lsqlite3 -o "$D/recovery52"
 runuser -u minicpm-go -- "$D/recovery52"
-runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa51_recovery.py" "$D/service52"
-runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa52_recovery.py" "$D/service52"
+runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa_service_recovery.py" "$D/service52"
+runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa_database_recovery.py" "$D/service52"
 ```
 
 把两个 Python 测试脚本放入同一测试目录。它们只作为测试驱动运行，服务恢复逻辑在 C++ 内。C++ 测试在六处直接终止临时子进程，覆盖未提交事务、已提交结果、待答、已答、活跃窗口和导出边界。Python 测试在全新独立目录短时启动服务，禁用工作进程，无 MAP Key。新版合成 20 个任务、21 条回执，同时检查干净关闭和 SIGKILL 重启。
@@ -38,9 +38,9 @@ runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa52_recovery.py" "$D/se
 D=/run/minicpm-native48-tests
 T=/var/tmp/minicpm-go-recovery52-unique
 mkdir -m700 "$T" && chown minicpm-go:minicpm-go "$T" || exit 1
-runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa52_recovery.py" "$D/service52" --prepare-reboot "$T"
+runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa_database_recovery.py" "$D/service52" --prepare-reboot "$T"
 # 获得授权并在外部正常重启后，恢复 D、T 变量及测试二进制和脚本
-runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa52_recovery.py" "$D/service52" --verify-reboot "$T"
+runuser -u minicpm-go -- /usr/local/bin/python3 -IB "$D/qa_database_recovery.py" "$D/service52" --verify-reboot "$T"
 ```
 
 第二阶段检查 boot ID 已改变，合成数据库保留独立于正式服务的任务，重启仅检查恢复状态与回执。测试不执行真实动作，也不验证物理拔电的电气特性。测试结束后仅清理本次新建的测试目录。

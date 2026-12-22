@@ -6,7 +6,7 @@
 mod input;
 mod renderer;
 mod font;
-#[path="../../../desktop/PineaDesk/native/shell22.rs"]
+#[path="../../../desktop/PineaDesk/native/shell_gestures.rs"]
 mod shell;
 
 use std::ffi::c_void;

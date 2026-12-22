@@ -27,8 +27,8 @@
 电脑侧 `build/system31/before/` 和 `build/system31/current/` 保存更新前后文件。板上在 `/root/pinea-v022-session/desk` 执行以下只读核验。回退检查已经通过。实际回退会重启桌面，保留用户选择的模式，恢复旧版离线时暂停互动的行为。
 
 ```sh
-python3 -IBu tools/publish31.py --check
-python3 -IBu tools/publish31.py --check-restore buddy31-csxcdalb
+python3 -IBu tools/publish_offline_pet.py --check
+python3 -IBu tools/publish_offline_pet.py --check-restore buddy31-csxcdalb
 ```
 
-需要撤销时，在桌面空闲状态执行 `python3 -IBu tools/publish31.py --idle-restore buddy31-csxcdalb`。安装记录（`system31/install.log`） · 恢复核验（`system31/restore.log`）
+需要撤销时，在桌面空闲状态执行 `python3 -IBu tools/publish_offline_pet.py --idle-restore buddy31-csxcdalb`。安装记录（`system31/install.log`） · 恢复核验（`system31/restore.log`）

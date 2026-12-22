@@ -5,8 +5,8 @@ path = "frameworks/PineaPet/buddy_cat.py"
 outputs = ["desktop/PineaDesk/app/buddy_cat.py", "agent/MiniCPM_Go/app/companions/buddy_cat.py"]
 
 [[source]]
-path = "assets/fonts/menu58.py"
-outputs = ["apps/settings/tools/menu58.py"]
+path = "assets/fonts/menu_masks.py"
+outputs = ["apps/settings/tools/menu_masks.py"]
 
 [[source]]
 path = "assets/icons/go-startup.png"

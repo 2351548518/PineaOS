@@ -30,7 +30,7 @@ Rust 窗口可以在聊天页让出控制权。桌面在 J 或 T 输入轮询里
 
 从 PineaOS 根目录运行以下离线测试。设备上的 Rust 单元测试使用临时目录，配合已安装 SDK 时可另跑 test_sequence.py --installed。该测试使用模拟镜头和合成 JPEG。
 
-    python -B -m pytest -q desktop/PineaDesk/tests/test_handoff63.py desktop/PineaDesk/tests/test_operator51.py
+    python -B -m pytest -q desktop/PineaDesk/tests/test_handoff.py desktop/PineaDesk/tests/test_operator.py
     python -IB frameworks/PineaSDK/tools/check_apps.py PineaSDK camera photos
     python -IB frameworks/PineaSDK/build.py photos --release --test --bundle
 

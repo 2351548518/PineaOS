@@ -41,4 +41,4 @@ python -B build.py --test --bundle
 
 ## 设置菜单字模
 
-`src/menu58.bin` 只包含固定界面文字的像素掩码，和 `src/menu58.rs` 配套。若改动菜单文字，在装有对应 SDK 字体的板端暂存目录中用 [menu58.py](tools/menu58.py) 重新生成这两个文件，再拷回本目录的 `src` 并重新构建。命令为 `python3 -IB menu58.py settings.rs out`。
+`src/menu_masks.bin` 只包含固定界面文字的像素掩码，和 `src/menu_masks.rs` 配套。若改动菜单文字，在装有对应 SDK 字体的板端暂存目录中用 [menu_masks.py](tools/menu_masks.py) 重新生成这两个文件，再拷回本目录的 `src` 并重新构建。命令为 `python3 -IB menu_masks.py settings.rs out`。

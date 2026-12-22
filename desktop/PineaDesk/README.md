@@ -5,9 +5,9 @@
 | 目录 | 职责 |
 | --- | --- |
 | [launcher](launcher/session_manager.cpp) | C++ 启动入口、桌面进程守护与会话生命周期 |
-| [window](window/wm26.cpp) | 窗口所有权、覆盖区、帧队列及[状态查询](window/wm_status26.cpp) |
-| [compositor](compositor/layers22.rs) | Rust 图层合成、[页面与过渡动画](compositor/blit.rs) |
-| [gestures](gestures/shell22.rs) | 触摸方向、导航阈值及等待调度 |
+| [window](window/window_manager.cpp) | 窗口所有权、覆盖区、帧队列及[状态查询](window/window_status.cpp) |
+| [compositor](compositor/layers.rs) | Rust 图层合成、[页面与过渡动画](compositor/blit.rs) |
+| [gestures](gestures/shell_gestures.rs) | 触摸方向、导航阈值及等待调度 |
 | [control_center](control_center/shade.rs) | 下拉面板手势归属与显示 |
 | [status_bar](status_bar/system_bar.py) | 顶栏绘制和交互，源码与编译入口共用 |
 

@@ -1,5 +1,5 @@
 #pragma once
-#include "../tools/navigation53.hpp"
+#include "../tools/navigation.hpp"
 
 // An answer can select data from authenticated calls in the current journal.
 // The selection has no ability to schedule an action or grant a permission.

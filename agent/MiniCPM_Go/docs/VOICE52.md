@@ -20,8 +20,8 @@ v52 的 [C++17 语音库](../native/voice52/bridge.cpp) 通过 ABI 5202 提供�
 
 从 MiniCPM_Go 项目根目录在电脑上执行。构建器默认复用同级 PineaDesk/native/.cross21 内的 Zig。
 
-    python -B tools/build_voice52.py --host
-    python -B tools/layout.py test -q tests/test_voice52_native.py tests/test_voice51_agent.py tests/test_duplex44.py tests/test_execution44.py tests/test_native48_ui.py tests/test_sequence45.py
+    python -B tools/build_voice.py --host
+    python -B tools/layout.py test -q tests/test_voice_native.py tests/test_voice_agent.py tests/test_duplex_stream.py tests/test_execution.py tests/test_native_ui.py tests/test_action_sequence.py
 
 先备份板上已有文件，在应用退出后将下表文件安装至 /maixapp/apps/minicpm_go/。沿用现有扁平目录，文件由 root 持有，权限 0644。主程序与桌面签名无需变更。Windows 测试 DLL 不上板。
 
@@ -40,19 +40,19 @@ v52 的 [C++17 语音库](../native/voice52/bridge.cpp) 通过 ABI 5202 提供�
 
 安装后另行同步测试脚本，在板端工程根目录执行以下命令。
 
-    python3 -IBu tests/test_voice52_native.py --probe
+    python3 -IBu tests/test_voice_native.py --probe
 
 它在两个独立进程中各模拟 96 秒的活动语音计算，输出首次调用耗时、每秒流的 CPU 毫秒、进程峰值内存及其增量，然后执行七项功能测试。只在内存中生成音频。计算不含真实设备、回声消除、网络、模型推理和外放，因此不能用该数字推算完整通话延迟。
 
 ## 可选的界面与协议扩展
 
-    python -IBu tools/build_extensions52.py
+    python -IBu tools/build_extensions.py
 
 该工具从 layout.py 的源文件清单定位模块。默认编译 harness、live、protocol、panel、chat_ui。可显式指定其他已登记模块名，不支持替换 main.py。构建仅在临时目录中对一个长度不同的整型元组成员测试作等价列表转换，以兼容 Cython 3.2 的类型检查。输出目录 build/voice52/extensions 包含 ARM64 扩展与 manifest.json。清单记录各模块源文件和产物的 SHA-256，仅使用清单列出的文件。
 
 先将扩展与清单放在工程暂存目录，保持生产目录不变，然后运行隔离验证。若待测版本尚未上线，可追加 --app 指向另一份完整的扁平应用目录。
 
-    python3 -IBu tests/qa52_extensions.py build/voice52/extensions
+    python3 -IBu tests/qa_extensions.py build/voice52/extensions
 
 脚本检查 Python 3.13 ABI、源码及二进制摘要，再在临时目录分别加载源码和扩展。它对比固定输入下的中文键盘、MCP 核对页和 PCM 结果。模拟服务拦截所有提交，不向设备、模型或 MCP 服务发请求。
 
@@ -60,16 +60,16 @@ v52 的 [C++17 语音库](../native/voice52/bridge.cpp) 通过 ABI 5202 提供�
 
 ## 单独激活已验证的界面扩展
 
-在板端工程根目录用 root 执行 [activate_extensions52.py](../tools/activate_extensions52.py)。脚本限定本次真板验证过的清单、五个扩展、配套源码和 C++ 语音库的摘要。若重建了不同版本，需重新测试并更新脚本中的摘要。
+在板端工程根目录用 root 执行 [activate_extensions.py](../tools/activate_extensions.py)。脚本限定本次真板验证过的清单、五个扩展、配套源码和 C++ 语音库的摘要。若重建了不同版本，需重新测试并更新脚本中的摘要。
 
-    python3 -IBu tools/activate_extensions52.py --check
-    python3 -IBu tools/activate_extensions52.py --install
-    python3 -IBu tools/activate_extensions52.py --verify
+    python3 -IBu tools/activate_extensions.py --check
+    python3 -IBu tools/activate_extensions.py --install
+    python3 -IBu tools/activate_extensions.py --verify
 
 第一条只检查版本和待装文件。第二条在桌面空闲且无触控、语音、待启动应用和活动任务时，分文件以不覆盖现有目标的原子重命名发布，保留全部同名源码。安装或卸载失败时尝试恢复操作前状态。第三条只校验板上源码、语音库与全部已启用扩展。全过程不要求重启桌面或任务服务。
 
 扩展优先于同名源码导入。**回退 v52、覆盖这五个 Python 模块或全量升级前，先移走扩展。** 确认应用已退出且无任务执行，再运行以下命令。
 
-    python3 -IBu tools/activate_extensions52.py --remove
+    python3 -IBu tools/activate_extensions.py --remove
 
-卸载命令不依赖工程内的其他文件，支持断电后移走已知的部分扩展。目标已不存在时可以重复执行。遇到未知内容、软链接或异常权限会停止，不会清除来源不明的程序。全量安装器可以在修改旧应用或停止服务前用 run(sys.executable, "-IB", str(ROOT/"tools/activate_extensions52.py"), "--remove") 调用，失败时中止升级。
+卸载命令不依赖工程内的其他文件，支持断电后移走已知的部分扩展。目标已不存在时可以重复执行。遇到未知内容、软链接或异常权限会停止，不会清除来源不明的程序。全量安装器可以在修改旧应用或停止服务前用 run(sys.executable, "-IB", str(ROOT/"tools/activate_extensions.py"), "--remove") 调用，失败时中止升级。

@@ -11,7 +11,7 @@ def refresh():
         prev=idle()
         owner=ctl("show","pineadesk","-p","MainPID","--value")
         place(False,system=True)
-        subprocess.run([sys.executable,"-I","-B",str(Path(__file__).with_name("verify14.py"))],check=True,timeout=30)
+        subprocess.run([sys.executable,"-I","-B",str(Path(__file__).with_name("verify_artwork.py"))],check=True,timeout=30)
         require(idle()==prev,"Wait for next normal launch")
         os.kill(prev[0],signal.SIGINT)
         verify(wait_home(prev))
