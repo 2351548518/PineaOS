@@ -1,0 +1,77 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: pinea-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Source and service inventory
+        run: python3 -IB -X utf8 tools/pinea.py check
+      - name: Offline agent and board-status tests
+        run: python3 -IB -X utf8 tools/pinea.py test
+      - name: Scan the public tree
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 2 -o scanner.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scanner.tar.gz' | sha256sum -c -
+          tar xzf scanner.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/gitleaks" dir . --config .gitleaks.toml --redact=100 --no-banner
+
+  arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: rustup target add aarch64-unknown-linux-gnu
+      - name: Rust workspace and independent agent crate
+        run: python3 -IB tools/pinea.py arm64
+
+  services:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y libcurl4-openssl-dev libglib2.0-dev
+      - run: make -C services/PineaNetwork all check
+      - run: make -C services/PineaBluetooth test
+
+  host:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Prepare isolated host dependencies
+        run: |
+          python -m pip install -r tools/requirements-ci.txt imageio-ffmpeg==0.6.0
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $executable = python -c "import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())"
+          Copy-Item -LiteralPath $executable -Destination "$env:RUNNER_TEMP/ffmpeg.exe"
+          Add-Content -Path $env:GITHUB_PATH -Value $env:RUNNER_TEMP
+      - name: SDK, apps, desktop and network loopback
+        run: python -IB -X utf8 tools/pinea.py host
