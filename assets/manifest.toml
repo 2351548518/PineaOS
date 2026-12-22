@@ -1,0 +1,39 @@
+schema = 1
+
+[[source]]
+path = "frameworks/PineaPet/buddy_cat.py"
+outputs = ["desktop/PineaDesk/app/buddy_cat.py", "agent/MiniCPM_Go/app/companions/buddy_cat.py"]
+
+[[source]]
+path = "assets/fonts/menu58.py"
+outputs = ["apps/settings/tools/menu58.py"]
+
+[[source]]
+path = "assets/icons/go-startup.png"
+outputs = ["agent/MiniCPM_Go/app/startup.png"]
+
+[[source]]
+path = "assets/icons/go-icon.png"
+outputs = ["agent/MiniCPM_Go/app/icon.png"]
+
+[[source]]
+path = "assets/icons/desktop-startup.png"
+outputs = ["desktop/PineaDesk/app/startup.png"]
+
+[[source]]
+path = "assets/icons/desktop-icon.png"
+outputs = ["desktop/PineaDesk/app/icon.png"]
+
+[[palette]]
+path = "assets/themes/palette.toml"
+output = "desktop/PineaDesk/app/desktop_ui.py"
+variable = "PALETTE"
+rows = 8
+cols = 2
+
+[[palette]]
+path = "assets/wallpapers/palette.toml"
+output = "desktop/PineaDesk/app/quick_panel.py"
+variable = "_PALETTES"
+rows = 5
+cols = 6

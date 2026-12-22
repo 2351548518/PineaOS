@@ -1,4 +1,5 @@
 """One in-memory reference patch, discarded on exit."""
+from pinea_hal import models
 from pinea_vision import VisionAdapter
 
 class LearningAdapter(VisionAdapter):
@@ -20,9 +21,10 @@ class LearningAdapter(VisionAdapter):
                 self.close()
                 self.active=False
                 self.error=None
+                self._acquire()
                 from maix import image,camera,nn
                 self._image=image
-                self._detector=nn.MixFormerV2("/root/models/mixformer_v2.mud",200,60)
+                self._detector=nn.MixFormerV2(models.model_path("mixformer_v2"),200,60)
                 self._camera=camera.Camera(640,480,self._detector.input_format())
                 return "vision","ready"
         except Exception as exc:

@@ -1,0 +1,19 @@
+[Unit]
+Description=PineaOS Audio broker
+Requires=pinea-audio.socket
+After=pinea-audio.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/pinea/pinea-audio
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+TasksMax=16
+Restart=on-failure

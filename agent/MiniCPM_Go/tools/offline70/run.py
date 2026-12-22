@@ -1,8 +1,15 @@
 """Run the synthetic ARM64 tests in a networkless, diskless VM on Windows."""
-import sys,subprocess,re,os,hashlib,tempfile,json
+import argparse,sys,subprocess,re,os,hashlib,tempfile,json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from cross import SUITE, ROOT, LIBS
+from cross import SUITE, ROOT, LIBS, SERVICE
+RUST = ("rust_dispatch", "rust_runtime")
+SERVICES = ROOT.parents[1]/"services/target"
+HARDWARE = {
+    name: SERVICES/"aarch64-unknown-linux-gnu/release"/("pinea-"+name)
+    for name in ("camera","audio","power")
+}
+HARDWARE["lease_tests"] = SERVICES/"lease-tests"
 from packages import here,BASE,index,package,arm,emulator
 from kernel29_vm import Cpio,data_tar
 from kernel29_inputs import verify_qemu
@@ -33,7 +40,7 @@ def add_inputs(fs,tmp,names):
         fs.add('lib/'+lib,data,0o100755)
     hashes={}
     for name in names:
-        src=here.parent/name
+        src=HARDWARE.get(name, here.parent/name)
         if src.resolve()!=src:raise ValueError('unexpected input alias')
         data=src.read_bytes()
         if data[:4]!=b'\x7fELF' or data[18:20]!=b'\xb7\0':raise ValueError(name)
@@ -51,14 +58,19 @@ def archive(tmp,names):
         fs.add('etc/group',b'root:x:0:\nnobody:x:65534:\n')
         fs.add('etc/shadow',b'root:*:1:0:99999:7:::\nnobody:*:1:0:99999:7:::\n',0o100600)
         if os.getenv('APPS70')=='1':
-            src=ROOT/'native/agent/runtime/environment.hpp'
+            src=ROOT/'native/agent/context/environment.hpp'
             table=src.read_text('utf8').split('targets[]={',1)[1].split('};',1)[0]
             ids=re.findall(r'\{"([a-z0-9_]+)",',table)+['minicpm_go']
             if len(ids)!=52 or len(set(ids))!=52:raise ValueError('invalid test catalog')
             fs.add('maixapp/apps/app.info',''.join(f'[{k}]\nexec={k}\n'for k in ids).encode())
             for k in ids:fs.add('maixapp/apps/'+k+'/'+k,b'',0o100444)
             print('APPS70 simulated metadata',len(ids),flush=True)
-        hashes=add_inputs(fs,tmp,[*names,'worker53'])
+        executables = [*names,"worker53"]
+        if "rust_runtime" in names:
+            executables.append(SERVICE)
+        if "lease_tests" in names:
+            executables.extend(k for k in HARDWARE if k != "lease_tests")
+        hashes=add_inputs(fs,tmp,executables)
         fs.add('init',b"""#!/bin/sh
 export PATH=/bin
 B=/bin/busybox
@@ -82,6 +94,23 @@ status=0
 /bin/busybox timeout 10 /bin/arm64 -cpu cortex-a53 /tests/worker53 || status=$?
 [ "$status" = 64 ] || exit 98
 echo 'AGENT70 ELF loaded, no job'
+if [ -x /tests/native_service ]; then
+    /bin/busybox mkdir /tmp/test-service
+    status=0
+    (cd /tmp/test-service && /bin/busybox timeout 15 /bin/arm64 -cpu cortex-a53 /tests/native_service) >service.log 2>&1 || status=$?
+    [ "$status" = 1 ] || exit 97
+    /bin/busybox grep -q "MiniCPM Go:" service.log || exit 96
+    echo 'SERVICE70 C++ service entered Rust runtime and rejected missing credentials'
+fi
+if [ -x /tests/lease_tests ]; then
+    for name in camera audio power; do
+        status=0
+        /bin/busybox timeout 10 /bin/arm64 -cpu cortex-a53 "/tests/$name" >service.log 2>&1 || status=$?
+        [ "$status" = 1 ] || exit 95
+        /bin/busybox grep -q 'expected one systemd socket' service.log || exit 94
+        echo "HARDWARE70 $name rejected missing activation"
+    done
+fi
 if [ -e /maixapp/apps/app.info ] && [ -x /tests/environment70 ]; then
     /bin/busybox timeout 15 /bin/arm64 -cpu cortex-a53 /tests/environment70 --live
 fi
@@ -98,14 +127,22 @@ exit "$rc"
         fs.end()
     return hashes
 
-def main(names):
-    if not names:names=list(SUITE)
+def main(args):
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--hardware",action="store_true",help="Verify resource leases and non-activated service behavior")
+    parser.add_argument("--rust",action="store_true",help="Also exercise the Rust runtime, scheduler and C++ service")
+    parser.add_argument("tests",nargs="*",help="Explicit C++ test names (default: all)")
+    options=parser.parse_args(args)
+    names=options.tests or list(SUITE)
     if not set(names) <= set(SUITE):raise ValueError('not an offline70 test')
+    if options.rust:names.extend(RUST)
+    if options.hardware:names.append("lease_tests")
     if not here.is_dir() or not (BASE/'InRelease').is_file():
         raise SystemExit('Missing local QEMU cache. See tools/offline70/README.md.')
     if len(names)!=len(set(names)) or len(names)>48:raise ValueError('duplicate or too many tests')
     for t in names:
         if not re.fullmatch(r'[A-Za-z_][a-zA-Z0-9_]{1,70}',t):raise ValueError('bad name')
+        if t in RUST or t in HARDWARE:continue
         if not any((ROOT/folder/(t+'.cpp')).is_file() for folder in ['native/agent/tests','tests']):raise ValueError('not a test '+t)
     exe=verify_qemu(BASE/'qemu')
     with tempfile.TemporaryDirectory(dir=here,prefix='vm-') as ws:

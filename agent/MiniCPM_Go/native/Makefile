@@ -1,12 +1,9 @@
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -Os -Wall -Wextra -Wpedantic -fstack-protector-strong -D_FORTIFY_SOURCE=2
 AX_HEADERS ?= ../build/ax/include
-SERVICE_HEADERS = store.hpp actions.hpp agent/queue.hpp agent/recover51.hpp
-AGENT_HEADERS = $(wildcard agent/runtime/*.hpp) agent/run.hpp agent/local.hpp agent/loop.hpp agent/model.hpp agent/admission.hpp agent/sandbox/lua.hpp \
-	agent/context.hpp agent/context51.hpp agent/checkpoint51.hpp agent/mcp51.hpp agent/screen51.hpp agent/navigation53.hpp \
-	agent/program53.hpp agent/transport.hpp agent/map_network.hpp agent/sandbox/tools.hpp agent/foreground.hpp agent/session.hpp \
-	agent/media/stages.hpp agent/media/arithmetic_check.hpp agent/media/reason.hpp agent/media/o5.hpp agent/media/coordinate.hpp \
-	agent/sandbox/commands.hpp agent/sandbox/workspace.hpp agent/sandbox/program.hpp agent/sandbox/process.hpp
+SERVICE_HEADERS = store.hpp actions.hpp agent/models/registry.hpp agent/runtime/queue.hpp agent/runtime/recover51.hpp \
+    agent/runtime/turns63.hpp agent/tools/photo63.hpp agent/verification/evidence63.hpp
+AGENT_HEADERS = $(wildcard agent/*/*.hpp agent/models/media/*.hpp)
 
 .PHONY: all
 all: minicpm-go go-agent go-terminal goctl libgoaudio.so libgo_voice52.so go-plugin node-guard libobserve.so libpreview.so runner50

@@ -13,7 +13,7 @@ def records(name):
 
 def run():
     if not __debug__:raise RuntimeError("assertions are required")
-    text=(ROOT/"native/agent/screen51.hpp").read_text(encoding="utf-8")
+    text=(ROOT/"native/agent/tools/screen51.hpp").read_text(encoding="utf-8")
     items=re.findall(r'\{"([a-z0-9_]+)","([^"]+)"\}',text.split("entries[]={")[1].split("};")[0])
     catalog=dict(items)
     assert len(catalog)==len(items)==51

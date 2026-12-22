@@ -82,11 +82,37 @@ def map_alert():
             (b"no_ip",b"no_route",b"gateway",b"dns",b"tcp",b"tls",b"timeout",b"service"))
 
 
+POWER_SOCKET = "/run/pinea-power.sock"
+
+
+def power_meter():
+    """Optional PineaPower snapshot. Call only from a worker, never in frame rendering."""
+    import socket
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(0.3)
+            sock.connect(POWER_SOCKET)
+            sock.sendall(b"READ\n")
+            with sock.makefile("rb") as stream:
+                reply = stream.readline(64)
+            tag, n, active, _, _ = reply.split()
+            if (reply.endswith(b"\n") and tag == b"P1" and active in (b"0", b"1")
+                    and n.isdigit() and 0 <= int(n) <= 100):
+                return int(n), active == b"1"
+    except (OSError, ValueError):
+        pass
+    return battery()
+
+
 class HomeMeters:
     """Lazy, rate-limited sampling on the home page only."""
     def __init__(self):
+        self._worker = self._power = None
         self.next_wifi = self.next_power = 0.
         self.value = (None, False, -2)
+
+    def _refresh_power(self):
+        self._power = power_meter()
 
     def poll(self, now):
         if now < self.next_wifi:
@@ -95,7 +121,16 @@ class HomeMeters:
         self.next_wifi = now + 2.
         if now >= self.next_power:
             self.next_power = now + 10.
-            percent, charging = battery()
+            if os.path.exists(POWER_SOCKET):
+                if self._worker is None or not self._worker.is_alive():
+                    import threading
+                    self._worker = threading.Thread(target=self._refresh_power, daemon=True)
+                    self._worker.start()
+            else:
+                self._power = None
+                percent, charging = battery()
+        if self._power is not None:
+            percent, charging = self._power
         # -3 is an associated AP whose MAP path failed, distinct from no carrier.
         signal = wifi_level(old)
         if (signal > 0 or signal == -1) and map_alert():

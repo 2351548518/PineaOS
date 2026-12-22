@@ -5,12 +5,12 @@ use std::{ffi::{CStr,c_char,c_void},fs::File,io::{self},os::unix::{
     time::{Duration,Instant}};
 
 #[allow(dead_code)]
-#[path="../../../../frameworks/PineaSDK/src/canvas.rs"] mod canvas;
+#[path="../../../../frameworks/PineaUI/src/canvas.rs"] mod canvas;
 #[allow(dead_code)]
-#[path="../../../../frameworks/PineaSDK/src/projection.rs"] mod projection;
+#[path="../../../../frameworks/PineaUI/src/projection.rs"] mod projection;
 #[allow(dead_code)]
-#[path="../../../../frameworks/PineaSDK/src/ime.rs"] mod ime;
-#[path="../../../../frameworks/PineaSDK/src/hid_keys.rs"] mod hid_keys;
+#[path="../../../../frameworks/PineaInput/src/ime.rs"] mod ime;
+#[path="../../../../frameworks/PineaInput/src/hid_keys.rs"] mod hid_keys;
 mod font;
 mod keys;
 mod ui;

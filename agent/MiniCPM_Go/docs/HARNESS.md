@@ -9,7 +9,7 @@
 | README.zh.md、架构文档、docs/guide/zh 中对话、功能清单、智能体、终端、工作区和定时任务章节 | 板上为主要工作区。电脑是可选的协作端。 |
 | app/lib/ui/chat 下的 chat_header、empty_state、composer 与 voice_controller | app/chat_ui.py、panel.py 和 main.py。顶部是会话和模型，底部是语音优先的输入栏，侧栏打开最近会话、文件和任务。 |
 | 会话状态、通话桥接、工具交互及审批卡 | app/live.py、protocol.py、harness.py、schema.py。语音和文字共用工具与事件记录，可在通话中审阅、批准或拒绝。 |
-| runtime/patches/dsh-agent-loop.diff 和 bridge 中的 agents/hub.js | native/runtime.rs 负责 HTTP、令牌检查、调度和子进程。native/main.cpp 与 actions.hpp 负责任务、文件和动作校验。native/store.hpp 用 SQLite WAL 持久化。 |
+| runtime/patches/dsh-agent-loop.diff 和 bridge 中的 agents/hub.js | native/crates/agent-runtime/src/lib.rs 负责 HTTP、令牌检查、调度和子进程。native/main.cpp 与 actions.hpp 负责任务、文件和动作校验。native/store.hpp 用 SQLite WAL 持久化。 |
 | 后台任务、会话分支、任务进度和文件引用 | worker.py 的短进程、事件表和任务表。UI 重开时从数据库复原。会话分支复制消息。后台模型任务串行执行。 |
 | 设备操控指南、PhoneTaskDriver 和 MainScreenDriver | app/gestures.py 校验动作，app/gesture_runner.py 识别目标进程并派发点按与滑动。切换应用前在本机确认。详见[后台与屏幕操作](AUTOMATION.md)。 |
 | 终端、工作区、技能和定时任务 | app/terminal_ui.py 和 terminal_worker.py 提供[受限终端](TERMINAL.md)。app/productivity.py 管理[计划、技能、搜索和自动化](PRODUCTIVITY.md)，通过本机服务调度。 |

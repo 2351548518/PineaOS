@@ -2,7 +2,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
-#include "../loop.hpp"
+#include "../runtime/loop.hpp"
 #include <cassert>
 #include <iostream>
 

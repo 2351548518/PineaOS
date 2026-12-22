@@ -48,8 +48,9 @@ class Engine:
         self.mode = mode
         self.model = MODELS["peek"][0]
         self._clock = clock
-        self._net = nn.FaceRecognizer(detect_model="/root/models/yolov8n_face.mud",
-                                      feature_model="/root/models/insghtface_webface_r50.mud",
+        from pinea_models import model_path
+        self._net = nn.FaceRecognizer(detect_model=model_path("yolov8n_face"),
+                                      feature_model=model_path("insghtface_webface_r50"),
                                       dual_buff=False)
         self._reference = None
         self.phase = "ready"

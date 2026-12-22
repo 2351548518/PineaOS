@@ -1,0 +1,11 @@
+[Unit]
+Description=PineaOS Audio local endpoint
+
+[Socket]
+ListenStream=/run/pinea-audio.sock
+SocketGroup=audio
+SocketMode=0660
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=PineaOS Camera local endpoint
+
+[Socket]
+ListenStream=/run/pinea-camera.sock
+SocketMode=0600
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

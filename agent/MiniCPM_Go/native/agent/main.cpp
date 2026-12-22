@@ -1,6 +1,6 @@
-#include "local.hpp"
-#include "model.hpp"
-#include "session.hpp"
+#include "runtime/local.hpp"
+#include "models/model.hpp"
+#include "runtime/session.hpp"
 int main(int argc,char**argv){
     umask(0077);signal(SIGPIPE,SIG_IGN);
     if(argc!=2||geteuid()==0)return 64;

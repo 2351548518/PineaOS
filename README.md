@@ -15,6 +15,12 @@
 | 排查系统连接和状态服务 | [网络](services/PineaNetwork/README.md) · [蓝牙](services/PineaBluetooth/README.md) · [板况](services/o5-board-status/README.md) |
 | 查看平台、服务和测试边界 | [硬件配置](hardware/pineacam.toml) · [服务清单](system/units.toml) · [迁移说明](docs/MIGRATION.md) |
 
+## 平台分层
+
+[系统单元和配置](system/layout.toml) · [硬件适配](hardware/README.md) · [媒体和电源服务](services/README.md) · [共享资源](assets/README.md) · [模型目录](models/README.md) · [依赖清单](third_party/README.md) · [暂存和校验](tools/deploy/README.md)
+
+框架、应用、Agent 和设备服务按模块独立构建。详细路径和历史兼容方式见[迁移指南](docs/MIGRATION.md)。常用命令也可用 `make check`、`make test` 等目标执行。
+
 ## 首次检出
 
 安装 Git、Python 3.12 和 Rust 稳定版工具链。在仓库根目录执行以下命令。基础检查不需要板子、模型密钥或原厂备份。
@@ -30,7 +36,7 @@ python -IB -X utf8 tools/pinea.py arm64
 
 - `check` 核对已跟踪文件、Python 语法、应用目录和 Agent 能力表、SDK 依赖及服务入口。
 - `test` 使用合成轨迹检查 Agent 判分与板况服务，只访问本地测试端点。
-- `arm64` 对 51 个应用、SDK 和独立的 Agent 核心运行离线 Cargo 检查。它不链接板端驱动。
+- `arm64` 对 51 个应用、共享框架、Agent 和设备服务运行离线 Cargo 检查。它不链接板端驱动。
 
 要单独检查系统设置，可以运行 `cargo check --locked --offline --target aarch64-unknown-linux-gnu -p pinea-settings`。应用保留各自的源码、清单、测试与打包入口。修改 SDK 时可在同一提交中更新所有受影响的应用。
 

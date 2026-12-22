@@ -1,0 +1,9 @@
+[package]
+name = "pinea-media"
+version = "0.16.0"
+edition = "2021"
+publish = false
+
+
+[dependencies]
+pinea-ui = { path = "../PineaUI" }

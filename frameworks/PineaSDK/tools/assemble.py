@@ -2,15 +2,56 @@
 from pathlib import Path
 import os, shutil, tempfile
 BASE=Path(__file__).resolve().parents[2]
-SDK_MODULES=("pinea_runtime.py","pinea_tools.py","pinea_vision.py",
+SDK_MODULES=("pinea_runtime.py","pinea_tools.py","pinea_vision.py","pinea_hal.py",
              "sdk_sequence.py","sdk_flow.py","sdk_controls.py")
+HAL_FILES=(
+    "hardware/clients/pinea_device.py",
+    "models/pinea_models.py",
+    "hardware/camera/pinea_camera.py",
+    "hardware/npu/pinea_npu.py",
+    "hardware/sensors/pinea_sensors.py",
+)
 HARNESS=("sdk_native.py","libgo_harness.so")
+
+MODEL_APPS = frozenset(("image_generation", "local_chat", "local_vlm", "map_ocr_cam2",
+                        "map_omni_cam2", "map_vision_cam2", "map_voxcpm_cam2", "speech"))
+
+
+def model_dependencies(folder):
+    """Describe shared drivers as installed paths, independently of staging layout."""
+    import ast
+    import hashlib
+
+    if folder.is_symlink() or folder.parent.is_symlink():
+        raise ValueError("Unexpected shared model directory link")
+    result = {}
+    for filename, required in (("inference_adapter.py", {"Adapter"}),
+                               ("worker_adapter.py", {"run", "main"})):
+        path = folder / filename
+        if not path.is_file() or path.is_symlink():
+            raise ValueError("Missing or linked shared driver: " + filename)
+        data = path.read_bytes()
+        tree = ast.parse(data, filename=filename)
+        declared = {entry.name for entry in tree.body
+                    if isinstance(entry, (ast.FunctionDef, ast.ClassDef))}
+        if not required <= declared:
+            raise ValueError("Incomplete shared driver: " + filename)
+        compile(tree, filename, "exec")
+        result["local_chat/" + filename] = hashlib.sha256(data).hexdigest()
+    return result
+
+
+def check_model_drivers(source, installed):
+    if model_dependencies(source) != model_dependencies(installed):
+        raise ValueError("Shared model drivers do not match staging")
+
 
 def sdk_sources(folder, *, staged=False):
     # Fail before publishing if a foreground action module was not staged.
     # The PC owns one copy of the Rust bridge. On the ARM staging host its
     # two artifacts already live with the other SDK modules.
     files=[folder/name for name in SDK_MODULES]
+    files.extend((folder/Path(rel).name if staged else folder.parents[2]/rel) for rel in HAL_FILES)
     if staged:
         files.extend(folder/name for name in HARNESS)
     else:
@@ -50,6 +91,7 @@ def assemble():
             if name!="PineaSDK" and not (file.name.endswith("_adapter.py") or file.name=="settings_wireless.py"):continue
             if file.suffix==".py":compile(file.read_bytes(),str(file),"exec")
             shutil.copyfile(file,target/file.name)
+    check_model_drivers(BASE/"local_chat/app",folder/"local_chat")
     link=BASE/".pending"
     link.symlink_to(folder.name)
     os.replace(link,BASE/"candidate")

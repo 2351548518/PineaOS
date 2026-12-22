@@ -21,14 +21,14 @@
 
 - dsh-Go 的 [聊天发送](../../../../../reference/dsh-Go/app/lib/ui/chat/chat_screen.dart#L827)和[状态管理](../../../../../reference/dsh-Go/app/lib/state/chat_state.dart#L1474)先展示待发消息，用请求标识与宿主事件对账。[活动条](../../../../../reference/dsh-Go/app/lib/ui/chat/chat_screen.dart#L2417)将执行过程放在输入栏附近，[消息折叠](../../../../../reference/dsh-Go/app/lib/ui/chat/chat_rows.dart#L353)保留最终回答和可见成果。
 - [手机操作循环](../../../../../reference/dsh-Go/app/lib/phone/operator/phone_operator_loop.dart#L288)和[动作后核验](../../../../../reference/dsh-Go/app/lib/phone/operator/phone_operator_run.dart#L353)限制未确认写入后的动作。操作之前就存在的画面不能证明这次点击成功。松果 CAM 可以进一步使用本机文件和应用回执。
-- 当前 [Rust 发送回调](../../native/ui53/ui.rs#L133)先回对话又直接进入详情，屏幕任务还会退出前台。[单元测试](../../native/ui53/tests.rs#L243)甚至把跳页固定成了预期行为。单改一处跳转仍会遗漏[未进入首页的失败及待回答任务](../../native/actions.hpp#L175)和[只有“结果见任务页”的提示](../../native/agent/run.hpp#L63)。
-- [目前的 Agent](../../native/agent/session.hpp#L524)有部分状态和分支校验，但缺少照片保存这个必要条件。它先写回复，再结算任务，还把原始工具记录拼进结果。应把用户回复、任务状态和技术日志分开。
+- 当前 [Rust 发送回调](../../native/ui53/ui.rs#L133)先回对话又直接进入详情，屏幕任务还会退出前台。[单元测试](../../native/ui53/tests.rs#L243)甚至把跳页固定成了预期行为。单改一处跳转仍会遗漏[未进入首页的失败及待回答任务](../../native/actions.hpp#L175)和[只有“结果见任务页”的提示](../../native/agent/runtime/run.hpp#L63)。
+- [目前的 Agent](../../native/agent/runtime/session.hpp#L524)有部分状态和分支校验，但缺少照片保存这个必要条件。它先写回复，再结算任务，还把原始工具记录拼进结果。应把用户回复、任务状态和技术日志分开。
 
 ## 两次真实故障
 
-**#83　21:52:51 至 21:53:05。** 只读核对了板端 7 条工具记录，并对照用户提供的 4 页截图。动作依次为打开相机、读屏、暂停、读屏、继续、读屏、返回桌面。相册目录在 21:52:50 至 21:53:30 之间新增或修改的 JPG 计数为 0，未打开任何照片。模型只能看到[允许列表](../../../../desktop/PineaDesk/app/operator51.py#L10)里的暂停和继续，[自绘快门](../../../../apps/camera/src/lib.rs#L440)没有作为可用拍摄工具出现。[收尾逻辑](../../native/agent/loop.hpp#L482)还可能自动补回桌面。这里能判定没拍，不能把这次归因于相册刷新。
+**#83　21:52:51 至 21:53:05。** 只读核对了板端 7 条工具记录，并对照用户提供的 4 页截图。动作依次为打开相机、读屏、暂停、读屏、继续、读屏、返回桌面。相册目录在 21:52:50 至 21:53:30 之间新增或修改的 JPG 计数为 0，未打开任何照片。模型只能看到[允许列表](../../../../desktop/PineaDesk/app/operator51.py#L10)里的暂停和继续，[自绘快门](../../../../apps/camera/src/lib.rs#L440)没有作为可用拍摄工具出现。[收尾逻辑](../../native/agent/runtime/loop.hpp#L482)还可能自动补回桌面。这里能判定没拍，不能把这次归因于相册刷新。
 
-**#81　21:50:10 至 21:50:18。** 板端任务错误对应[已解析域名但 TCP 未建立](../../native/agent/map_network.hpp#L108)，没有执行任何本机工具。21:50:15 和 21:50:19，独立探测分别在 745 和 678 毫秒收到 HTTP 401。该[探测](../../../../services/PineaNetwork/src/monitor.cpp#L114)走 IPv4 实时接口，和[文字模型请求](../../native/agent/transport.hpp#L31)的接口、时间点与地址选择策略不同。独立检测成功不能覆盖这一轮的失败。
+**#81　21:50:10 至 21:50:18。** 板端任务错误对应[已解析域名但 TCP 未建立](../../native/agent/models/map_network.hpp#L108)，没有执行任何本机工具。21:50:15 和 21:50:19，独立探测分别在 745 和 678 毫秒收到 HTTP 401。该[探测](../../../../services/PineaNetwork/src/monitor.cpp#L114)走 IPv4 实时接口，和[文字模型请求](../../native/agent/models/transport.hpp#L31)的接口、时间点与地址选择策略不同。独立检测成功不能覆盖这一轮的失败。
 
 22:04 至 22:06 在板上以服务账户向同一聊天地址发起无密钥、无正文的 GET，6 次交替测试加 4 组同时对照。共 14 次，10 次收到 HTTP 405，4 次连接超时。自动选择地址和仅 IPv4 都出现过失败，同组也出现过一条约 0.63 秒、另一条约 4 秒才收到响应。405 只说明服务端响应了 GET，不证明有权限或推理成功。这些是短时样本，不能当作日常故障率。板上 curl 7.81.0 的[地址超时分配](https://github.com/curl/curl/blob/curl-7_81_0/lib/connect.c#L1299-L1306)在有多个候选地址时可能给首地址分配一半预算，本次部分超时约 3.6 至 3.8 秒。现有证据不足以把问题归咎于热点、IPv6 或云端某一方。
 

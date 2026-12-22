@@ -1,0 +1,8 @@
+[local]
+speech = "am_3332_192_int8.mud"
+sensevoice = "sensevoice-maixcam2/model.mud"
+
+[remote]
+realtime = "minicpm-o5-realtime"
+casual = "MiniCPM-o-4.5-Realtime"
+synthesis = "VoxCPM2"

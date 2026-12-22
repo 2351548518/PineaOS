@@ -73,6 +73,8 @@ def pin_app(info):
 
 def main():
     assert os.getuid()==0
+    # Fail before changing the system if the staged app cannot import its clients.
+    run(sys.executable,"-IB",str(ROOT/"tools/check_clients.py"),str(ROOT/"app"))
     # Probe the target dynamic loader before changing the installed service.
     # Without a job ID both workers exit with usage status and never open go.db.
     for name in ("go-agent","go-terminal"):
@@ -131,6 +133,14 @@ def main():
     for f in ("terminal_worker.py","worker.py","web/index.html","web/ui.js","tools/remove.py","app/schema.py","app/harness.py","app/sequence.py",
               "app/extensions.py","app/team_worker.py","app/agents.py","app/agent_loop.py","app/ambient_reply.py","app/ambient_persona.py","app/ambient_voice.py"):
         put(ROOT/f,BIN/f)
+    # Both workers and the UI import these generated clients on startup.
+    for module in ("pinea_models.py","pinea_device.py"):
+        payload=(ROOT/"app"/module).read_bytes()
+        for parent in (APP,BIN/"app"):
+            target=parent/module
+            put(payload,target)
+            if target.read_bytes()!=payload:
+                raise RuntimeError(f"Installed client mismatch: {target}")
     put(ROOT/"build/ui53/go-ui53",APP/"go-ui53",0o755)
     # The Rust scheduler resolves both workers beside the service executable.
     # Leave the Python worker installed for legacy job types.

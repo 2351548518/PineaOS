@@ -1,16 +1,25 @@
 """One camera for desktop recognition, local preview and opt-in O5 video."""
 import errno
 import os
+from pathlib import Path
 import select
 import socket
 import struct
 import sys
 import time
 
+if __name__ == "__main__":
+    here = Path(__file__).resolve().parent
+    sys.path.insert(0, str(here))
+    if here.name == "ambient" and here.parent.name == "app":
+        sys.path.insert(1, str(here.parent / "runtime"))
+from pinea_models import COMPANION, INTERVAL, model_path
+from pinea_device import acquire, release
+
 
 # Sensor and hand detection target the same rate. The other models have
 # independent clocks. Never set exposure via MaixPy Camera.set_fps().
-HAND_INTERVAL = .050
+HAND_INTERVAL = INTERVAL["hand"]
 WAVE_REPEAT = .35
 VIDEO_INTERVAL = .5
 VIDEO_LIMIT = 128 * 1024
@@ -37,7 +46,7 @@ class Engine:
         try:
             self.hand = Vision("hand", clock=clock, responsive=True)
             self.face = Vision("smile", clock=clock)
-            self.objects = nn.YOLO26("/root/models/yolo26n.mud", dual_buff=False)
+            self.objects = nn.YOLO26(model_path(COMPANION["object"][0]), dual_buff=False)
         except BaseException:
             self.close()
             raise
@@ -57,7 +66,7 @@ class Engine:
         self.previous_objects = set()
         self.seen = {}
         self.notified = set()
-        self.quiet_after = self.clock() + 4.
+        self.quiet_after = self.clock() + INTERVAL["idle_after"]
 
     def close(self):
         self.objects = None
@@ -69,8 +78,8 @@ class Engine:
     def _wake(self, now):
         # A hand, face or changed set of objects brings all tasks back to
         # normal speed. No pixels or motion fingerprint need to survive.
-        self.quiet_after = now + 4.
-        self.next_face = min(self.next_face, now + .33)
+        self.quiet_after = now + INTERVAL["idle_after"]
+        self.next_face = min(self.next_face, now + INTERVAL["face_active"])
         self.next_object = min(self.next_object, now + .50)
 
     def _hands(self, img, now):
@@ -112,9 +121,9 @@ class Engine:
             self._wake(now)
         # Keep a visible face within the 850 ms tracking limit.
         if now >= self.quiet_after:
-            self.next_face = now + (.55 if present else 1.15)
+            self.next_face = now + (INTERVAL["face_background"] if present else INTERVAL["face_idle"])
         else:
-            self.next_face = now + (.33 if present else .55)
+            self.next_face = now + (INTERVAL["face_active"] if present else INTERVAL["face_background"])
         stable = present and self.previous_face and now - self.face_seen <= .9
         self.previous_face = present
         if not present:
@@ -141,7 +150,7 @@ class Engine:
             self._wake(now)
         self.previous_objects = found
         # Confirm new arrivals quickly, then check static surroundings less often.
-        self.next_object = now + (.30 if found - stable else 2.35 if now >= self.quiet_after else 1.15)
+        self.next_object = now + (INTERVAL["object_confirm"] if found - stable else INTERVAL["object_idle"] if now >= self.quiet_after else INTERVAL["object_active"])
         for name in stable:
             self.seen[name] = now
         # A new cup can be interesting in front of an already-seen large laptop.
@@ -164,7 +173,7 @@ class Engine:
         # the desktop, while the next turn services overdue background work.
         face = item = None
         if gesture != "wave":
-            if now >= self.next_face:
+            if self.next_face <= now and self.next_face <= self.next_object:
                 face = self._faces(img, now)
             elif now >= self.next_object:
                 item = self._objects(img, now)
@@ -455,6 +464,7 @@ def run(link):
     except OSError:
         pass
     engine = camera = None
+    leases = ()
     try:
         if _stop(link):
             return
@@ -463,6 +473,7 @@ def run(link):
         key.rm_default_listener()
         if _stop(link):
             return
+        leases = acquire("camera", "npu")
         engine = Engine()
         if _stop(link):
             return
@@ -485,8 +496,11 @@ def run(link):
             if camera is not None:
                 camera.close()
         finally:
-            if engine is not None:
-                engine.close()
+            try:
+                if engine is not None:
+                    engine.close()
+            finally:
+                release(leases)
 
 
 if __name__ == "__main__":

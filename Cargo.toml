@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["frameworks/PineaSDK", "apps/*"]
+members = ["frameworks/PineaUI", "frameworks/PineaInput", "frameworks/PineaMedia", "frameworks/PineaSDK", "apps/*"]
 exclude = ["agent", "desktop", "services"]
 
 [profile.release]

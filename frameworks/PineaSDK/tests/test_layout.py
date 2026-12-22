@@ -19,7 +19,7 @@ class Layout(unittest.TestCase):
     def test_all_crates_resolve_the_same_sdk(self):
         cargo=tomllib.loads((ROOT/"Cargo.toml").read_text("utf8"))["workspace"]
         members={p for glob in cargo["members"] for p in ROOT.glob(glob) if p.is_dir()}
-        self.assertEqual(members,{SDK,*(APPS_ROOT/name for name in APPS)})
+        self.assertEqual(members,{*(SDK.parent/name for name in build.FRAMEWORKS),*(APPS_ROOT/name for name in APPS)})
         self.assertEqual(build.ROOT,ROOT)
         self.assertEqual(orig.PROJECTS,APPS_ROOT)
         self.assertEqual(orig.BACKUP,entries.backup16.DEST)
@@ -32,6 +32,18 @@ class Layout(unittest.TestCase):
                 self.assertEqual((folder/cargo["dependencies"]["pinea-sdk"]["path"]).resolve(),SDK)
                 self.assertEqual((folder/project["rust"]["sdk"]).resolve(),SDK)
                 self.assertEqual(project["backup"]["manifest_sha256"],orig.MANIFEST_SHA)
+
+    def test_direct_rustc_uses_cargo_dependency_edges(self):
+        ready=set()
+        for module,(crate,dependencies) in build.FRAMEWORKS.items():
+            folder=ROOT/build.project_path(module)
+            package=tomllib.loads((folder/"Cargo.toml").read_text("utf8"))
+            self.assertEqual(crate,package["package"]["name"].replace("-","_"))
+            self.assertTrue(set(dependencies)<=ready)
+            expected={build.FRAMEWORKS[d][0].replace("_","-"):SDK.parent/d for d in dependencies}
+            self.assertEqual({key:(folder/spec["path"]).resolve()
+                              for key,spec in package.get("dependencies",{}).items()},expected)
+            ready.add(module)
 
     def test_native_host_is_built_once_for_the_shared_sdk(self):
         with tempfile.TemporaryDirectory() as tmp, \
@@ -66,8 +78,8 @@ class Layout(unittest.TestCase):
     def test_check_compares_every_build_artifact_without_replacing_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            members=("frameworks/PineaSDK/build/tests","apps/camera/build/libapp.so",
-                     "apps/camera/build/tests","apps/camera/build/camera.zip")
+            members=(*(f"frameworks/{name}/build/tests" for name in build.FRAMEWORKS),
+                     "apps/camera/build/libapp.so","apps/camera/build/tests","apps/camera/build/camera.zip")
             def populate(folder):
                 for member in members:
                     file=folder/member
@@ -81,12 +93,12 @@ class Layout(unittest.TestCase):
             with patch.object(build,"ROOT",root), patch.object(build,"build_apps",side_effect=fake_build):
                 build.check_apps(["camera"])
                 (root/members[0]).unlink()
-                (root/members[3]).write_bytes(b"stale")
+                (root/members[-1]).write_bytes(b"stale")
                 with self.assertRaises(SystemExit) as failure:build.check_apps(["camera"])
                 self.assertIn(str(Path(members[0])),str(failure.exception))
-                self.assertIn(str(Path(members[3])),str(failure.exception))
+                self.assertIn(str(Path(members[-1])),str(failure.exception))
                 self.assertFalse((root/members[0]).exists())
-                self.assertEqual((root/members[3]).read_bytes(),b"stale")
+                self.assertEqual((root/members[-1]).read_bytes(),b"stale")
 
     def test_duplicate_arguments_do_not_start_concurrent_writers(self):
         with patch.object(sys,"argv",["build.py","camera","camera","photos","--bundle"]), \
@@ -101,7 +113,40 @@ class Layout(unittest.TestCase):
                 runpy.run_path(str(root/"build.py"),run_name="__main__")
                 verify.assert_called_once_with(name,root)
 
+    def test_required_model_dependencies(self):
+        import assemble
+        actual={name for name in APPS if (APPS_ROOT/name/"app/model_adapter.py").is_file()}
+        self.assertEqual(actual,assemble.MODEL_APPS)
+        source=APPS_ROOT/"local_chat/app"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp)
+            for f in ("inference_adapter.py","worker_adapter.py"):
+                (tmp/f).write_bytes((source/f).read_bytes())
+            assemble.check_model_drivers(source,tmp)
+            with (tmp/"worker_adapter.py").open("ab") as f:f.write(b"\\n# stale")
+            with self.assertRaisesRegex(ValueError,"do not match"):
+                assemble.check_model_drivers(source,tmp)
+            (tmp/"worker_adapter.py").write_bytes(b"pass")
+            with self.assertRaisesRegex(ValueError,"Incomplete"):
+                assemble.model_dependencies(tmp)
+            (tmp/"worker_adapter.py").unlink()
+            with self.assertRaisesRegex(ValueError,"Missing"):
+                assemble.model_dependencies(tmp)
+
+    def test_packaging_rejects_missing_shared_driver(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            app=root/"apps/speech"
+            (app/"build").mkdir(parents=True)
+            (app/"app").mkdir()
+            (app/"build/libapp.so").write_bytes(b"test")
+            (app/"app/model_adapter.py").write_bytes(b"pass")
+            with patch.object(build,"ROOT",root),self.assertRaisesRegex(ValueError,"Missing"):
+                build.bundle("speech")
+            self.assertFalse((app/"build/speech.zip").exists())
+
     def test_isolated_bundles(self):
+        import assemble
         built=[name for name in APPS if (APPS_ROOT/name/"build"/(name+".zip")).exists()]
         if not built:
             self.skipTest("build --bundle to check ARM64 ZIP contents")
@@ -113,6 +158,10 @@ class Layout(unittest.TestCase):
                 head=json.loads(z.read("bundle.json"))
                 self.assertEqual(head["application"],name)
                 self.assertEqual(head["abi"],16)
+                if name in assemble.MODEL_APPS-{"local_chat"}:
+                    self.assertEqual(head["requires"],assemble.model_dependencies(APPS_ROOT/"local_chat/app"))
+                else:
+                    self.assertNotIn("requires",head)
                 self.assertEqual(set(head["files"]),set(public))
                 for key,p in public.items():
                     raw=z.read(key)
@@ -149,7 +198,7 @@ class Layout(unittest.TestCase):
     def test_pinyin_index(self):
         import pinyin_index
         self.assertEqual(pinyin_index.INDEX.read_text("utf8"),pinyin_index.render())
-        for line in (SDK/"src/ime/phrases.txt").read_text("utf8").splitlines():
+        for line in (pinyin_index.INDEX.parent/"phrases.txt").read_text("utf8").splitlines():
             key,digits,words=line.split()
             self.assertEqual(digits,key.translate(pinyin_index.KEYPAD))
 

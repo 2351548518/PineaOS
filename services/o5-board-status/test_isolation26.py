@@ -11,7 +11,7 @@ import release26 as release
 
 class Unit(unittest.TestCase):
     def setUp(self):
-        self.unit = (release.STAGE / release.UNIT).read_text(encoding="utf8")
+        self.unit = (release.source(release.UNIT)).read_text(encoding="utf8")
         parsed = configparser.ConfigParser(strict=False, interpolation=None)
         parsed.read_string(self.unit)
         self.service = parsed["Service"]
@@ -48,7 +48,7 @@ class Unit(unittest.TestCase):
 
     def test_candidate_digests(self):
         for key, dest in release.FILES.items():
-            data = (release.STAGE/dest.name).read_bytes()
+            data = (release.source(dest.name)).read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(), release.NEW[key])
 
 

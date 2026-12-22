@@ -35,7 +35,7 @@ static int blocked_probe_socket(int family,int,int) noexcept {
 }
 #define socket blocked_probe_socket
 #endif
-#include "../native/agent/map_network.hpp"
+#include "../native/agent/models/map_network.hpp"
 #ifdef __linux__
 #undef socket
 #endif

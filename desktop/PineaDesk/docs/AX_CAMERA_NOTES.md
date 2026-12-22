@@ -20,9 +20,9 @@
 
 ## 接口与内存池
 
-- 板载七个程序均导入 VO 的构造、析构、init、deinit、get_unused_channel、add_channel、del_channel、push，未直接导入 AX_VO 系列调用。它们仍依赖真实的 VI、Frame、AX_IVPS_CropResizeTdp 和 AX_SYS_MinvalidateCache。桌面的 [设置适配层](../native/settings_vo.cpp) 省略了这些硬件操作，不能用于相机。
+- 板载七个程序均导入 VO 的构造、析构、init、deinit、get_unused_channel、add_channel、del_channel、push，未直接导入 AX_VO 系列调用。它们仍依赖真实的 VI、Frame、AX_IVPS_CropResizeTdp 和 AX_SYS_MinvalidateCache。桌面的 [设置适配层](../../../hardware/display/settings_vo.cpp) 省略了这些硬件操作，不能用于相机。
 - SDK 本地副本 `build/ax/source/ax_middleware.hpp` 第 1624–1673、1770–1845 行显示，SYS 首次初始化先 AX_SYS_Init，再 AX_POOL_Exit、SetConfig、GetConfig 和 Init，最后一个引用释放时再调用 Exit、Deinit。这一计数在单个进程内有效。桌面保持运行时，由桌面负责公共池生命周期。子程序保持真正的 AX_SYS_Init 和 AX_SYS_Deinit，在本进程中阻止公共池 Exit 和重配。仍透传私有池、CreatePool、DestroyPool、分配和释放块。
-- [相机适配层](../native/camera_vo.cpp) 应在 SetConfig 读取当前真实 GetConfig，按参数匹配且扣减可复用数量。考虑块大小排序，不能依赖数组顺序。核对 BlkSize、BlkCnt、MetaSize、CacheMode，并核对非空分区名及合并标记，防止误用不同属性的池。每个块只能计数一次。GetConfig 表明配置容量，无法证明运行时仍有足够的空闲块。SDK 对 SetConfig 失败只写日志，**必须将失败延续到 AX_POOL_Init**。不满足时退出本次启动，不得清空或重建公共池。
+- [相机适配层](../../../hardware/display/camera_vo.cpp) 应在 SetConfig 读取当前真实 GetConfig，按参数匹配且扣减可复用数量。考虑块大小排序，不能依赖数组顺序。核对 BlkSize、BlkCnt、MetaSize、CacheMode，并核对非空分区名及合并标记，防止误用不同属性的池。每个块只能计数一次。GetConfig 表明配置容量，无法证明运行时仍有足够的空闲块。SDK 对 SetConfig 失败只写日志，**必须将失败延续到 AX_POOL_Init**。不满足时退出本次启动，不得清空或重建公共池。
 - 固件 `/opt/lib/libax_sys.so` 的 GetConfig 调用内核后复制 0x600 字节，与本地 16 个 96 字节 AX_POOL_CONFIG_T 一致。Init 在用户态主要执行加锁、调用内核和解锁，未见额外的进程内映射初始化。仍需实测子程序在真实 AX_SYS_Init 后能否取得配置、使用块、退出并重复进入。不得根据反汇编推断内核是否按进程登记。
 - 本次核对的 `/usr/lib/libmaixcam_lib.so` SHA-256 为 `2876080212943be74da849129ee4d1ab1a3446b982f76a8c5ddcdb00cc99b379`，`/opt/lib/libax_sys.so` 为 `874b7b43ef67f4798ee093a2d925bd066ee8f4576d279d86c9b243b5cc2f09c0`。编译期建议核对 Frame 大小 48、AX_POOL_FLOORPLAN_T 大小 1536。源码路径为开发机本地构建缓存，可能不随发布包分发。
 

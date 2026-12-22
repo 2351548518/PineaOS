@@ -1,5 +1,6 @@
 #pragma once
-#include "agent/recover51.hpp"
+#include "agent/models/registry.hpp"
+#include "agent/runtime/recover51.hpp"
 #include <cjson/cJSON.h>
 #include <sqlite3.h>
 #include <algorithm>
@@ -138,9 +139,9 @@ public:
         if(rows.empty())return;
         const auto& model=rows[0].at("model");
         string path;
-        if(model=="VoxCPM2")path="audio-"+id+".part";
-        else if(model=="MiniCPM-V-4.7-1B"||model=="MiniCPM-V-4.7-35B-A3B"||
-                model=="MiniCPM-OCR-1.0"||model=="MiniCPM-OCR-Jev")path="image-"+id;
+        if(model==pinea_models::synthesis)path="audio-"+id+".part";
+        else if(model=="MiniCPM-V-4.7-1B"||model==pinea_models::vision||
+                model==pinea_models::ocr||model=="MiniCPM-OCR-Jev")path="image-"+id;
         else return;
         struct stat dir{},file{};
         if(lstat(".",&dir)||dir.st_uid!=geteuid()||(dir.st_mode&0077)||

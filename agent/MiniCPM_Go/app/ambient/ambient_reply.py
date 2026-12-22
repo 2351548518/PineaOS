@@ -6,6 +6,7 @@ private pipe. Only an explicit 'scene' request accepts a single image.
 import http.client
 import json
 import os
+from pathlib import Path
 import re
 import signal
 import stat
@@ -13,8 +14,12 @@ import sys
 
 if __name__ == "__main__":
     # The worker runs with -I and a data directory as its cwd.
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    here = Path(__file__).resolve().parent
+    sys.path.insert(0, str(here))
+    if here.name == "ambient" and here.parent.name == "app":
+        sys.path.insert(1, str(here.parent / "runtime"))
 from ambient_persona import context, persona
+from pinea_models import REMOTE
 
 # Only these event categories can be sent by automatic visual recognition.
 EVENTS = {
@@ -87,7 +92,7 @@ EXCLUDE = (
 
 def request_body(event):
     return {
-        "model": "MiniCPM5-2B", "stream": False, "max_tokens": 56,
+        "model": REMOTE["reason"], "stream": False, "max_tokens": 56,
         "chat_template_kwargs": {"enable_thinking": False},
         "messages": [
             {"role": "system", "content": persona(0)[1] + PROMPT},
@@ -143,11 +148,11 @@ def packet_body(packet):
             {"type": "image_url", "image_url": {"url": scene_image(packet.get("image"))}},
             {"type": "text", "text": SCENE + rules + "重要：text 的值必须只包含 8 到 15 个简体中文汉字和中文标点，提及看到的物品。"},
         ]
-        return {"model": "MiniCPM-V-4.7-35B-A3B", "stream": False, "max_tokens": 96, "temperature": 0.2,
+        return {"model": REMOTE["vision"], "stream": False, "max_tokens": 96, "temperature": 0.2,
                 "chat_template_kwargs": {"enable_thinking": False},
                 "messages": [{"role": "user", "content": content}]}
     return {
-        "model": "MiniCPM5-2B", "stream": False, "max_tokens": 64,
+        "model": REMOTE["reason"], "stream": False, "max_tokens": 64,
         "chat_template_kwargs": {"enable_thinking": False},
         "messages": [
             {"role": "system", "content": rules},
@@ -223,7 +228,7 @@ def complete(request):
     key = read_key()
     # Direct TLS with default certificate and hostname checks. http.client does
     # not use environment proxies, follow redirects, load cookies or retry.
-    scene = request["model"] == "MiniCPM-V-4.7-35B-A3B"
+    scene = request["model"] == REMOTE["vision"]
     conn = http.client.HTTPSConnection(HOST, timeout=13 if scene else 5)
     try:
         conn.request("POST", PATH, body, headers={
@@ -265,7 +270,7 @@ def main(args):
         if packet is None:
             line = fetch(event)
         else:
-            if __name__ == "__main__" and sys.platform == "linux" and packet["model"] == "MiniCPM-V-4.7-35B-A3B":
+            if __name__ == "__main__" and sys.platform == "linux" and packet["model"] == REMOTE["vision"]:
                 signal.alarm(17)
             line = json.dumps(animation(complete(packet)), ensure_ascii=False, separators=(",", ":"))
         sys.stdout.buffer.write((line + "\n").encode("utf8"))

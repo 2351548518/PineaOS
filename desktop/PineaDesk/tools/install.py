@@ -10,6 +10,8 @@ import tempfile
 import re
 
 SRC=Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SRC/"tools"))
+from desk_sources import app_source
 HOME=Path("/maixapp/apps")
 APP=HOME/"pinea_desk"
 INFO=HOME/"app.info"
@@ -86,7 +88,7 @@ def place(trial=False,system=False):
         src=SRC/"native"/name
         if src.is_file():install(APP/name,src.read_bytes())
     for name in (*FILES,"agent_bridge.py","operator51.py"):
-        data=(SRC/"app"/name).read_bytes()
+        data=app_source(name,SRC).read_bytes()
         if trial and name=="main.py":
             install(APP/"shell_under_test.py",data)
             data=(SRC/"tests/trial.py").read_bytes()

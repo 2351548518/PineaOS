@@ -1,6 +1,6 @@
 #pragma once
-#include "objective.hpp"
-#include "../navigation53.hpp"
+#include "../planning/objective.hpp"
+#include "../tools/navigation53.hpp"
 namespace native_agent { namespace runtime64 {
 
 // Derived exclusively from the user's request. These checks narrow permissions;

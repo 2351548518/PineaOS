@@ -35,15 +35,7 @@ def release_inputs(*, offline=False):
         if sha256((sdk/name).read_bytes()).hexdigest()!=digest:raise ValueError("SDK version mismatch: "+name)
     files=["app/main.py","app/app.yaml","app/icon.png","app/startup.png","web/index.html","web/ui.js",
            "native/main.cpp","native/Makefile","native/actions.hpp","native/store.hpp","native/budget27.hpp","build/libruntime.a",
-           "native/agent/main.cpp","native/agent/run.hpp","native/agent/local.hpp","native/agent/loop.hpp",
-           "native/agent/recover51.hpp","native/agent/context51.hpp","native/agent/checkpoint51.hpp","native/agent/screen51.hpp",
-           "native/agent/model.hpp","native/agent/context.hpp","native/agent/transport.hpp","native/agent/map_network.hpp","native/agent/queue.hpp",
-           "native/agent/sandbox/tools.hpp","native/agent/sandbox/commands.hpp","native/agent/sandbox/process.hpp",
-           "native/agent/sandbox/runner.cpp","tools/install_shell50.py",
-           "native/agent/admission.hpp","native/agent/sandbox/lua.hpp",
-           "native/agent/foreground.hpp","native/agent/session.hpp","native/agent/media/arithmetic_check.hpp",
-           "native/agent/media/stages.hpp","native/agent/media/reason.hpp","native/agent/media/o5.hpp","native/agent/media/coordinate.hpp",
-           "native/agent/sandbox/workspace.hpp","native/agent/sandbox/program.hpp",
+           "native/agent/main.cpp","native/agent/sandbox/runner.cpp","tools/install_shell50.py",
            "native/terminal/main.cpp","native/terminal/arithmetic.hpp","native/terminal/formats.hpp",
            "native/terminal/text.hpp","native/cli/main.cpp","tests/test_terminal_native.py","tests/qa48_local.py",
            "app/harness.py","app/schema.py","app/live.py","app/protocol.py","app/voice.wav","app/pinyin.txt",
@@ -52,7 +44,7 @@ def release_inputs(*, offline=False):
            "app/pet_peek.py","app/pet_local.py","app/pet_world.py","app/pet_vision.py","native/preview.cpp",
            "tests/test_pet_peek.py","tests/pet_face_probe.py","tests/test_pet_lab.py","tests/test_pet_world.py","tests/test_pet_vision.py","tests/test_idle_gui.py",
            "app/productivity.py","terminal_worker.py","tests/test_terminal.py","tests/test_pet.py","tests/test_productivity.py",
-           "worker.py","minicpm-go.service","tests/smoke.py","tests/model_contracts.py","tests/live_roundtrip.py",
+           "worker.py","tests/smoke.py","tests/model_contracts.py","tests/live_roundtrip.py",
            "tests/installed_chat.py","tests/test_screen.py","tests/test_startup.py","tests/queue_check.py","tests/background_probe.py",
            "tools/detach.py","tools/install.py","tools/remove.py",
            "app/media_diag.py","app/console.py","app/extensions.py","app/team_worker.py","app/community.json",
@@ -65,7 +57,7 @@ def release_inputs(*, offline=False):
            "tests/test_agent_loop.py","tests/test_observe.py","tests/agent_loop_device.py","tests/test_visual_task.py",
            "tests/test_goal_operator.py","tests/test_operator_scope.py","tests/goal_model_probe.py",
            "tests/test_node_cordis.py","tools/node_pack.py","tools/node_npm.py",
-           "native/agent/mcp51.hpp","native/agent/mcp51/setup.py","native/agent/mcp51/registry.json",
+           "native/agent/mcp51/setup.py","native/agent/mcp51/registry.json",
            "native/agent/mcp51/server.mjs","examples/measure.node.json","tests/mcp51.cpp","tests/test_mcp51.py",
            "native/agent/mcp51/remote.mjs","native/agent/mcp51/remote-policy.json","tools/install_mcp52.py",
            "native/voice52/bridge.cpp","tests/test_mcp52.py","tests/test_voice52_native.py",
@@ -73,12 +65,65 @@ def release_inputs(*, offline=False):
            "app/sequence.py","app/run_receipt.py","app/workspace_run.py","app/agent_context.py",
            "app/agent_store.py","app/agent_memory.py","app/agent_skills.py","app/skill_packages.py",
            "tests/test_execution44.py","tests/test_sequence45.py","tests/test_worker_turns.py"]
-    files.extend(["native/agent/turns63.hpp","native/agent/photo63.hpp","native/agent/evidence63.hpp"])
-    # Keep the upload allowlist explicit, even for Makefile wildcard dependencies.
-    runtime=("audit board_catalog constraints delivery discovery dispatch environment intent "
-             "list_condition70 objective operands70 policy predicate68 receipts subgoals "
-             "window_report windows").split()
-    files.extend("native/agent/runtime/"+name+".hpp" for name in runtime)
+    # Explicit release inventory. tests/test_agent_modules.py checks include closure.
+    files.extend((
+        "native/agent/context/board_catalog.hpp",
+        "native/agent/context/context.hpp",
+        "native/agent/context/context51.hpp",
+        "native/agent/context/discovery.hpp",
+        "native/agent/context/environment.hpp",
+        "native/agent/context/snapshot.hpp",
+        "native/agent/context/terms.hpp",
+        "native/agent/memory/recall.hpp",
+        "native/agent/memory/records.hpp",
+        "native/agent/models/map_network.hpp",
+        "native/agent/models/media/arithmetic_check.hpp",
+        "native/agent/models/media/coordinate.hpp",
+        "native/agent/models/media/o5.hpp",
+        "native/agent/models/media/reason.hpp",
+        "native/agent/models/media/stages.hpp",
+        "native/agent/models/model.hpp",
+        "native/agent/models/registry.hpp",
+        "native/agent/models/transport.hpp",
+        "native/agent/planning/constraints.hpp",
+        "native/agent/planning/intent.hpp",
+        "native/agent/planning/objective.hpp",
+        "native/agent/planning/operands70.hpp",
+        "native/agent/planning/subgoals.hpp",
+        "native/agent/runtime/checkpoint51.hpp",
+        "native/agent/runtime/dispatch.hpp",
+        "native/agent/runtime/local.hpp",
+        "native/agent/runtime/loop.hpp",
+        "native/agent/runtime/policy.hpp",
+        "native/agent/runtime/queue.hpp",
+        "native/agent/runtime/recover51.hpp",
+        "native/agent/runtime/run.hpp",
+        "native/agent/runtime/session.hpp",
+        "native/agent/runtime/turns63.hpp",
+        "native/agent/sandbox/commands.hpp",
+        "native/agent/sandbox/lua.hpp",
+        "native/agent/sandbox/process.hpp",
+        "native/agent/sandbox/program.hpp",
+        "native/agent/sandbox/tools.hpp",
+        "native/agent/sandbox/workspace.hpp",
+        "native/agent/skills/discovery.hpp",
+        "native/agent/skills/packages.hpp",
+        "native/agent/tools/foreground.hpp",
+        "native/agent/tools/mcp51.hpp",
+        "native/agent/tools/navigation53.hpp",
+        "native/agent/tools/photo63.hpp",
+        "native/agent/tools/program53.hpp",
+        "native/agent/tools/screen51.hpp",
+        "native/agent/verification/admission.hpp",
+        "native/agent/verification/audit.hpp",
+        "native/agent/verification/delivery.hpp",
+        "native/agent/verification/evidence63.hpp",
+        "native/agent/verification/list_condition70.hpp",
+        "native/agent/verification/predicate68.hpp",
+        "native/agent/verification/receipts.hpp",
+        "native/agent/verification/window_report.hpp",
+        "native/agent/verification/windows.hpp",
+    ))
     assets=["skills/"+pkg+"/"+file for pkg,ref in (("board-status","readings"),("screen","navigation"),("workspace","files"))
             for file in ("SKILL.md","references/"+ref+".md")]
     assets.extend("samples/agent/"+item for item in ("red7.jpg","blue2.jpg","digit.pcm"))
@@ -90,11 +135,18 @@ def release_inputs(*, offline=False):
                    "test_sequence45").split())
     files=[f for f in files if not (f.startswith("tests/") and Path(f).stem in host_only)]
     files.extend(["tests/qa55_ui.py","build/ui53/ui53-tests"])
-    files.extend(["native/agent/navigation53.hpp","native/agent/program53.hpp","build/ui53/go-ui53"])
+    files.append("build/ui53/go-ui53")
     files.extend(["app/headless54.py","app/bridge54.py","app/attachments57.py","app/workspace54.py","app/productivity54.py","app/addons54.py","app/agent_tools54.py","app/extension_tools54.py","app/companion54.py","app/lab54.py","app/companion54.rgbz"])
+    files.extend(["app/pinea_models.py","app/pinea_device.py","tools/check_clients.py"])
     sources={name:source_path(ROOT,name) for name in files+assets}
+    for client,canonical in (("pinea_models.py","models"),("pinea_device.py","hardware/clients")):
+        payload=sources["app/"+client].read_bytes()
+        if payload!=(ROOT.parents[1]/canonical/client).read_bytes():
+            raise ValueError("Stale client "+client+". Run tools/build/models.py from the PineaOS root")
+    # Keep the unit at the old staging location expected by tools/install.py.
+    sources["minicpm-go.service"]=ROOT.parents[1]/"system/services/minicpm-go.service"
     pins=(ROOT.parents[1]/"desktop/PineaDesk/app/session.py").read_text(encoding="utf8")
-    for name,keys in (("app/main.py",("GO53_ENTRY",)),("build/ui53/go-ui53",("GO53_ELF","GO53_PORTABLE_ELF"))):
+    for name,keys in (("app/main.py",("GO53_ENTRY",)),("build/ui53/go-ui53",("GO53_ELF","GO53_PORTABLE_ELF","GO53_MODULAR_ELF"))):
         digest=hashlib.sha256(sources[name].read_bytes()).hexdigest()
         if not any(key+'="'+digest+'"' in pins.splitlines() for key in keys):
             raise ValueError("Native frontend release pins disagree: "+name)
@@ -142,7 +194,10 @@ if __name__=="__main__":
     with connect(args.host) as t:
         if not args.key_only:
             stage="/root/minicpm-go-stage-"+secrets.token_hex(5)
+            client_digests = "".join(hashlib.sha256(inputs[0][name].read_bytes()).hexdigest() + "  " + name + "\\n"
+                                     for name in ("app/pinea_models.py","app/pinea_device.py","tools/check_clients.py"))
             upload(t,stage,inputs)
+            run(t,"set -e; cd "+stage+"; printf '"+client_digests+"' | sha256sum -c -")
             print("Source staging area:",stage)
             run(t,"set -e; cd "+stage+"; echo '1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31  build/node24.tar.xz' | sha256sum -c -; "
                   "tar --no-same-owner -xJf build/node24.tar.xz -C build node-v24.24.0-linux-arm64/bin/node node-v24.24.0-linux-arm64/LICENSE; "

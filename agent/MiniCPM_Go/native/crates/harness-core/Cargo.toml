@@ -9,18 +9,5 @@ name = "go_harness"
 crate-type = ["cdylib"]
 path = "lib.rs"
 
-[profile.release]
-opt-level = 3
-codegen-units = 1
-panic = "abort"
-lto = true
-strip = "symbols"
-
-[profile.dev]
-panic = "abort"
-
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(harness_checks)"] }
-
-[workspace]
-

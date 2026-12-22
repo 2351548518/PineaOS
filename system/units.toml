@@ -1,12 +1,23 @@
-# Source inventory only. This file does not enable services.
+# Existing, historical and opt-in units. Building does not activate them.
 [units]
-desktop = "desktop/PineaDesk/tools/session12.service"
-agent = "agent/MiniCPM_Go/minicpm-go.service"
-bluetooth = "services/PineaBluetooth/system/pinea-bt.service"
-headphones = "services/PineaBluetooth/system/pinea-bluealsa.service"
-network = "services/PineaNetwork/system/pinea-network.service"
-idle = "services/PineaNetwork/system/pinea-idle.service"
-status = "services/o5-board-status/pineacam-board-status.service"
+desktop = "system/services/pineadesk.service"
+agent = "system/services/minicpm-go.service"
+bluetooth = "system/services/pinea-bt.service"
+headphones = "system/services/pinea-bluealsa.service"
+network = "system/services/pinea-network.service"
+idle = "system/services/pinea-idle.service"
+status = "system/services/pineacam-board-status.service"
 
 [historical]
-desktop_python = "desktop/PineaDesk/tools/pineadesk.service"
+desktop_python = "system/services/legacy/pineadesk.service"
+
+[optional]
+camera = "system/services/pinea-camera.service"
+audio = "system/services/pinea-audio.service"
+power = "system/services/pinea-power.service"
+
+[sockets]
+bt = "system/services/pinea-bt.socket"
+camera = "system/services/pinea-camera.socket"
+audio = "system/services/pinea-audio.socket"
+power = "system/services/pinea-power.socket"

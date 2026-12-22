@@ -5,11 +5,13 @@ import json
 import re
 import struct
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"native"))
 import compile21 as front
+import desk_sources
 
 
 class Sources(unittest.TestCase):
@@ -28,6 +30,34 @@ class Sources(unittest.TestCase):
                 text=front.prepare(name,data)
                 self.assertIn(f"__file__ = '{front.TARGET}/{name}.py'",text)
                 compile(text,name+".py","exec")
+
+    def test_source_bridge_and_flat_overlay(self):
+        expected = (ROOT / "status_bar/system_bar.py").read_bytes()
+        self.assertEqual(front.inputs()["system_bar"], expected)
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder).resolve() / "export"
+            desk_sources.export_overlay(output)
+            self.assertEqual(desk_sources.app_source("system_bar.py", output).read_bytes(), expected)
+            self.assertNotIn(desk_sources.BRIDGE, expected)
+            for name, directory in desk_sources.NATIVE.items():
+                with self.subTest(name=name):
+                    flat = (output / "native" / name).read_bytes()
+                    self.assertIn((ROOT / directory / name).read_bytes(), flat)
+                    self.assertNotIn(f'"../{directory}/{name}"'.encode(), flat)
+            with self.assertRaises(FileExistsError):
+                desk_sources.export_overlay(output)
+            ambiguous = output / "status_bar/system_bar.py"
+            ambiguous.parent.mkdir()
+            ambiguous.write_bytes(b"stale")
+            with self.assertRaises(ValueError):
+                desk_sources.app_source("system_bar.py", output)
+            ambiguous.unlink()
+            (output / "app/system_bar.py").write_bytes(desk_sources.BRIDGE)
+            with self.assertRaises(FileNotFoundError):
+                desk_sources.app_source("system_bar.py", output)
+        for name in ("", "../session.py", "..", r"..\session.py", "sample:alternate"):
+            with self.assertRaises(ValueError):
+                desk_sources.app_source(name)
 
     def test_slice_and_sequence_workarounds(self):
         data=b'''run=bytes(range(8))

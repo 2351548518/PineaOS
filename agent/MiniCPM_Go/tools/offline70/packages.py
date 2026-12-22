@@ -7,10 +7,10 @@ import re
 import sys
 from pathlib import Path
 
-from cross import CACHE, DESK
+from cross import CACHE, ROOT
 
 here = CACHE / "emulation"
-sys.path.insert(0, str(DESK / "tools"))
+sys.path.insert(0, str(ROOT.parents[1] / "system/kernel/tools"))
 from kernel29_inputs import JAMMY, BASE as DEFAULT_BASE
 
 BASE = Path(os.getenv("PINEA_QEMU_CACHE", DEFAULT_BASE)).resolve()

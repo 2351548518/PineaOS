@@ -14,6 +14,15 @@ driver=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(driver)
 
 
+class MicTest(unittest.TestCase):
+    def test_recorder_failure_rolls_back_mic(self):
+        audio = NS(Recorder=Mock(side_effect=OSError))
+        with patch.object(driver.device, "acquire") as grant, patch.object(driver.device, "release") as release:
+            self.assertRaises(OSError, driver._record, 0, audio)
+            grant.assert_called_once_with("microphone")
+            release.assert_called_once_with(grant.return_value)
+
+
 class WorldTests(unittest.TestCase):
     def setUp(self):
         self.proc=Mock()

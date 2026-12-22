@@ -1,0 +1,12 @@
+[local]
+smol = "smolvlm-256m-instruct-maixcam2/model.mud"
+intern = "InternVL2.5-1B-maixcam2/model.mud"
+q3 = "Qwen3-VL-2B-Instruct-GPTQ-Int4-AX630C-P320-CTX448-maixcam2/model.mud"
+qwen_small = "Qwen2.5-0.5B-Instruct/model.mud"
+diffusion = "lcm-lora-sdv1-5-maixcam2/model.mud"
+
+[remote]
+reason = "MiniCPM5-2B"
+text = "MiniCPM5-1B"
+vision = "MiniCPM-V-4.7-35B-A3B"
+ocr = "MiniCPM-OCR-1.0"

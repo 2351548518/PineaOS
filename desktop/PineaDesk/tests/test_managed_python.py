@@ -36,11 +36,11 @@ class VerifiedRoutes(unittest.TestCase):
             for name in session.SDK_SERVICES.keys()|session.SDK_CAMERAS:
                 self.assertFalse(session.managed_python(name),name)
 
-    def test_only_two_pinned_go_builds_and_one_launcher(self):
-        self.assertNotEqual(session.GO53_ELF, session.GO53_PORTABLE_ELF)
-        for pin in (session.GO53_ELF, session.GO53_PORTABLE_ELF, session.GO53_ENTRY):
+    def test_only_pinned_go_builds_and_one_launcher(self):
+        self.assertEqual(len({session.GO53_ELF,session.GO53_PORTABLE_ELF,session.GO53_MODULAR_ELF}),3)
+        for pin in (session.GO53_ELF, session.GO53_PORTABLE_ELF, session.GO53_MODULAR_ELF, session.GO53_ENTRY):
             self.assertRegex(pin, "^[0-9a-f]{64}$")
-        old, portable = b"legacy" * 2000, b"portable" * 2000
+        old, portable, modular = b"legacy" * 2000, b"portable" * 2000, b"modular" * 2000
         root = session.APPS / "minicpm_go"
         def check(blob, *, mode=0o100755, links=1, entry=b"main"):
             def attrs(path, *, follow_symlinks=True):
@@ -50,14 +50,15 @@ class VerifiedRoutes(unittest.TestCase):
             with (
                 patch.multiple(session, GO53_ENTRY=hashlib.sha256(b"main").hexdigest(),
                                GO53_ELF=hashlib.sha256(old).hexdigest(),
-                               GO53_PORTABLE_ELF=hashlib.sha256(portable).hexdigest()),
+                               GO53_PORTABLE_ELF=hashlib.sha256(portable).hexdigest(),
+                               GO53_MODULAR_ELF=hashlib.sha256(modular).hexdigest()),
                 patch.object(Path, "resolve", lambda path:path),
                 patch.object(Path, "stat", attrs),
                 patch.object(Path, "read_bytes", return_value=entry),
                 patch.object(Path, "open", return_value=BytesIO(blob)),
             ):
                 return session.go_native53(root)
-        for data in (old, portable):
+        for data in (old, portable, modular):
             self.assertTrue(check(data))
             self.assertFalse(check(data[:-1]+b"x"))
             self.assertFalse(check(data,mode=0o100775))

@@ -1,0 +1,5 @@
+# Optional local reference voice. Never copied by the public asset compiler.
+path = "agent/MiniCPM_Go/app/voice/voice.wav"
+channels = 1
+sample_width = 2
+sample_rate = 16000

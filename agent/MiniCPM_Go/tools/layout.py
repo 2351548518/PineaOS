@@ -19,7 +19,7 @@ GROUPS = {
     "": ("main.py", "app.yaml", "icon.png", "startup.png"),
     "ui/chat": ("pinyin.txt",),
     "ui/terminal": ("console.py",),
-    "runtime": ("harness.py", "agent_context.py", "agent_store.py",
+    "runtime": ("pinea_models.py", "pinea_device.py", "harness.py", "agent_context.py", "agent_store.py",
                 "bridge54.py","attachments57.py", "workspace54.py", "productivity54.py", "addons54.py", "agent_tools54.py", "extension_tools54.py", "companion54.py", "lab54.py", "companion54.rgbz"),
     "runtime/agents": ("agents.py", "agent_loop.py", "team_worker.py"),
     "runtime/tools": ("schema.py", "productivity.py", "workspace_run.py"),
@@ -79,7 +79,7 @@ def source_path(root, relative):
     return _app_source(root / "app", name.name)
 
 
-def inventory(root=ROOT):
+def inventory(root=ROOT, *, python_only=False):
     """Return {board filename: source path}, rejecting mixed or shadowed layouts."""
     base = Path(root).resolve() / "app"
     for folder in GROUPS:
@@ -88,7 +88,8 @@ def inventory(root=ROOT):
             for path in directory.glob("*.py"):
                 if path.name not in FILES or folder and FILES[path.name] != folder:
                     raise ValueError(f"Unregistered Python source: {path}")
-    files = {name: _app_source(base, name) for name in FILES}
+    files = {name: _app_source(base, name) for name in FILES
+             if not python_only or name.endswith('.py')}
     if len({p.parent == base for name, p in files.items() if FILES[name]}) != 1:
         raise ValueError("Mixed flat and grouped layouts. Finish or undo the interrupted move first.")
     return files
@@ -206,7 +207,9 @@ def flatten(root, destination):
 
 def activate(root=ROOT):
     """Register only the known local source directories for legacy top-level imports."""
-    files = inventory(root)
+    # Only import paths are needed here. Full checks, moves and releases still
+    # require every resource, including files omitted from public checkouts.
+    files = inventory(root, python_only=True)
     paths = list(dict.fromkeys(str(src.parent) for src in files.values()))
     sys.path[:] = paths + [p for p in sys.path if p not in paths]
     return paths

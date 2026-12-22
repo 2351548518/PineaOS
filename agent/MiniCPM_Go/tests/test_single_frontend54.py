@@ -69,7 +69,7 @@ def test_matching_desktop_checks_both_pins():
     code=session.read_text("utf8")
     assert 'if app_id=="minicpm_go":return go_native53(APPS/app_id)' in code
     assert 'if name=="minicpm_go":return False' in code
-    for keys,f in ((("GO53_ENTRY",),"app/main.py"),(("GO53_ELF","GO53_PORTABLE_ELF"),"build/ui53/go-ui53")):
+    for keys,f in ((("GO53_ENTRY",),"app/main.py"),(("GO53_ELF","GO53_PORTABLE_ELF","GO53_MODULAR_ELF"),"build/ui53/go-ui53")):
         if (ROOT/f).is_file():
             h=hashlib.sha256((ROOT/f).read_bytes()).hexdigest()
             assert any(key+'="'+h+'"' in code.splitlines() for key in keys)

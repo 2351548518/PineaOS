@@ -17,7 +17,7 @@
 
 1. [桌面](../app/main.py)核对应用注册表、版本、内存及启动状态。仅已审核的应用显示「托管打开」。[版本表](../app/settings_surface.py)和[传感器应用表](../app/camera_surface.py)分别列出支持研究的候选文件和已开放的应用。匹配依据是原生文件和 SDK 的 SHA-256，固件变化后需要复核。
 2. [专用启动器](../native/settings_prepare.cpp)只在新子进程的私有挂载命名空间内工作。它核验文件和命名空间，隔离真实 VO、帧缓冲及背光，并为界面类应用隔离 AX 加速、视频采集等设备。原厂 ELF 和系统库不改写。应用子进程由系统动态链接器加载，显示适配器只在这次启动生效。该机制没有隔离整个文件系统或网络。
-3. [界面适配器](../native/settings_vo.cpp)处理 MaixCAM2 的 VO、Frame 和等尺寸画面复制。640 × 480 的 RGB、BGR、RGBA、BGRA、NV12 和 NV21 可交给桌面。仅在收到附加 BGRA 界面时才建立双层合成缓冲。桌面和应用共用一个长度锁定的 1,228,800 字节匿名缓冲区，控制通道只传递状态及逐帧确认。像素不经过网络。未知尺寸与格式会被拒绝。
+3. [界面适配器](../../../hardware/display/settings_vo.cpp)处理 MaixCAM2 的 VO、Frame 和等尺寸画面复制。640 × 480 的 RGB、BGR、RGBA、BGRA、NV12 和 NV21 可交给桌面。仅在收到附加 BGRA 界面时才建立双层合成缓冲。桌面和应用共用一个长度锁定的 1,228,800 字节匿名缓冲区，控制通道只传递状态及逐帧确认。像素不经过网络。未知尺寸与格式会被拒绝。
 4. 等待首帧最长 8 秒。失败不会自动重放启动。正常返回后，桌面重新申请触控和监听器，要求先抬手。若原厂应用已有新的切换请求，桌面保留该请求，交回标准启动器。
 
 实现参考 [MaixCDK 的 DisplayAx](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/vision/port/maixcam2/maix_display_maixcam2.hpp)和 [MaixCAM2 中间件接口](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/maixcam_lib/include/maixcam2/ax_middleware.hpp)。dsh-Go 的 BackgroundDisplay（`reference/dsh-Go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/BackgroundDisplay.kt`）提供了独立显示生命周期的设计参考。在本板上，同一时刻只有一个前台接收触控。
@@ -51,7 +51,7 @@
 | 图像分类、目标检测 | 附加 ONNX Runtime 等依赖，必须保留视觉处理链路 |
 | 色块检测、巡线、热成像、ToF | 各自需要相机或特定外设，只有 VO 接口相同无法证明业务可用 |
 
-界面类 3 项与传感器类 7 项合计 10 项。传感器应用由[独立适配器](../native/camera_vo.cpp)处理。实际可选范围以对应适配器的 `ENABLED` 列表和启动时校验为准。打开、显示和返回的测试没有覆盖各个应用的全部业务功能。
+界面类 3 项与传感器类 7 项合计 10 项。传感器应用由[独立适配器](../../../hardware/display/camera_vo.cpp)处理。实际可选范围以对应适配器的 `ENABLED` 列表和启动时校验为准。打开、显示和返回的测试没有覆盖各个应用的全部业务功能。
 
 ## 正式入口和连续往返
 

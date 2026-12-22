@@ -3,7 +3,7 @@
 #define main previous_context48_main
 #include "native_context48.cpp"
 #undef main
-#include "context51.hpp"
+#include "../native/agent/context/context51.hpp"
 
 namespace {
 using goctx51::Context;

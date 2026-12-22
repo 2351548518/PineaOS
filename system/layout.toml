@@ -1,0 +1,27 @@
+# System files moved after 058e6ef. Source paths on the left, historical staging paths on the right.
+[legacy]
+"system/config/62-pinea.conf" = "services/PineaNetwork/system/62-pinea.conf"
+"system/config/95-pinea-speaker.conf" = "desktop/PineaDesk/native/95-pinea-speaker.conf"
+"system/config/98-pinea-bt.conf" = "services/PineaBluetooth/system/98-pinea-bt.conf"
+"system/services/legacy/pineadesk.service" = "desktop/PineaDesk/tools/pineadesk.service"
+"system/services/minicpm-go.service" = "agent/MiniCPM_Go/minicpm-go.service"
+"system/services/pinea-bluealsa.service" = "services/PineaBluetooth/system/pinea-bluealsa.service"
+"system/services/pinea-bt.service" = "services/PineaBluetooth/system/pinea-bt.service"
+"system/services/pinea-bt.socket" = "services/PineaBluetooth/system/pinea-bt.socket"
+"system/services/pinea-idle.service" = "services/PineaNetwork/system/pinea-idle.service"
+"system/services/pinea-network.service" = "services/PineaNetwork/system/pinea-network.service"
+"system/services/pineacam-board-status.service" = "services/o5-board-status/pineacam-board-status.service"
+"system/services/pineadesk.service" = "desktop/PineaDesk/tools/session12.service"
+
+# Keep both the fresh-install and existing-device status bundles usable.
+[status]
+files = [
+    "board_status.py", "configure.py", "install.sh", "tool.json",
+    "release26.py", "test_status.py", "test_isolation26.py",
+]
+
+# Service/socket pairs are indexed by system/units.toml. ExecStart supplies the exact binary path.
+[hardware]
+names = ["camera", "audio", "power"]
+units = "etc/systemd/system"
+binaries = "services/target/aarch64-unknown-linux-gnu/release"

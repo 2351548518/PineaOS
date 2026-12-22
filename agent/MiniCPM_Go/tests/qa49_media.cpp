@@ -1,6 +1,6 @@
 // Explicit synthetic MAP test, no camera or microphone.
-#include "../native/agent/media/reason.hpp"
-#include "../native/agent/media/o5.hpp"
+#include "../native/agent/models/media/reason.hpp"
+#include "../native/agent/models/media/o5.hpp"
 #include <fstream>
 #include <iostream>
 #include <unistd.h>

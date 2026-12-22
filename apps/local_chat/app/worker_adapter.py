@@ -2,16 +2,20 @@
 import ast,base64,datetime,io,json,math,operator,os,re,signal,socket,subprocess,sys,time,wave
 from pathlib import Path
 
-ROOT=Path("/root/models")
+# The isolated worker runs alongside its installed SDK with Python -I.
+if __name__=="__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"sdk"))
+from pinea_hal import models, npu, device
+
+ROOT=Path(models.MODEL_ROOT)
 GO=Path("/maixapp/apps/minicpm_go")
 BIN=Path("/opt/pineacam/minicpm-go")
 PERS=Path("/var/lib/minicpm-go")
 LIMIT=12*1024*1024
-VLM={
-    "smol":("SmolVLM","smolvlm-256m-instruct-maixcam2"),
-    "intern":("InternVL","InternVL2.5-1B-maixcam2"),
-    "q3":("Qwen3VL","Qwen3-VL-2B-Instruct-GPTQ-Int4-AX630C-P320-CTX448-maixcam2"),
-}
+VLM={"smol":"SmolVLM","intern":"InternVL","q3":"Qwen3VL"}
+
+def _model(name):
+    return Path(models.model_path(name))
 
 class Fault(Exception):pass
 
@@ -81,7 +85,7 @@ def speech(mode):
     if mode in ("dictate","voice"):
         for src in files:check(src)
     say("正在加载本地语音模型")
-    decoder=nn.Speech(check(ROOT/"am_3332_192_int8.mud"))
+    decoder=nn.Speech(check(_model("speech")))
     decoder.init(nn.SpeechDevice.DEVICE_MIC)
     found=[]
     def detected(data,n):
@@ -108,7 +112,7 @@ def sense():
     offline()
     from maix import sensevoice,audio
     say("正在加载 SenseVoice")
-    asr=sensevoice.Sensevoice(check(ROOT/"sensevoice-maixcam2/model.mud"),stream=False)
+    asr=sensevoice.Sensevoice(check(_model("sensevoice")),stream=False)
     asr.start()
     while not asr.is_ready(block=False):time.sleep(.15)
     say("请说话 · 6 秒后结束")
@@ -123,7 +127,7 @@ def local(mode,prompt,jpeg):
     from maix import nn,image
     say("正在加载本地模型")
     if mode=="qwen":
-        model=nn.Qwen(check(ROOT/"Qwen2.5-0.5B-Instruct/model.mud"))
+        model=nn.Qwen(check(_model("qwen_small")))
         model.set_system_prompt("请用简短中文直接回答当前问题。")
     else:
         from PIL import Image
@@ -135,7 +139,7 @@ def local(mode,prompt,jpeg):
             frame=pic if fmt==image.Format.FMT_RGB888 else pic.to_format(fmt)
             return frame.resize(model.input_width(),model.input_height(),image.Fit.FIT_CONTAIN)
         if mode=="detect":
-            detector=nn.YOLO11(model=check(ROOT/"yolo11n.mud"),dual_buff=False)
+            detector=nn.YOLO11(model=check(_model("yolo11n")),dual_buff=False)
             pic=fit(detector)
             found=detector.detect(pic,conf_th=.4,iou_th=.45)
             objects=sorted(found,key=lambda o:-o.score)
@@ -146,11 +150,10 @@ def local(mode,prompt,jpeg):
                 rows.append(f"{where}  {detector.labels[int(o.class_id)]}  {int(o.score*100)}%")
             return f"本机检测 · {len(objects)} 个目标\n"+"\n".join(rows) if rows else "未检测到明显物品，请靠近后重新拍摄。"
         if mode=="read":
-            detector=nn.PP_OCR(check(ROOT/"pp_ocr.mud"))
+            detector=nn.PP_OCR(check(_model("pp_ocr")))
             pic=fit(detector)
             return "\n".join(o.char_str() for o in detector.detect(pic)) or "未检测到清晰文字，请对准文字重新拍摄。"
-        cls,folder=VLM[mode]
-        model=getattr(nn,cls)(check(ROOT/folder/"model.mud"))
+        model=getattr(nn,VLM[mode])(check(_model(mode)))
         model.set_system_prompt("You are a helpful visual assistant.")
         if mode=="q3":
             while not model.is_ready():time.sleep(.2)
@@ -172,12 +175,12 @@ def art(mode,prompt,jpeg):
     import random,hashlib,tempfile
     say("正在绘制")
     if mode in ("txt2img","img2img"):
-        check(ROOT/"lcm-lora-sdv1-5-maixcam2/model.mud")
+        check(_model("diffusion"))
         offline()
         from maix import sdv1_5
         with tempfile.TemporaryDirectory(dir="/run",prefix="pinea-art-") as tmp:
             target=Path(tmp)/"new.png"
-            model=sdv1_5.SDV1_5(str(ROOT/"lcm-lora-sdv1-5-maixcam2/model.mud"))
+            model=sdv1_5.SDV1_5(str(_model("diffusion")))
             model.init(img2img=True)
             if mode=="img2img":
                 src=Path(tmp)/"source.jpg"
@@ -269,8 +272,12 @@ def sample(seconds=4):
     say(f"请说话 · 录制 {seconds} 秒")
     # MaixCAM2 supplies four int16 slots per 16 kHz sample although ALSA reports
     # two channels. arecord computes -d by byte count, so request all four slots.
-    buf=subprocess.run(["arecord","-q","-D","hw:0,0","-f","S16_LE","-c","2","-r","16000","-t","raw","-d",str(seconds*2)],
-        timeout=seconds+2,check=True,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE).stdout
+    lease=device.acquire("microphone")
+    try:
+        buf=subprocess.run(["arecord","-q","-D","hw:0,0","-f","S16_LE","-c","2","-r","16000","-t","raw","-d",str(seconds*2)],
+            timeout=seconds+2,check=True,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE).stdout
+    finally:
+        device.release(lease)
     raw=decode_capture(buf)
     if len(raw)!=seconds*32000:raise Fault("录音不完整")
     out=io.BytesIO()
@@ -397,6 +404,16 @@ async def realtime(mode,task_socket):
             with suppress(Exception):await ws.send('{"type":"session.close"}')
 
 def run(job,prompt,data,out):
+    if job in ("digits","dictate","kws","voice","sense"):
+        with npu.compute("microphone"):
+            return _run(job,prompt,data,out)
+    if job in {"qwen","detect","read","txt2img","img2img",*VLM}:
+        with npu.compute():
+            return _run(job,prompt,data,out)
+    return _run(job,prompt,data,out)
+
+
+def _run(job,prompt,data,out):
     if job in ("o5","casual","video","transcribe","heard","sample"):
         sys.path.insert(0,str(GO))
     if job=="board":text=board(prompt)
@@ -414,8 +431,12 @@ def run(job,prompt,data,out):
     elif job=="play":
         say("正在播放")
         # A short PCM queue keeps system mute responsive during long replies.
-        subprocess.run(["aplay","-q","-D","plughw:0,1","--period-time=20000",
-                        "--buffer-time=100000","-t","wav"],input=data,timeout=85,check=True)
+        lease=device.acquire("speaker")
+        try:
+            subprocess.run(["aplay","-q","-D","plughw:0,1","--period-time=20000",
+                            "--buffer-time=100000","-t","wav"],input=data,timeout=85,check=True)
+        finally:
+            device.release(lease)
         return "finished",""
     elif job in ("o5","casual","video","transcribe","heard"):
         import asyncio

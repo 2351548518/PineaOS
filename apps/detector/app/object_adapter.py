@@ -1,6 +1,7 @@
 """Local yolov5s inference with completed-frame timings. No file or network I/O."""
 from itertools import islice
 import time
+from pinea_hal import models
 from pinea_vision import VisionAdapter
 
 
@@ -21,10 +22,11 @@ class ObjectAdapter(VisionAdapter):
         try:
             if value!="yolov5s":
                 raise ValueError("unexpected model")
+            self._acquire()
             from maix import nn, image, camera
             self._method = "yolov5s"
             self._image = image
-            self._detector = model = nn.YOLOv5(model="/root/models/yolov5s.mud",dual_buff=False)
+            self._detector = model = nn.YOLOv5(model=models.model_path("yolov5s"),dual_buff=False)
             self._labels = tuple(model.labels)
             self._camera = camera.Camera(model.input_width(),model.input_height(),model.input_format())
             return "vision","ready"

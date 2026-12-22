@@ -1,0 +1,6 @@
+[local]
+face_landmarks = "face_landmarks.mud"
+face_emotion = "face_emotion.mud"
+mobilenetv2 = "mobilenetv2.mud"
+mobilenet_v2_no_top = "mobilenet_v2_no_top.mud"
+insghtface_webface_r50 = "insghtface_webface_r50.mud"

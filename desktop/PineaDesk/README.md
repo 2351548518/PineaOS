@@ -1,5 +1,29 @@
 # 松果桌面 PineaDesk
 
+## 桌面源码分层
+
+| 目录 | 职责 |
+| --- | --- |
+| [launcher](launcher/session_manager.cpp) | C++ 启动入口、桌面进程守护与会话生命周期 |
+| [window](window/wm26.cpp) | 窗口所有权、覆盖区、帧队列及[状态查询](window/wm_status26.cpp) |
+| [compositor](compositor/layers22.rs) | Rust 图层合成、[页面与过渡动画](compositor/blit.rs) |
+| [gestures](gestures/shell22.rs) | 触摸方向、导航阈值及等待调度 |
+| [control_center](control_center/shade.rs) | 下拉面板手势归属与显示 |
+| [status_bar](status_bar/system_bar.py) | 顶栏绘制和交互，源码与编译入口共用 |
+
+桌面逻辑留在 app，设备视频输出归入[显示硬件层](../../hardware/display/VO.md)。旧 native 入口通过 include 转发到同一份 C++ 或 Rust 源码。状态栏继续以 system_bar 导入，Cython 构建和安装使用[统一源码映射](tools/desk_sources.py)，部署目录和已发布模块名保持不变。
+
+在完整仓库中直接使用原有构建命令。若旧部署工具只能逐文件暂存 app、native 和 tools，可在仓库根运行以下命令，把导出的文件覆盖到**临时暂存树**对应路径。输出目录必须尚未创建。导出只含本次分层的入口，其他文件仍由原流程提供。不要将临时目录覆盖回仓库。
+
+```sh
+python -IB desktop/PineaDesk/tools/desk_sources.py --output ../desk-source-overlay
+python -IB -X utf8 -m unittest discover -s desktop/PineaDesk/tests
+```
+
+[内核构建](../../system/kernel/README.md)、[启动修复](../../system/init/README.md)和[离线恢复](../../system/recovery/README.md)独立维护。桌面测试命令会同时加载这些模块的离线测试。历史文档里的板端会话路径仍对应当时分发的安装包。
+
+## 版本与专题
+
 [网络指示与 MAP 实测](../../services/PineaNetwork/README.md) · Wi-Fi 图标上的感叹号表示最近检测到 MAP 路径异常。
 
 [控制中心 · 实时亮度、音量、静音与板端验收](docs/CONTROLS-42.md)
@@ -68,7 +92,7 @@ python -B tools/motion_preview.py --board-demo
 
 ## 源码
 
-- [C++ 会话管理器](native/session_manager.cpp) · [systemd 单元](tools/session12.service) · [Rust 动画](native/blit.rs)
-- [桌面](app/main.py) · [导航](app/navigation.py) · [控制中心](app/quick_panel.py) · [面板输入](native/shade.rs) · [系统设置与相册](app/system_pages.py)
+- [C++ 会话管理器](launcher/session_manager.cpp) · [systemd 单元](../../system/services/pineadesk.service) · [Rust 动画](compositor/blit.rs)
+- [桌面](app/main.py) · [导航](app/navigation.py) · [控制中心](app/quick_panel.py) · [面板输入](control_center/shade.rs) · [系统设置与相册](app/system_pages.py)
 - [客户端](app/client.py) · [显示会话](app/session.py) · [原生显示](app/settings_surface.py)
 - [版本历史](docs/LEGACY-0.11.md)仅供查阅。旧版切换入口和部署命令已不适用于当前系统。

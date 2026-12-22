@@ -1,5 +1,5 @@
 // Synthetic bound events. No foreground access, session database or model.
-#include "../runtime/receipts.hpp"
+#include "../verification/receipts.hpp"
 #include <cassert>
 
 using namespace native_agent;

@@ -20,7 +20,19 @@
 | `app/ambient/` | 桌面陪伴的感知、人设、云端回复与语音 |
 | `app/addons/` | 扩展与社区目录。`node/` 管理 Node.js 主机与插件包 |
 | `native/crates/harness-core/` | Rust 状态机、协议校验和 ARM64 绑定测试 |
+| `native/crates/dispatch/` | Rust 任务调度，包括工作进程、队列与超时策略 |
+| `native/crates/agent-runtime/` | Rust 事件循环、本地 IPC 和 C++ 服务绑定，直接调用调度库 |
+| `native/agent/runtime/` | C++ 会话、轮次执行、任务队列和重启恢复 |
+| `native/agent/models/` 与 `native/agent/tools/` | 模型协议、传输和媒体处理。工具层负责前台应用、MCP、终端和窗口操作 |
+| `native/agent/context/` | 板卡环境、应用目录、会话快照和检索词处理 |
+| `native/agent/memory/` 与 `native/agent/skills/` | 记忆记录与相关性排序、技能包发现和分页加载 |
+| `native/agent/planning/` 与 `native/agent/verification/` | 规划层提取约束与子目标，验证层核对工具回执、窗口变化和结果 |
+| `native/agent/sandbox/` | 受限工作区、命令和脚本执行 |
 | `worker.py`、`terminal_worker.py` | 系统服务启动的模型任务与终端工作进程入口 |
+
+本模块的 [Cargo 工作区](../Cargo.toml) 包含前台、执行核心、调度和服务运行时。`go-runtime` 以静态库链接 `native/main.cpp`，`native/agent/main.cpp` 为独立工作进程入口。目录分层未变更板端协议。[离线验收说明](../tools/offline70/README.md) 包含交叉编译和无网络虚拟机的命令。
+
+仓库根目录的 `tools/build/models.py` 生成 `app/runtime/pinea_models.py` 和 `pinea_device.py`。完整安装会核验它们与共享来源一致，部署到板上应用目录及服务的 `app/` 目录。源码自检和导入测试可以在没有语音、宠物等私有资源的环境执行。完整发布、`check` 和 `flatten` 仍要求所有资源到位。
 
 参照 dsh-Go 安卓侧的 `phone/skills`、`phone/background`、`phone/a11y`、`runtime` 和 `voice` 分工，板上手势适配使用 PineaSDK 和 Linux 输入设备。项目根目录的 `skills/` 单独发布到 `/opt/pineacam/minicpm-go/skills/`，界面与后台共用。`flatten` 只导出 `app`，完整部署由 `tools/deploy.py` 另行包含内置技能包。
 

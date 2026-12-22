@@ -1,0 +1,246 @@
+# 组件证据指向公开源码。来源链接只作索引，检查工具不访问网络。
+schema = 1
+lockfiles = ["Cargo.lock", "agent/MiniCPM_Go/Cargo.lock", "services/Cargo.lock"]
+
+# CI 固定版本由 tools/requirements-ci.txt 复核。
+
+[python.Pillow]
+source = "https://pypi.org/project/Pillow/"
+ci = "10.4.0"
+usage = "字形、图片、缩略图"
+evidence = ["frameworks/PineaSDK/app/pinea_runtime.py", "from PIL"]
+
+[python.numpy]
+source = "https://pypi.org/project/numpy/"
+ci = "2.2.6"
+usage = "传感器矩阵和手势导出"
+evidence = ["hardware/sensors/pinea_sensors.py", "numpy"]
+
+[python.opencv-python-headless]
+source = "https://pypi.org/project/opencv-python-headless/"
+ci = "4.12.0.88"
+usage = "测试中的传感器可视化，板上由固件提供 cv2"
+evidence = ["hardware/sensors/pinea_sensors.py", "cv2"]
+
+[python.websockets]
+source = "https://pypi.org/project/websockets/"
+ci = "16.0"
+usage = "实时语音和插件通信"
+evidence = ["agent/MiniCPM_Go/app/voice/protocol.py", "websockets"]
+
+[python.zstandard]
+source = "https://pypi.org/project/zstandard/"
+ci = "0.25.0"
+usage = "内核测试输入解压"
+evidence = ["system/kernel/tools/kernel29_vm.py", "zstandard"]
+
+[python.requests]
+source = "https://pypi.org/project/requests/"
+usage = "MaixHub HTTP 连接"
+evidence = ["apps/maixhub/app/service_adapter.py", "requests"]
+
+[python.PyYAML]
+source = "https://pypi.org/project/PyYAML/"
+usage = "PicoClaw 配置读取"
+evidence = ["apps/picoclaw/app/service_adapter.py", "yaml"]
+
+[python.psutil]
+source = "https://pypi.org/project/psutil/"
+usage = "文件浏览器网络信息"
+evidence = ["apps/http_file_browser/app/browser_adapter.py", "psutil"]
+
+[python.paramiko]
+source = "https://pypi.org/project/paramiko/"
+usage = "授权板端 SSH 管理"
+evidence = ["agent/MiniCPM_Go/tools/board.py", "paramiko"]
+
+[python.pytest]
+source = "https://pypi.org/project/pytest/"
+usage = "独立回归套件"
+evidence = ["agent/MiniCPM_Go/tests/test_pet57.py", "pytest"]
+
+[python.websocket-client]
+source = "https://pypi.org/project/websocket-client/"
+usage = "社区浏览器测试"
+evidence = ["agent/MiniCPM_Go/tests/community_browser.py", "websocket"]
+
+[python.kconfiglib]
+source = "https://pypi.org/project/kconfiglib/"
+usage = "离线内核配置检查"
+evidence = ["system/kernel/tools/kernel27_probe.py", "kconfiglib"]
+
+[python.pyelftools]
+source = "https://pypi.org/project/pyelftools/"
+usage = "ARM64 ELF 检查"
+evidence = ["system/kernel/tools/kernel29_abi.py", "elftools"]
+
+[component.rust]
+source = "https://www.rust-lang.org"
+usage = "交叉编译本地 Rust crate，使用目标标准库与 rust-lld"
+evidence = ["frameworks/PineaSDK/build.py", "rustc"]
+
+[component.zig]
+source = "https://ziglang.org"
+usage = "桌面与 Agent 的 C/C++ 交叉编译"
+evidence = ["desktop/PineaDesk/native/compile21.py", "ziglang"]
+
+[component.qemu]
+source = "https://www.qemu.org"
+usage = "离线内核和 ABI 仿真"
+evidence = ["system/kernel/tools/kernel29_vm.py", "prepare_qemu"]
+
+[component.python]
+source = "https://www.python.org"
+usage = "CPython 宿主与 Python 设备适配"
+evidence = ["desktop/PineaDesk/native/frontend21.c", "Python.h"]
+
+[component.icu]
+source = "https://icu.unicode.org"
+usage = "使用 Windows ICU 编制拼音表"
+evidence = ["agent/MiniCPM_Go/tools/pinyin.py", "icu.dll"]
+
+[component.maixpy]
+source = "https://github.com/sipeed/MaixPy"
+usage = "厂商 Python 驱动，需匹配板卡固件"
+evidence = ["frameworks/PineaSDK/app/pinea_vision.py", "from maix"]
+
+[component.maixcdk]
+source = "https://github.com/sipeed/MaixCDK"
+usage = "厂商 C++ 相机 API"
+evidence = ["agent/MiniCPM_Go/native/ambient_frame.cpp", "maix_camera.hpp"]
+
+[component.axera]
+source = "https://github.com/AXERA-TECH"
+usage = "厂商 SoC SDK 的 VO、ISP 和 IVPS 库，随配套固件获取"
+evidence = ["hardware/display/camera_vo.cpp", "AX_POOL_CreatePool"]
+
+[component.pybind11]
+source = "https://github.com/pybind/pybind11"
+usage = "视觉组件原生扩展"
+evidence = ["agent/MiniCPM_Go/native/ambient_frame.cpp", "pybind11/pybind11"]
+
+[component.freetype]
+source = "https://freetype.org"
+usage = "字形栅格化，字体来自设备"
+evidence = ["frameworks/PineaSDK/native59/font.rs", "freetype"]
+
+[component.ffmpeg]
+source = "https://ffmpeg.org"
+usage = "相机封装和相册解码"
+evidence = ["apps/camera/app/capture_adapter.py", "ffmpeg"]
+
+[component.zlib]
+source = "https://zlib.net"
+usage = "桌面图块压缩"
+evidence = ["desktop/PineaDesk/native/tiles29.c", "zlib.h"]
+
+[component.libdrm]
+source = "https://gitlab.freedesktop.org/mesa/drm"
+usage = "显示平面诊断"
+evidence = ["desktop/PineaDesk/tools/planes24.c", "xf86drm.h"]
+
+[component.bluez]
+source = "https://www.bluez.org"
+usage = "蓝牙设备管理"
+evidence = ["services/PineaBluetooth/src/bt.cpp", "org.bluez"]
+
+[component.bluealsa]
+source = "https://github.com/arkq/bluez-alsa"
+usage = "板端蓝牙音频服务"
+evidence = ["system/services/pinea-bluealsa.service", "bluealsa"]
+
+[component.glib]
+source = "https://gitlab.gnome.org/GNOME/glib"
+usage = "GIO 连接系统 D-Bus"
+evidence = ["services/PineaBluetooth/src/bt.cpp", "gio/gio.h"]
+
+[component.alsa]
+source = "https://www.alsa-project.org"
+usage = "音频录放与音量控制"
+evidence = ["agent/MiniCPM_Go/native/goaudio.cpp", "alsa/asoundlib"]
+
+[component.speexdsp]
+source = "https://www.speex.org"
+usage = "音频重采样和回声消除"
+evidence = ["agent/MiniCPM_Go/native/goaudio.cpp", "speex/speex_echo"]
+
+[component.curl]
+source = "https://curl.se"
+usage = "网络连通性和 Agent 请求"
+evidence = ["services/PineaNetwork/src/monitor.cpp", "curl/curl.h"]
+
+[component.wpa_supplicant]
+source = "https://w1.fi/wpa_supplicant/"
+usage = "板端 Wi-Fi 控制"
+evidence = ["apps/settings/app/settings_wireless.py", "/run/wpa_supplicant/"]
+
+[component.systemd]
+source = "https://systemd.io"
+usage = "系统初始化和服务管理"
+evidence = ["system/services/pineadesk.service", "[Service]"]
+
+[component.linux]
+source = "https://www.kernel.org"
+usage = "内核设备接口和板端驱动"
+evidence = ["desktop/PineaDesk/app/bt_pointer.py", "uinput"]
+
+[component.sqlite]
+source = "https://sqlite.org"
+usage = "Agent 持久化"
+evidence = ["agent/MiniCPM_Go/native/store.hpp", "sqlite3.h"]
+
+[component.cjson]
+source = "https://github.com/DaveGamble/cJSON"
+usage = "Agent 工具消息解析"
+evidence = ["agent/MiniCPM_Go/native/store.hpp", "cjson/cJSON"]
+
+[component.openssl]
+source = "https://www.openssl.org"
+usage = "摘要及安全连接支持"
+evidence = ["agent/MiniCPM_Go/native/terminal/text.hpp", "openssl/evp"]
+
+[component.node]
+source = "https://nodejs.org"
+usage = "本地选装插件运行时"
+evidence = ["agent/MiniCPM_Go/tools/install.py", "node_bundle.zip"]
+
+[component.modelbest]
+source = "https://platform.modelbest.cn"
+usage = "云端模型接口，需个人账号配置"
+evidence = ["models/pinea_models.py", "MiniCPM"]
+
+[generated."agent/MiniCPM_Go/app/ui/chat/pinyin.txt"]
+generator = "agent/MiniCPM_Go/tools/pinyin.py"
+sha256 = "628de0b4b3b7873ca1cb6c7c9a16c42e69a04084e11168a39ade2fbcfb5487a2"
+
+[generated."frameworks/PineaInput/src/ime/pinyin.txt"]
+generator = "frameworks/PineaSDK/tools/pinyin_index.py"
+sha256 = "f9d9e946e02cd9e9a1d8b54e05af337d1822a2cfb758ea9c2baa57324554327c"
+
+[generated."apps/settings/src/menu58.bin"]
+generator = "apps/settings/tools/menu58.py"
+sha256 = "22809213db6537689eb8930f3f3d955ea1fd217644d47c9240353a3d1b30318c"
+
+[local]
+fixture = [
+  "agent/MiniCPM_Go/tests/fixtures/v53_ui/buddy_cat.rgbz",
+  "agent/MiniCPM_Go/tests/fixtures/colors57.mp4",
+  "agent/MiniCPM_Go/samples/agent/red7.jpg",
+  "agent/MiniCPM_Go/samples/agent/blue2.jpg",
+  "agent/MiniCPM_Go/samples/agent/digit.pcm",
+]
+gesture = [
+  "apps/gesture_classifier/src/gesture.weights",
+  "apps/gesture_classifier/tests/gesture-cases.txt",
+]
+pet = [
+  "agent/MiniCPM_Go/app/companions/buddy_cat.rgbz",
+  "agent/MiniCPM_Go/app/runtime/companion54.rgbz",
+  "desktop/PineaDesk/app/buddy_cat.rgbz",
+]
+plugin = [
+  "agent/MiniCPM_Go/app/addons/node/node_bundle.zip",
+]
+voice = [
+  "agent/MiniCPM_Go/app/voice/voice.wav",
+]

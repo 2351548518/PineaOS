@@ -1,5 +1,5 @@
 #pragma once
-#include "../model.hpp"
+#include "../models/model.hpp"
 #include <cmath>
 
 namespace native_agent { namespace runtime64 {

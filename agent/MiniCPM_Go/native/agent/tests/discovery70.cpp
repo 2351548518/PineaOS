@@ -1,4 +1,4 @@
-#include "../session.hpp"
+#include "../runtime/session.hpp"
 #include <cassert>
 #include <filesystem>
 using namespace native_agent;

@@ -1,0 +1,13 @@
+[sdk]
+obb = "yolo11n_obb"
+
+[local]
+yolo11n_obb = "yolo11n_obb.mud"
+yolo11s_face = "yolo11s_face.mud"
+yolov8n_face = "yolov8n_face.mud"
+yolo11n = "yolo11n.mud"
+yolo11s = "yolo11s.mud"
+yolo26n = "yolo26n.mud"
+yolov5s = "yolov5s.mud"
+"yolo-world_1_class" = "yolo-world_1_class.mud"
+"yolo-world_4_class" = "yolo-world_4_class.mud"

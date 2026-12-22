@@ -1,5 +1,5 @@
 // No device or account. Exercise the actual binder and quote grammar.
-#include "../session.hpp"
+#include "../runtime/session.hpp"
 #include <cassert>
 using namespace native_agent;
 

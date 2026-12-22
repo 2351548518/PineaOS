@@ -8,7 +8,7 @@ from verify_buddy import maintenance
 from activate import idle,wait_home
 from install import APP,SRC,FILES,install,digest
 from migrate_session import verify
-from assemble import NAMES,sdk_sources
+from assemble import NAMES,sdk_sources,check_model_drivers
 from session import SDK_ROOT as LIVE
 
 def switch(path):
@@ -24,6 +24,7 @@ def prepare_release():
     # Both bridge and library must match this SDK staging tree before the
     # release may take ownership of the desktop.
     staged=sdk_sources(BASE/"PineaSDK/app",staged=True)
+    check_model_drivers(BASE/"local_chat/app",candidate/"local_chat")
     sdk=candidate/"sdk"
     assert not sdk.is_symlink() and {p.name for p in sdk.iterdir()}=={p.name for p in staged}
     assert all(not (sdk/p.name).is_symlink() and (sdk/p.name).is_file()
@@ -46,6 +47,7 @@ def prepare_release():
         # Keep explicit per-app rollbacks intact across an SDK update.
         if previous and (previous/folder.name/"disabled").is_file():
             install(to/"disabled",b"restored original\n")
+    check_model_drivers(BASE/"local_chat/app",dest/"local_chat")
     dest.chmod(0o755)
     return previous,dest
 

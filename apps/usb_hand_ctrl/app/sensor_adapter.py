@@ -1,100 +1,17 @@
 """Local preview on MaixCAM2. No physical output without a separate foreground action."""
 from pinea_vision import VisionAdapter
+from pinea_hal import sensors, models
 from pathlib import Path
 from itertools import islice
 import time
 
 ID="usb_hand_ctrl"
 
-def box(o):
-    return f"{int(o.x)} {int(o.y)} {int(o.w)} {int(o.h)} {round(100*o.score)} {int(o.class_id)}"
-
-class SensorAdapter(VisionAdapter):
-    def __init__(self):
-        super().__init__()
-        self.out=None
-        self.until=0.
-        self.half=False
-        self.started=0.
-        self.missing=0
-
-    def _stop(self):
-        item,self.out=self.out,None
-        if item is not None:
-            try:item.close()
-            except Exception:pass
-        self.until=0.
-
-    def close(self):
-        self._stop()
-        super().close()
-
-    def request(self,key,value):
-        if key=="model" and value==ID:
-            self.close()
-            self.error=None
-            self.missing=0
-            self.half=False
-            try:
-                from maix import nn, camera,image
-                self._image=image
-                self._setup(nn)
-                model=self._detector
-                w,h=(640,480) if ID=="usb_hand_ctrl" else (model.input_width(),model.input_height())
-                self._camera=camera.Camera(w,h,model.input_format())
-                if ID.startswith("usb_"):self._camera.hmirror(1)
-                return "vision","ready"
-            except Exception as exc:
-                self._diagnose(exc)
-                self.close()
-                return "vision","error"
-        if key=="freeze":
-            self._stop()
-            return super().request(key,value)
-        if key=="control":
-            if value=="off":
-                self._stop()
-                return "control","disabled"
-            if self._camera is None or (self._paused and value!="clear"):return "control","blocked"
-            try:return "control",self._control(value)
-            except Exception:
-                self._stop()
-                return "control","storage" if ID=="face_recognizer" else "blocked"
-
-    def read(self):
-        if self._paused or self._camera is None:return None
-        if self.out is not None and time.monotonic()>=self.until:self._stop()
-        try:
-            before=time.monotonic()
-            self._frame=None
-            pic=self._camera.read(block_ms=420)
-            if pic is None:
-                self._stop()
-                self.missing+=1
-                if self.missing>2:raise RuntimeError
-                return None
-            self.missing=0
-            objs,line,detail=self._process(pic)
-            elapsed=round((time.monotonic()-before)*1000)
-            self._frame=pic
-            state="on" if self.out is not None else "off"
-            fields=[f"{pic.width()} {pic.height()} {elapsed}",f"{len(objs)}|{line}|{detail}|{state}"]
-            fields.extend(box(o) for o in objs[:10])
-            return "frame","\n".join(fields)
-        except Exception as exc:
-            self._diagnose(exc)
-            self.close()
-            return "vision","error"
-
-    def _dispatch(self,*args):
-        if self.out is not None:
-            if time.monotonic()>=self.until:self._stop()
-            else:
-                try:self.out.update(*args)
-                except Exception:self._stop()
+class SensorAdapter(sensors.GuardedPreview, VisionAdapter):
+    sensor_id=ID
 
     def _setup(self,nn):
-        self._detector=nn.HandLandmarks(model="/root/models/hand_landmarks.mud")
+        self._detector=nn.HandLandmarks(model=models.model_path("hand_landmarks"))
         self.pressed=False
         self.smooth=None
 

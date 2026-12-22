@@ -1,5 +1,5 @@
 // Offline integration test. The user database, camera and network are never opened.
-#include "../native/agent/run.hpp"
+#include "../native/agent/runtime/run.hpp"
 #include <cassert>
 #include <cstdio>
 using namespace native_agent;

@@ -12,7 +12,7 @@
 
 ## 代码路径
 
-[原生客户端](../native/agent/mcp51.hpp)按当前会话和[许可表](../native/agent/mcp51/registry.json)筛选工具。明确提到 MCP、Cordis 或插件时可以发现本会话已授权的工具。一般目标只匹配许可表的相关词。例如「毫秒」可以提供时长换算。匹配只决定提供哪些工具，实际调用和入参由模型选择。工具名称前加 `mcp_`，避免与本机操作重名。列目录的 `mcp_list` 在客户端发起真实的 `tools/list`。调用前复读授权和工具定义，二者发生变化即停止。
+[原生客户端](../native/agent/tools/mcp51.hpp)按当前会话和[许可表](../native/agent/mcp51/registry.json)筛选工具。明确提到 MCP、Cordis 或插件时可以发现本会话已授权的工具。一般目标只匹配许可表的相关词。例如「毫秒」可以提供时长换算。匹配只决定提供哪些工具，实际调用和入参由模型选择。工具名称前加 `mcp_`，避免与本机操作重名。列目录的 `mcp_list` 在客户端发起真实的 `tools/list`。调用前复读授权和工具定义，二者发生变化即停止。
 
 [服务端](../native/agent/mcp51/server.mjs)运行于已有的[原生隔离器](../native/node_guard.c)。每个连接用独立进程启动 Node 和 Cordis。真实 `ToolsService` 收集已许可插件通过 `ctx.tools.register` 注册的工具，验证参数、执行授权与输出结构。时长换算调用 [Cordis 依赖注入示例](../examples/duration/lib/index.js)，使用随包的 pretty-ms 和 parse-ms。测量统计来自[另一份插件包](../examples/measure.node.json)。Node 空闲时不常驻。
 

@@ -9,6 +9,8 @@ desc[zh]: 松果语音、任务、会话与文件
 files:
   - main.py
   - go-ui53
+  - pinea_models.py
+  - pinea_device.py
   - headless54.py
   - bridge54.py
   - attachments57.py

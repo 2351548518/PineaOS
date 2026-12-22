@@ -82,6 +82,10 @@ class QrAdapter:
                 cam.close()
             except Exception:
                 pass
+        lease, self._camera_lease = getattr(self, "_camera_lease", None), None
+        if lease is not None:
+            from pinea_hal import device
+            device.release(lease)
 
     def close(self):
         self._release()
@@ -160,6 +164,8 @@ class QrAdapter:
                 self._until = time.monotonic() + 90
             try:
                 if self._camera is None:
+                    from pinea_hal import device
+                    self._camera_lease = device.acquire("camera")
                     from maix import camera, image
                     self._image = image
                     self._camera = camera.Camera(640, 480, image.Format.FMT_RGB888)

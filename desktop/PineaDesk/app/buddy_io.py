@@ -236,7 +236,11 @@ class Camera:
         self.lease=MediaLease()
         self.ready=False
         self.timeout=now+9
-        if not all(trusted(p) for p in [LIB, GO/"ambient_sensor.py", GO/"pet_vision.py"]):
+        files = [LIB, GO/"ambient_sensor.py", GO/"pet_vision.py"]
+        shared = [GO/"pinea_models.py", GO/"pinea_device.py"]
+        if any(p.exists() or p.is_symlink() for p in shared):
+            files.extend(shared)
+        if not all(trusted(p) for p in files):
             raise ValueError("untrusted sensor")
         self.lease.acquire()
         try:

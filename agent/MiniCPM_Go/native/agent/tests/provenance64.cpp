@@ -1,5 +1,5 @@
 // Metamorphic tests of the two execution boundaries. No hardware or cloud calls.
-#include "../screen51.hpp"
+#include "../tools/screen51.hpp"
 #include "../runtime/dispatch.hpp"
 #include <cassert>
 using namespace native_agent;

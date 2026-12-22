@@ -22,22 +22,23 @@ MODES = {
     "qr_npu": ("二维码定位", "先找码再解码 · 不打开链接"),
 }
 
-_DETECT = ("yolo11n.mud", "yolo26n.mud", "yolo11s.mud", "yolov5s.mud")
+from pinea_models import MODEL_FILES, MODEL_ROOT
+_DETECT = (MODEL_FILES["yolo11n"], MODEL_FILES["yolo26n"], MODEL_FILES["yolo11s"], MODEL_FILES["yolov5s"])
 MODELS = {
     "hunt": _DETECT,
-    "guess": ("mobilenetv2.mud",),
-    "depth": ("yolo26n_depth_640x480.mud", "depth_anything_v2_vits.mud"),
-    "segment": ("yolo11n_seg.mud",),
-    "obb": ("yolo11n_obb.mud",),
-    "ocr": ("pp_ocr_320x224.mud", "pp_ocr.mud", "pp_ocr_en.mud"),
+    "guess": (MODEL_FILES["mobilenetv2"],),
+    "depth": (MODEL_FILES["yolo26n_depth_640x480"], MODEL_FILES["depth_anything_v2_vits"]),
+    "segment": (MODEL_FILES["yolo11n_seg"],),
+    "obb": (MODEL_FILES["yolo11n_obb"],),
+    "ocr": (MODEL_FILES["pp_ocr_320x224"], MODEL_FILES["pp_ocr"], MODEL_FILES["pp_ocr_en"]),
     "qr": (), "barcode": (), "tag": (),
-    "track": ("mixformer_v2.mud",),
-    "super": ("sr2.5_ir32_npu1.mud", "sr2.5_ir48_npu1.mud"),
+    "track": (MODEL_FILES["mixformer_v2"],),
+    "super": (MODEL_FILES["sr2.5_ir32_npu1"], MODEL_FILES["sr2.5_ir48_npu1"]),
     "color": (), "count": _DETECT,
-    "world": ("yolo-world_4_class.mud",),
-    "cat": ("yolo-world_1_class.mud",),
-    "memory": ("mobilenet_v2_no_top.mud",),
-    "qr_npu": ("yolov8_qr_det_seg_320.mud",),
+    "world": (MODEL_FILES["yolo-world_4_class"],),
+    "cat": (MODEL_FILES["yolo-world_1_class"],),
+    "memory": (MODEL_FILES["mobilenet_v2_no_top"],),
+    "qr_npu": (MODEL_FILES["yolov8_qr_det_seg_320"],),
 }
 _COCO = (
     "人 自行车 汽车 摩托车 飞机 公交车 火车 卡车 船 红绿灯 消防栓 停车标志 停车计时器 长椅 "
@@ -138,7 +139,7 @@ class Engine:
         self.turn = 0
         if model:
             from maix import nn
-            path = "/root/models/" + model
+            path = MODEL_ROOT + model
             if mode == "ocr":
                 self.net = nn.PP_OCR(path)
             elif mode == "track":

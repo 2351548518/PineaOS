@@ -1,5 +1,5 @@
 // Linux, no model or device. Replace only the display transport of this TU.
-#include "../photo63.hpp"
+#include "../tools/photo63.hpp"
 #include <cassert>
 #include <deque>
 #include <filesystem>
@@ -23,7 +23,7 @@ inline Reply fakeExchange(const string& op,const string& tag,const string& lease
 }
 }}
 #define exchange63 fakeExchange
-#include "../screen51.hpp"
+#include "../tools/screen51.hpp"
 #undef exchange63
 using namespace native_agent;
 using namespace native_agent::window63;

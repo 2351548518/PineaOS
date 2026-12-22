@@ -2,7 +2,7 @@
 
 [共享 Rust 宿主与设置优化](native59/README.md)记录 51 个应用的原生窗口、输入、FreeType 绘制、真板回归与历史恢复验证。
 
-[共享输入法](src/ime.rs)提供中文九键、中文全键、英文、数字、符号、光标与候选词。详情见[蓝牙键鼠与跨设备输入](../../services/PineaBluetooth/README.md)。在密码字段设置 `secret`，在命令和其他敏感输入中关闭 `bluetooth_paste`。应用只在编辑器持有焦点时读取 [HID](src/hid_keys.rs)。
+[共享输入法](../PineaInput/src/ime.rs)提供中文九键、中文全键、英文、数字、符号、光标与候选词。详情见[蓝牙键鼠与跨设备输入](../../services/PineaBluetooth/README.md)。在密码字段设置 `secret`，在命令和其他敏感输入中关闭 `bluetooth_paste`。应用只在编辑器持有焦点时读取 [HID](../PineaInput/src/hid_keys.rs)。
 
 [侧滑返回与应用生命周期](docs/NAVIGATION-22.md)介绍 51 个 Rust 应用如何消费返回事件，以及桌面与 SDK 的配套测试方法。
 
@@ -17,11 +17,13 @@
 | 位置 | 职责 |
 |---|---|
 | [src/lib.rs](src/lib.rs) | 应用生命周期和事件协议。ABI 16 通过 pd_start、pd_frame、pd_event、pd_close 与宿主交换数据 |
-| [src/canvas.rs](src/canvas.rs) | 640 × 480 RGB 画布、控件和字体掩码合成 |
-| [src/vision.rs](src/vision.rs) | 视觉应用共用的缩放、坐标换算、标注、暂停和轨迹 |
+| [PineaUI](../PineaUI/README.md) | 640 × 480 RGB 画布、控件和字体掩码合成 |
+| [PineaInput](../PineaInput/README.md) | 中英文输入、九键检索及硬件按键 |
+| [PineaMedia](../PineaMedia/README.md) | 视觉应用共用的缩放、坐标换算、标注、暂停和轨迹 |
 | [native59/lib.rs](native59/lib.rs) | 接管 ABI 16 窗口句柄、事件分发、输入分类、绘制和空闲等待策略 |
 | [app/pinea_runtime.py](app/pinea_runtime.py) | 加载动态库，运行设备及桌面协议循环，管理适配器和兼容路径 |
 | [app/pinea_vision.py](app/pinea_vision.py) | 通过 MaixPy 和厂商原生库使用相机、NPU 和模型 |
+| [app/pinea_hal.py](app/pinea_hal.py) | 按需加载[相机](../../hardware/camera/README.md)、[模型](../../hardware/npu/README.md)、[传感器](../../hardware/sensors/README.md)和设备服务客户端 |
 | [PineaDesk](../../desktop/PineaDesk/README.md) | 常驻会话、触摸导航、桌面、切换动画和兼容路径 |
 
 设置和相册在桌面进程内加载，其他 Rust 应用由托管进程按需加载。点开一个应用不需要把所有库装入内存。共用组件集中维护，部分 Rust 代码会静态编入每个应用库。桌面仍保留未安装 SDK 时使用的旧页面。
@@ -60,6 +62,22 @@ python -B frameworks/PineaSDK/tests/test_layout.py
 
 每个 `build/<应用ID>.zip` 只包含本应用的 `libapp.so`、专用适配器和哈希清单，供现有 ABI 16 宿主使用。它不含系统安装器、模型、媒体或密钥。全量构建会另行生成 `frameworks/PineaSDK/build/host59/libpinea_host59.so`。单独构建宿主请执行 `python -IB frameworks/PineaSDK/native59/build.py --test`。构建与打包都不会连接板子。MiniCPM Go 保留原有工程和构建流程。
 
+### 本地模型适配器
+
+image_generation、local_vlm、speech 和四个 map 应用共用 local_chat 的 inference_adapter.py 和 worker_adapter.py。打包会校验两个文件及入口，并在这七个 ZIP 的 bundle.json 中写入 requires，键是相对安装路径，值是对应文件的 SHA-256。部署单个 ZIP 前需核对目标机这两个文件的摘要，缺件或版本不符时请同步部署配套的 local_chat。整套发布工具在候选目录和最终目录中都会核对这些文件。应用本身的 files 清单与 ABI 16 保持不变。
+
+## 共享模块和发布配套
+
+PineaUI 定义事件和画布。PineaInput 与 PineaMedia 只依赖 PineaUI。PineaSDK 统一导出已有接口并维护 ABI 16。Cargo 读取四份 Cargo.toml，直接调用 rustc 的构建器按同一顺序链接本地库。应用仍有独立入口和单独的 ZIP。
+
+板端适配器需要与 SDK 一同更新。用 [sdk_sources](tools/assemble.py) 生成要平放在 sdk/ 下的文件清单，包含硬件适配、设备租约客户端和[模型目录](../../models/pinea_models.py)。临时目录和最终安装目录均使用同一份清单。旧固件缺少这些模块时请先在临时目录验证整组文件。正式更换前保存上个版本的目录链接，失败时切回旧目录。
+
+从源码树运行下列无硬件测试。也可以把 [test_hal.py](tests/test_hal.py) 放在板端临时目录，与 sdk/ 和 camera/ 同层并执行。测试使用模拟驱动，不采集真实画面或音频。
+
+~~~sh
+python -IB -X utf8 frameworks/PineaSDK/tests/test_hal.py
+~~~
+
 ## 用 Cargo 编译 ARM64 开发库
 
 若要使用 Cargo 的增量编译，在仓库根打开一个临时 PowerShell 窗口。以下示例假定 Cargo 在 PATH 中，且上表中的交叉编译文件位于缺省目录。未准备手势权重时，去掉 `--features pinea-gesture-classifier/local-weights` 仍可编译开发版。
@@ -81,10 +99,10 @@ cargo build --locked --offline --workspace --target aarch64-unknown-linux-gnu --
 
 ```powershell
 python -IB frameworks/PineaSDK/build.py --check
-python -IB -X utf8 PineaSDK/tools/check_apps.py
+python -IB -X utf8 frameworks/PineaSDK/tools/check_apps.py
 ```
 
-第一条在临时目录编译并逐字节对照 51 个应用动态库、52 个应用及 SDK 测试程序、51 份应用包、共享宿主库及其测试程序，共 156 个文件。可加应用 ID 缩小范围，例如 `python -IB frameworks/PineaSDK/build.py camera --check`。若对照版本使用 ThinLTO，需额外指定 `--release`。构建时将本机仓库路径映射为 `/pinea`。逐字节核验时应使用同一版本的工具链和链接库。编译通过不代表已在 ARM64 上执行过这些程序。
+第一条在临时目录编译并逐字节对照 51 个应用动态库、55 个应用及框架测试程序、51 份应用包、共享宿主库及其测试程序，共 159 个文件。可加应用 ID 缩小范围，例如 `python -IB frameworks/PineaSDK/build.py camera --check`。若对照版本使用 ThinLTO，需额外指定 `--release`。构建时将本机仓库路径映射为 `/pinea`。逐字节核验时应使用同一版本的工具链和链接库。编译通过不代表已在 ARM64 上执行过这些程序。
 
 第二条在独立子进程里逐个运行 SDK 和各应用的 Python 主机测试，避免多个同名适配器相互影响。子进程使用本机 Python 包，需要 Pillow、NumPy、OpenCV 和可用的 FFmpeg。部分测试调用本机回环 HTTP 服务器，Python 套接字只允许回环地址。Windows 会跳过依赖 POSIX 权限或符号链接的测试。未生成本机安装包、私有权重、宿主或备份时，相应的集成验证将单独标记为跳过。可附加 `PineaSDK` 或应用 ID 选择单独的测试目录，共用代码的覆盖范围以对应测试为准。
 

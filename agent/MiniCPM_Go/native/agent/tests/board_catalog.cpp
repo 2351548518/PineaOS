@@ -1,4 +1,4 @@
-#include "../runtime/board_catalog.hpp"
+#include "../context/board_catalog.hpp"
 #include <cassert>
 #include <set>
 

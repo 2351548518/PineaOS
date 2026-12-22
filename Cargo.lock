@@ -129,6 +129,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinea-input"
+version = "0.16.0"
+dependencies = [
+ "pinea-ui",
+]
+
+[[package]]
 name = "pinea-line-tracking"
 version = "0.16.0"
 dependencies = [
@@ -182,6 +189,13 @@ name = "pinea-map-voxcpm-cam2"
 version = "0.16.0"
 dependencies = [
  "pinea-sdk",
+]
+
+[[package]]
+name = "pinea-media"
+version = "0.16.0"
+dependencies = [
+ "pinea-ui",
 ]
 
 [[package]]
@@ -250,6 +264,11 @@ dependencies = [
 [[package]]
 name = "pinea-sdk"
 version = "0.16.0"
+dependencies = [
+ "pinea-input",
+ "pinea-media",
+ "pinea-ui",
+]
 
 [[package]]
 name = "pinea-self-learn-classifier"
@@ -320,6 +339,10 @@ version = "0.16.0"
 dependencies = [
  "pinea-sdk",
 ]
+
+[[package]]
+name = "pinea-ui"
+version = "0.16.0"
 
 [[package]]
 name = "pinea-usb-hand-ctrl"

@@ -1,13 +1,10 @@
 """Offline repository tasks. No device access or installation."""
 from pathlib import Path
 import argparse
-import hashlib
 import os
-import re
 import subprocess
 import sys
 import tomllib
-import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 GO = ROOT / "agent/MiniCPM_Go"
@@ -37,22 +34,36 @@ def check():
             compile(path.read_bytes(), name, "exec")
     run(sys.executable, "-IB", "-X", "utf8", "-m", "unittest", "discover",
         "-s", "tests/integration", "-v")
+    task("tools/build/models.py", "--check")
+    task("tools/build/assets.py", "--check")
+    task("third_party/check.py")
     print(f"Checked {len(files)} tracked paths and Python syntax.")
 
 
 def test():
-    run(sys.executable, '-IB', '-X', 'utf8', GO / 'tests/fresh68.py')
-    for name in ("holdout70", "transfer70"):
-        run(sys.executable, "-IB", "-X", "utf8", GO / "tests" / (name + ".py"), "--self-test")
+    task("tests/agent/run.py")
+    task("third_party/test_manifest.py")
+    run(sys.executable, "-IB", "-X", "utf8", "-m", "unittest", "discover",
+        "-s", "tests/regression", "-v")
     run(sys.executable, "-B", "-X", "utf8", "-m", "unittest", "discover",
         "-s", "services/o5-board-status")
 
 
 def host():
-    run(sys.executable, "-IB", "-X", "utf8", SDK / "tools/check_apps.py")
-    run(sys.executable, "-B", "-X", "utf8", "-m", "unittest", "discover",
-        "-s", "desktop/PineaDesk/tests")
-    run(sys.executable, "-B", "-X", "utf8", "services/PineaNetwork/tests/retry_loopback.py")
+    task("tests/regression/host.py")
+
+
+def task(name, *args):
+    run(sys.executable, "-IB", "-X", "utf8", ROOT / name, *args)
+
+
+def package():
+    task("tools/packaging/source.py")
+
+
+def bindings():
+    task("tools/build/models.py")
+    task("tools/build/assets.py")
 
 
 def arm64():
@@ -62,7 +73,8 @@ def arm64():
         os.environ["PATH"] = str(local.resolve()) + os.pathsep + os.environ["PATH"]
     args = ["cargo", "check", "--locked", "--offline", "--target", BOARD["target"]]
     run(*args, "--workspace", "--all-targets")
-    run(*args, "--manifest-path", GO / "native/crates/harness-core/Cargo.toml", "--all-targets")
+    for workspace in (GO, ROOT / "services"):
+        run(*args, "--manifest-path", workspace / "Cargo.toml", "--workspace", "--all-targets")
 
 
 def assets(source):
@@ -92,36 +104,17 @@ def assets(source):
         print("local" if path.is_file() else "absent", name)
 
 
-def package():
-    # Always use the committed tree, never the working directory.
-    if git("status", "--porcelain"):
-        raise SystemExit("Commit source changes before packaging.")
-    check()
-    version = git("show", "HEAD:VERSION").decode().strip()
-    if not re.fullmatch(r"\d+\.\d+\.\d+(-[a-z0-9.]+)?", version):
-        raise SystemExit("Invalid VERSION")
-    name = f"PineaOS-{version}-{git('rev-parse', '--short=12', 'HEAD').decode().strip()}"
-    directory = ROOT / "output"
-    directory.mkdir(exist_ok=True)
-    path = directory / (name + ".zip")
-    run("git", "archive", "--format=zip", f"--prefix={name}/", "-o", path, "HEAD")
-    with zipfile.ZipFile(path) as archive:
-        paths = {n.removeprefix(name + "/") for n in archive.namelist() if not n.endswith("/")}
-        if paths != set(git("ls-files", "-z").decode().split("\0")[:-1]) or archive.testzip():
-            raise SystemExit("Invalid archive")
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    path.with_suffix(".zip.sha256").write_text(f"{digest}  {path.name}\n", encoding="ascii")
-    print(path.name, digest)
-
-
 if __name__ == "__main__":
-    commands = {"check": check, "test": test, "host": host, "arm64": arm64, "package": package}
+    commands = {"check": check, "test": test, "host": host, "arm64": arm64, "package": package,
+                "bindings": bindings, "devices": lambda: task("tools/cross_compile/services.py"),
+                "profile": lambda: task("tools/profiling/footprint.py")}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=[*commands, "assets"])
     parser.add_argument("--from-projects", type=Path, help="Only for assets, original flat directory")
     args = parser.parse_args()
     if args.command == "assets":
         assets(args.from_projects)
+        task("tools/build/assets.py", "--check", "--local-audio")
     elif args.from_projects:
         parser.error("--from-projects requires assets")
     else:

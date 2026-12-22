@@ -1,11 +1,12 @@
 """MiniCPM-o 5 FC duplex. No device binding, no internal O5 API."""
+from pinea_models import REMOTE
 import asyncio
 import base64
 import json
 from pathlib import Path
 
 DATA = Path("/var/lib/minicpm-go")
-URL = "wss://api.modelbest.cn/v1/realtime?model=minicpm-o5-realtime&mode=audio"
+URL = "wss://api.modelbest.cn/v1/realtime?model=" + REMOTE["realtime"] + "&mode=audio"
 REFERENCE = Path(__file__).with_name("voice.wav")
 VOICE_TOOLS=("go_agent","go_reply")
 
@@ -64,7 +65,7 @@ def foreground_allowed(name,args):
     if name=="go_tasks":
         if args.get("op")=="add":
             if args.get("kind")=="chat":
-                return bool(args.get("delay") or args.get("period") or args.get("model")=="VoxCPM2")
+                return bool(args.get("delay") or args.get("period") or args.get("model")==REMOTE["synthesis"])
             return args.get("kind") in ("reminder","status","inventory","export","pc")
         return args.get("op") in ("list","get","cancel") and set(args)<={"utterance","op","id"}
     if name not in READ_OPERATIONS:return True
@@ -122,7 +123,7 @@ def casual_init(history):
 def connect(casual=False,video=False):
     import websockets
     key=(DATA/"map.key").read_text("utf8").strip()
-    url=URL.replace("minicpm-o5-realtime","MiniCPM-o-4.5-Realtime") if casual else URL
+    url=URL.replace(REMOTE["realtime"],REMOTE["casual"]) if casual else URL
     if video:url=url.replace("mode=audio","mode=video")
     return websockets.connect(url,additional_headers={"Authorization":"Bearer "+key},
         open_timeout=14,happy_eyeballs_delay=.25,close_timeout=2,compression=None,proxy=None,max_size=3<<20,max_queue=8)

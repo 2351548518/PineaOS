@@ -1,6 +1,6 @@
 // Offline checks for the real dynamic tool surface. No service, app, file,
 // camera, network or hardware requests are issued.
-#include "../screen51.hpp"
+#include "../tools/screen51.hpp"
 #include <cassert>
 using namespace native_agent;
 using screen51::Display;

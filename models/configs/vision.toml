@@ -1,0 +1,19 @@
+[sdk]
+depth = "depth_anything_v2_vits"
+mask = "yolo11n_seg"
+ocr = "pp_ocr"
+
+[local]
+depth_anything_v2_vits = "depth_anything_v2_vits.mud"
+yolo26n_depth_640x480 = "yolo26n_depth_640x480.mud"
+yolo11n_seg = "yolo11n_seg.mud"
+pp_ocr = "pp_ocr.mud"
+pp_ocr_en = "pp_ocr_en.mud"
+pp_ocr_320x224 = "pp_ocr_320x224.mud"
+yolov8_qr_det_seg_320 = "yolov8_qr_det_seg_320.mud"
+mixformer_v2 = "mixformer_v2.mud"
+"sr2.5_ir32_npu1" = "sr2.5_ir32_npu1.mud"
+"sr2.5_ir48_npu1" = "sr2.5_ir48_npu1.mud"
+"sr3_ir_32" = "sr3_ir_32.mud"
+"sr2.5_ir32" = "sr2.5_ir32.mud"
+"sr2.5_ir48" = "sr2.5_ir48.mud"

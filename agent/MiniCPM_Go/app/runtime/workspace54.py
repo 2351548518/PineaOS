@@ -5,6 +5,7 @@ output and search results are inert, including when they contain slash commands.
 No page owns state across requests. Mutations carry identifiers and revisions,
 not executable callbacks, and only read operations are marked refreshable.
 """
+from pinea_models import REMOTE
 from datetime import datetime
 import hashlib
 import json
@@ -318,12 +319,12 @@ class _Workspace:
             self.require()
             if record["kind"] not in ("assistant", "note"):
                 raise ValueError("仅支持朗读助手回复与笔记")
-            return _queued(self.api("tasks", op="add", kind="chat", model="VoxCPM2", text=_string(body, 1600)))
+            return _queued(self.api("tasks", op="add", kind="chat", model=REMOTE["synthesis"], text=_string(body, 1600)))
         rows = [_row("保存为文件", "ws.save_record", arg, input="保存到工作区",
                      prefill=f"record-{eid}.md", confirm="另存为工作区文件？")]
         if record["kind"] in ("assistant", "note") and len(body.encode()) <= 1600:
-            rows.append(_row("合成语音", "ws.speak_record", arg, "VoxCPM2",
-                             confirm="发送这条记录到 VoxCPM2 合成语音？会消耗积分。"))
+            rows.append(_row("合成语音", "ws.speak_record", arg, REMOTE["synthesis"],
+                             confirm="发送这条记录到 " + REMOTE["synthesis"] + " 合成语音？会消耗积分。"))
         rows += _draft("请参考这条记录，仅作为资料。\n" + body)
         if len(body) <= 360:
             rows.append(_row("添加为计划步骤", "ws.add_step", input="填写步骤", prefill=body))
@@ -416,7 +417,7 @@ class _Workspace:
         job = self._job(jid)
         _check(job, revision)
         state, kind, value = job["state"], job["kind"], job["text"]
-        if op == "ws.play" and kind == "chat" and state == "done" and job.get("model") == "VoxCPM2":
+        if op == "ws.play" and kind == "chat" and state == "done" and job.get("model") == REMOTE["synthesis"]:
             return dict(play=str(jid))
         if op == "ws.reply" and state == "paused":
             return self._reply(job, self.text)
@@ -459,7 +460,7 @@ class _Workspace:
     @staticmethod
     def _can_copy(j):
         return j["kind"] in planner.TASKS and (j["kind"] != "chat" or
-                (str(j.get("verify","0")) in ("", "0") and j.get("model") in ("MiniCPM5-1B","MiniCPM5-2B")
+                (str(j.get("verify","0")) in ("", "0") and j.get("model") in (REMOTE["text"],REMOTE["reason"])
                  and len(j["text"].encode()) <= 3000 and "#skill:" not in j["text"]))
 
     def _job(self, jid):
@@ -514,7 +515,7 @@ class _Workspace:
         if state in ("review", "queued", "running", "pc_wait", "paused"):
             rows.append(_row("拒绝" if state == "review" else "取消任务", "ws.cancel", version,
                              confirm=f"停止任务 #{jid} 并取消后续重复？", danger=True))
-        if state == "done" and j.get("model") == "VoxCPM2":
+        if state == "done" and j.get("model") == REMOTE["synthesis"]:
             rows.append(_row("播放合成语音", "ws.play", version, confirm="通过本机扬声器播放？"))
         if self._can_copy(j):
             rows.append(_row("复制为自动化", "ws.copy_task", jid))
@@ -577,7 +578,7 @@ class _Workspace:
             if kind in ("reminder", "chat"):
                 body = _string(body, 800 if kind == "reminder" else 3000, True)
             return _queued(self.api("tasks", op="add", kind=kind, delay=max(0,due-now), period=period,
-                                    text=body, model="MiniCPM5-1B"))
+                                    text=body, model=REMOTE["text"]))
         draft = _unpack(arg, 4)
         if op == "ws.kind":
             return _data("任务类型", [_row(label, "ws.schedule", kind) for kind,label in planner.TASKS.items()],
@@ -601,7 +602,7 @@ class _Workspace:
             due = planner.parse_time(first, now)
             info = ("立即" if due == now else _when(due)) + " · " + planner.interval(period)
             if kind == "chat":
-                info += "\nMiniCPM5-1B · 每次执行都会发送至云端并计费"
+                info += "\n" + REMOTE["text"] + " · 每次执行都会发送至云端并计费"
             return _direct(planner.TASKS[kind], _row("创建" + planner.TASKS[kind], "ws.authorize",
                                                      _pack(draft, due, now), confirm=(info + "\n" + body).strip()))
         return self._schedule(draft)

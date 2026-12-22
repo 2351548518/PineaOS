@@ -364,6 +364,10 @@ class Wireless:
         if cam is not None:
             try:cam.close()
             except Exception:pass
+        lease, self._camera_lease = getattr(self, "_camera_lease", None), None
+        if lease is not None:
+            from pinea_hal import device
+            device.release(lease)
 
     def media(self,path,w,h):
         if path=="@wifi" and (w,h)==(320,240) and self._preview is not None:
@@ -403,6 +407,8 @@ class Wireless:
         self.radio=network.wifi.Wifi()
         if self.radio.is_ap_mode():return self._fail("ap")
         self._start_scan(time.monotonic())
+        from pinea_hal import device
+        self._camera_lease = device.acquire("camera")
         self._cam=camera.Camera(640,480,image.Format.FMT_RGB888)
         self.stage="qr"
         self.due=time.monotonic()

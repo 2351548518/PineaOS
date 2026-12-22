@@ -1,6 +1,6 @@
 // Offline cases only. This test never opens a socket, reads MAP credentials or
 // sends a model request. Build with g++ -std=c++17 native_map61.cpp -lcurl.
-#include "../native/agent/map_network.hpp"
+#include "../native/agent/models/map_network.hpp"
 #include <cassert>
 #include <cstdio>
 

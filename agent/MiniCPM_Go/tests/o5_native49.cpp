@@ -1,6 +1,6 @@
 // Offline only. No key, network, voice file, microphone, camera or speaker.
 // g++ -std=c++17 -I native/agent tests/o5_native49.cpp -lcurl -lcrypto -lcjson -o /tmp/check-o5
-#include "media/o5.hpp"
+#include "../native/agent/models/media/o5.hpp"
 #include <cstdio>
 #include <thread>
 #include <vector>

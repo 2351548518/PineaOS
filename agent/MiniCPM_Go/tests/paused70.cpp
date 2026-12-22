@@ -1,5 +1,5 @@
 // Read-only preflight, uses the actual worker parser. Never print job data.
-#include "../native/agent/recover51.hpp"
+#include "../native/agent/runtime/recover51.hpp"
 #include <sqlite3.h>
 #include <unistd.h>
 #include <vector>

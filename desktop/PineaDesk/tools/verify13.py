@@ -1,6 +1,9 @@
 """Read-only checks for the paired MaixCAM2 after applying the 0.13 update."""
 import sys,os,tarfile
 from pathlib import Path
+here=Path(__file__).resolve().parent
+if not (here/"boot_repairs.py").is_file():
+    sys.path.insert(0,str(here.parents[2]/"system/init"))
 from boot_repairs import ctl,usb,ISC,DISPATCH,TEE,DROP,file
 from install import BACKUP,APP,SRC,digest,require
 from migrate_session import verify,only,MANAGER

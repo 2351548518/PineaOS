@@ -8,8 +8,13 @@ import time
 from itertools import islice
 from pathlib import Path
 
-_ROOT = Path("/root/models")
-_BASE = _ROOT / "yolo-world_1_class.mud"
+# The isolated ASR helper starts with Python -I and no parent sys.path.
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdk"))
+from pinea_hal import models, device
+
+_ROOT = Path(models.MODEL_ROOT)
+_BASE = Path(models.model_path("yolo-world_1_class"))
 _PERSON = (_ROOT / "yolo-world_1_class_person.bin", _ROOT / "yolo-world_1_class_person.txt", "person")
 
 
@@ -23,6 +28,22 @@ def _english(text):
     return ""
 
 
+def _record(fd, audio):
+    # The paused detector in the parent already holds the shared NPU slot.
+    lease = device.acquire("microphone")
+    try:
+        recorder = audio.Recorder(sample_rate=16000, channel=1)
+        try:
+            os.write(fd,b"record\n")
+            return recorder.record(3000)
+        finally:
+            if hasattr(recorder,"close"):
+                recorder.close()
+            del recorder
+    finally:
+        device.release(lease)
+
+
 def _listen(fd, parent):
     """Use an isolated, time-limited process so Back can cancel a blocking read."""
     import ctypes
@@ -32,19 +53,12 @@ def _listen(fd, parent):
     from maix import sensevoice, audio, comm, key
     comm.rm_default_comm_listener()
     key.rm_default_listener()
-    asr = sensevoice.Sensevoice(str(_ROOT / "sensevoice-maixcam2/model.mud"), stream=False)
+    asr = sensevoice.Sensevoice(models.model_path("sensevoice"), stream=False)
     asr.start()
     try:
         while not asr.is_ready(block=False):
             time.sleep(.08)
-        recorder = audio.Recorder(sample_rate=16000, channel=1)
-        try:
-            os.write(fd,b"record\n")
-            pcm = recorder.record(3000)
-        finally:
-            if hasattr(recorder,"close"):
-                recorder.close()
-            del recorder
+        pcm = _record(fd, audio)
         os.write(fd,b"transcribe\n")
         label = _english(asr.refer(audio_data=pcm))
         del pcm
@@ -73,6 +87,7 @@ class ObjectAdapter(VisionAdapter):
     def _open_detector(self, target):
         super().close()
         try:
+            self._acquire()
             from maix import nn, camera, image
             feature, labels, _ = target
             self._image = image

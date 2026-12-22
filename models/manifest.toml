@@ -1,0 +1,23 @@
+schema = 1
+root = "/root/models/"
+configs = ["vision", "detection", "classification", "gesture", "speech", "multimodal"]
+
+[availability]
+optional = ["intern", "q3", "diffusion"]
+
+[companion]
+hand = ["hand_landmarks"]
+face = ["yolov8n_face", "yolo11s_face"]
+pose = ["yolo11n_pose", "yolo11s_pose", "yolov8n_pose"]
+smile = ["yolov8n_face", "yolo11s_face"]
+object = ["yolo26n"]
+
+[scheduler]
+hand_ms = 50
+face_active_ms = 330
+face_background_ms = 550
+face_idle_ms = 1150
+object_confirm_ms = 300
+object_active_ms = 1150
+object_idle_ms = 2350
+idle_after_ms = 4000

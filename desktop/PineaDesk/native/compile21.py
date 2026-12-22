@@ -16,6 +16,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT/"tools"))
+from desk_sources import app_source
 TARGET = "/maixapp/apps/pinea_desk"
 PRODUCT = HERE / "frontend21"
 OPT = ("-target", "aarch64-linux-gnu.2.35", "-mcpu=cortex_a53", "-Os", "-DNDEBUG",
@@ -27,7 +29,7 @@ def sha(data):
 
 
 def inputs():
-    files = sorted((ROOT / "app").glob("*.py")) + [HERE / "native_blit.py"]
+    files = [app_source(p.name, ROOT) for p in sorted((ROOT / "app").glob("*.py"))] + [HERE / "native_blit.py"]
     if any(p.is_symlink() or not p.stem.isidentifier() or not p.stem.isascii() for p in files):
         raise ValueError("Invalid source")
     if len({f.stem for f in files}) != len(files):

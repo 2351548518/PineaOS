@@ -4,9 +4,27 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from unittest.mock import Mock,patch
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]/"frameworks/PineaSDK/app"))
 sys.path.insert(0,str(ROOT/"app"))
 import worker_adapter as worker
 import inference_adapter as bridge
+
+class LeaseTests(unittest.TestCase):
+    def test_playback_failure_releases(self):
+        with patch.object(worker.device, "acquire") as grant, patch.object(worker.device, "release") as release, \
+                patch.object(worker, "emit"), patch.object(worker.subprocess, "run", side_effect=OSError):
+            self.assertRaises(OSError, worker.run, "play", "", b"", None)
+            grant.assert_called_once_with("speaker")
+            release.assert_called_once_with(grant.return_value)
+
+    def test_record_failure_releases(self):
+        with patch.object(worker.device, "acquire") as grant, patch.object(worker.device, "release") as release, \
+                patch.object(worker, "emit"), patch.object(worker.subprocess, "run", side_effect=OSError), \
+                patch.dict(sys.modules, media_diag=Mock()):
+            self.assertRaises(OSError, worker.sample, 1)
+            grant.assert_called_once_with("microphone")
+            release.assert_called_once_with(grant.return_value)
+
 
 class UI(unittest.TestCase):
     def setUp(self):
