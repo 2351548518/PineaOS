@@ -10,7 +10,10 @@ from PIL import Image, ImageDraw
 ZERO = (0, 0, 0)
 MODE, BACK = (54, 452), (24, 24)
 _ENTRY = "1e452c5b11881d410a90bc2e780908c77b250d0876b50f7c1aaac2b6fd2484af"
-_PAGE = "be53f4acca09ba8ebdfa150dd3aaf7513e878073f97f9830fae5eb2feb86ec87"
+_PAGES = (
+    "55f157f561166dc6fc21ddc59ecca0df2072436f263d0d2de0c1e4f5cf3d1ad8",
+    "be53f4acca09ba8ebdfa150dd3aaf7513e878073f97f9830fae5eb2feb86ec87",
+)
 _ADAPTER = "883bc3bd9659f91ddabdaa4d78d3b22e92bd54fde56498bd78bad90e00971c0f"
 
 
@@ -32,10 +35,10 @@ def trusted_benchmark():
             info = parent.lstat()
             if info.st_uid or info.st_mode & 0o022 or not stat.S_ISDIR(info.st_mode):
                 return False
-        for path, digest in (
-            (APPS / "benchmark/main.py", _ENTRY),
-            (folder / "libapp.so", _PAGE),
-            (folder / "benchmark_adapter.py", _ADAPTER),
+        for path, digests in (
+            (APPS / "benchmark/main.py", (_ENTRY,)),
+            (folder / "libapp.so", _PAGES),
+            (folder / "benchmark_adapter.py", (_ADAPTER,)),
         ):
             info = path.lstat()
             if (
@@ -45,7 +48,7 @@ def trusted_benchmark():
                 or info.st_nlink != 1
                 or not stat.S_ISREG(info.st_mode)
                 or not 0 < info.st_size < 4 * 1024 * 1024
-                or hashlib.sha256(path.read_bytes()).hexdigest() != digest
+                or hashlib.sha256(path.read_bytes()).hexdigest() not in digests
             ):
                 return False
         return SDK_ROOT.resolve(strict=True) == root

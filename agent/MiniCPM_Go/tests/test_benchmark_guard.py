@@ -61,10 +61,7 @@ class SelectorTests(unittest.TestCase):
         if not (base / "build/libapp.so").is_file():
             self.skipTest("no local SDK build")
         for name, allowed in (
-            (
-                "build/libapp.so",
-                (observe.BENCH_SO, observe.BENCH_PORTABLE_SO, observe.BENCH_MODULAR_SO),
-            ),
+            ("build/libapp.so", observe.benchmark_page_pins()),
             ("app/main.py", (observe.BENCHMARK,)),
             ("app/benchmark_adapter.py", (observe.BENCH_ADAPTER,)),
         ):

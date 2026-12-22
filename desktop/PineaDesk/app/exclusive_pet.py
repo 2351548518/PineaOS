@@ -63,6 +63,7 @@ GESTURE_TARGETS = GO_TARGETS - {"camera", "photos", "settings", "scan_qrcode"}
 GESTURE_FILES = {
     "gesture_runner.py": ("3387b563f9a03743b1abe2245b3b84a19a4b6a7e67c1b6a913d37c8c26c8d414",),
     "observe.py": (
+        "0ef6882899bb5a60c07da51c9b3763328af75dda7db6bad3d919fbc647c650f8",
         "8b93ad08994a055c0f8d4f27bdcb0cefaf2774b269835d673f5ccd6ade5f3f51",
         "7c7243a755aca38da43463150eb83058b90581a078feb4787cfac1d0b8c76140",
         "14eeca64e6dcf4e0b6b0a2c1e4ecdce2070c5cf10e922a6dee902ce7c625b3b4",

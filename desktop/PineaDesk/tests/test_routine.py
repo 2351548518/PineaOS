@@ -1,6 +1,8 @@
 """Local synthetic safety and observation checks. No client, peripheral or API calls."""
 
+import hashlib
 from pathlib import Path
+import runpy
 import sys
 import unittest
 from unittest.mock import Mock, patch
@@ -42,6 +44,24 @@ def selector(title=0, active=0, counter=0):
 def menu(index=0, marker=None, held=False):
     mark = index if marker is None else marker
     return b"R", selector(index, mark, mark).tobytes()
+
+
+class BenchmarkInputs(unittest.TestCase):
+    def test_desktop_and_agent_match_reviewed_release(self):
+        root = Path(__file__).resolve().parents[3]
+        source = root / "agent/MiniCPM_Go/app/automation/screen/observe.py"
+        if not source.is_file():
+            self.skipTest("standalone desktop checkout")
+        agent = runpy.run_path(str(source))
+        self.assertEqual(routine._PAGES[0], agent["benchmark_page_pins"]()[0])
+        self.assertEqual(routine._ENTRY, agent["BENCHMARK"])
+        self.assertEqual(routine._ADAPTER, agent["BENCH_ADAPTER"])
+        base = root / "apps/benchmark"
+        for name, pin in (("main.py", routine._ENTRY), ("benchmark_adapter.py", routine._ADAPTER)):
+            self.assertEqual(hashlib.sha256((base / "app" / name).read_bytes()).hexdigest(), pin)
+        binary = base / "build/libapp.so"
+        if binary.is_file():
+            self.assertIn(hashlib.sha256(binary.read_bytes()).hexdigest(), routine._PAGES)
 
 
 class RoutineTests(unittest.TestCase):
