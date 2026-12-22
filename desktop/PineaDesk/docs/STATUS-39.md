@@ -4,7 +4,7 @@
 
 板上以实测数值和示例气泡绘制的页头（`system39/header.png`）
 
-白天整页示例（`system39/home.png`） · 夜间整页示例（`system39/evening.png`） · [生成整页预览](../tools/preview39.py)
+白天整页示例（`system39/home.png`） · 夜间整页示例（`system39/evening.png`） · [生成整页预览](../tools/preview_status.py)
 
 ## 怎样读图标
 
@@ -26,8 +26,8 @@
 ## 验证记录
 
 - 采样计时（`system39/readings.log`）为板上 16 次读取的结果。电量和 Wi‑Fi 的中位耗时分别约 1.0 和 3.2 毫秒。
-- 桌面回归 220 项（`system39/units.log`）和图层合成 6 项（`system39/layers.log`）均通过。包含[输入、点击分发与翻页缓存](../tests/test_meters39.py)和[数字边界、四种主题、六种宠物](../tests/test_status39_ui.py)测试。使用模拟事件检查点击和断网逻辑，未实际断开网络。
-- 安装后绘制（`system39/render.log`）使用[板端脚本](../tests/qa39_status.py)核对运行程序的哈希，再通过已安装的绘图模块生成示例页头。未读取屏幕、相机或个人消息。
+- 桌面回归 220 项（`system39/units.log`）和图层合成 6 项（`system39/layers.log`）均通过。包含[输入、点击分发与翻页缓存](../tests/test_meters.py)和[数字边界、四种主题、六种宠物](../tests/test_status_ui.py)测试。使用模拟事件检查点击和断网逻辑，未实际断开网络。
+- 安装后绘制（`system39/render.log`）使用[板端脚本](../tests/qa_status.py)核对运行程序的哈希，再通过已安装的绘图模块生成示例页头。未读取屏幕、相机或个人消息。
 - 预检（`system39/preflight.log`） · 安装（`system39/install.log`） · 当前版本（`system39/check.log`） · 恢复检查（`system39/restore.log`）
 
 ## 备份和恢复
@@ -36,8 +36,8 @@
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish39.py --check
-python3 -IBu tools/publish39.py --check-restore meters39-f64188qs
+python3 -IBu tools/publish_status_bar.py --check
+python3 -IBu tools/publish_status_bar.py --check-restore meters39-f64188qs
 ```
 
-如需恢复齿轮入口，回到空闲桌面，在上述目录执行 `python3 -IBu tools/publish39.py --idle-restore meters39-f64188qs`。这会重启桌面服务。本次已核验快照，未实际回退。
+如需恢复齿轮入口，回到空闲桌面，在上述目录执行 `python3 -IBu tools/publish_status_bar.py --idle-restore meters39-f64188qs`。这会重启桌面服务。本次已核验快照，未实际回退。

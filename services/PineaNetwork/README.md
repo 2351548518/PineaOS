@@ -23,7 +23,7 @@
 - 18:22:44 再现 Wi-Fi 仍在、IPv4 域名解析成功约 21 ms，但端口 443 连接超时，3.01 秒后报 28。电脑同一秒直连同一个 IPv4 目标成功，稍后电脑也遇到约 4 秒的慢连接。没有证据单独归咎于开发板、电脑热点或 MAP。直接请求 6 次中 1 次超时，另一时段复用新版传输代码做 6 次不带密钥的可达性检查都收到预期 HTTP 401，不能推算故障率。
 - DHCP 旧脚本将网卡名和行尾注释交给解析器，日志两次提示非法 DNS 地址。新增 [DHCP 钩子](system/61-pinea-dns)把 wlan0 下发的 DNS 交给现有 resolvconf 维护。只处理自动配置的 wlan0，跳过 /boot/resolv.conf。实际续租后同一个热点地址、网关和 DNS 保持不变，搜索域已清理。未改热点、电脑、密码或 USB SSH。
 - 新的[本机服务](src/monitor.cpp)以非特权动态账户运行。启动、链路变化、进入网络页、手动检测或客户端网络错误时，向 api.modelbest.cn 的实时接口发一次无凭证 GET。正常时没有周期性云端请求，失败后间隔 2、12、55 秒最多再测三次。应用只发本机短消息，不把任务交给检测服务。日志只记出口设备、阶段、HTTP 码和各阶段耗时。只支持本机 wlan0、eth0 默认 IPv4 路径。检测不代表所有互联网目标或 IPv6。地址与网关改变或结果超过 90 秒，网络页不沿用成功状态。
-- [Rust 网络页](../../apps/settings/src/network61.rs)和桌面只读内存文件。桌面同一轮编译更新了 [Wi-Fi 图标](../../desktop/PineaDesk/app/pacing.py)、控制中心和宠物提示。探测完成后释放 TLS 子进程，常驻进程私有脏页单次观察从 3076 KiB 降至 1276 KiB，数值会随共享库驻留情况变化。
+- [Rust 网络页](../../apps/settings/src/reachability.rs)和桌面只读内存文件。桌面同一轮编译更新了 [Wi-Fi 图标](../../desktop/PineaDesk/app/pacing.py)、控制中心和宠物提示。探测完成后释放 TLS 子进程，常驻进程私有脏页单次观察从 3076 KiB 降至 1276 KiB，数值会随共享库驻留情况变化。
 - [文字与视觉请求](../../agent/MiniCPM_Go/native/agent/map_network.hpp)在原有超时预算内仅对能确认尚未发送的初连失败补试一次。[O5](../../agent/MiniCPM_Go/app/voice/live.py)初次 DNS 或建连短暂失败时可取消等待，最多补试一次。鉴权、已发出的请求、已建立会话及工具操作不因本次更新重放。其他兼容请求只加强报错分类。
 - 板上 51 项设置测试、38 项 MAP 诊断、网络层模拟故障和 Agent 循环回归通过。真实设置窗口在私有帧缓冲中完成进入、重新检测、返回和 15 次覆盖恢复。核对了 51 个应用及 107 个文件的安装清单，不代表每个应用都做了联网业务测试。Windows 上 MiniCPM Go 704 项通过、23 项跳过，设置 64 项通过，桌面相关 17 项通过。
 - 真实小额联调使用 4 次合成文本请求和 2 次 O5 会话。第一次短题使用 128 token 预算未拿到正文，按正式设置 1500 token 复测获得正确答案。隔离 Agent 队列 2B 完成，另测 1B 任务未完成，仅存成功标记，具体原因未定。O5 音频、宠物视频模式都收到音频事件，分别用时约 1.62、2.31 秒建立会话。使用工程自带合成音频与纯色图，不启用真实麦克风、摄像头或外放。最后新增的语音建连补试单独用板上回环验证，连接两次只发送一条消息。
@@ -39,7 +39,7 @@ cd /root/pinea-v022-session/desk/qa48/mgo/build/net61
 sha256sum before61.zip increment61.zip
 cat before61.sha256; echo
 cat increment61.sha256; echo
-python3 -IB final61.py verify
+python3 -IB verify_connectivity.py verify
 ```
 
-确需撤回本次全部更新时，保持桌面空闲，在上述目录执行 `python3 -IB final61.py restore`，随后执行 `python3 -IB final61.py verify`。恢复会关闭并移除检测服务、移除新增 DHCP 钩子、还原原程序、重启桌面和 MiniCPM Go 服务。脚本拒绝覆盖意外改变的文件。本轮未在生产板上执行回滚。
+确需撤回本次全部更新时，保持桌面空闲，在上述目录执行 `python3 -IB verify_connectivity.py restore`，随后执行 `python3 -IB verify_connectivity.py verify`。恢复会关闭并移除检测服务、移除新增 DHCP 钩子、还原原程序、重启桌面和 MiniCPM Go 服务。脚本拒绝覆盖意外改变的文件。本轮未在生产板上执行回滚。

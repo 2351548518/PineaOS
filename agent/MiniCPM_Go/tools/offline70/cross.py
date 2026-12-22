@@ -15,11 +15,11 @@ ZIG = Path(os.getenv("PINEA_ZIG", DESK / "native/.cross21/ziglang/zig.exe")).res
 LIBS = ("libcurl.so.4", "libcrypto.so.3", "libcjson.so.1", "libsqlite3.so.0",
         "libstdc++.so.6", "libgcc_s.so.1")
 SUITE = (
-    "native_replay70", "environment70", "board_catalog", "summary70", "native_integration68",
-    "receipts68", "windows68", "predicate68", "native_safety51", "runtime64", "loop",
-    "native_binding66", "native_scratch65", "native_program53", "program66", "windows65",
-    "provenance64", "evidence63", "discovery70", "native_recovery52", "operands70",
-    "list_condition70", "context_layers",
+    "native_replay", "environment", "board_catalog", "summary", "native_integration",
+    "receipts", "window_receipts", "predicate", "native_safety", "runtime_artifacts", "loop",
+    "native_binding", "native_scratch", "native_program", "program", "window_handoff",
+    "provenance", "evidence", "discovery", "native_recovery", "operands",
+    "list_condition", "context_layers",
 )
 WORKER = "worker53"
 SERVICE = "native_service"

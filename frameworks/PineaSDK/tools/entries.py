@@ -1,7 +1,7 @@
 """PC tool. Verify the exact snapshot before replacing or restoring a named application."""
 import argparse,base64,hashlib,json,sys,tarfile
 from pathlib import Path
-import backup16
+import backup_apps
 from assemble import sdk_sources
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -234,10 +234,10 @@ if sys.stdin.buffer.read(1):raise ValueError("Unexpected data")
 def pack(names,restore=False):
     if not names or len(set(names))!=len(names) or not set(names)<=set(ELIGIBLE):
         raise ValueError("Not accepted")
-    manifest=backup16.DEST/"manifest.json"
-    archive=backup16.DEST/backup16.NAME
+    manifest=backup_apps.DEST/"manifest.json"
+    archive=backup_apps.DEST/backup_apps.NAME
     if hashlib.sha256(manifest.read_bytes()).hexdigest()!=PIN:raise RuntimeError("Unknown snapshot")
-    meta=backup16.verify(archive,manifest)
+    meta=backup_apps.verify(archive,manifest)
     data={}
     total=0
     if not restore:

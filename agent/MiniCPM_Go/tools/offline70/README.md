@@ -4,13 +4,13 @@
 
 ## 仅检出源码
 
-以下自检使用 Python 标准库和仓库中的 Rust 源码。`fresh68.py` 还会检查相邻应用的菜单项、名称和控件绑定。
+以下自检使用 Python 标准库和仓库中的 Rust 源码。`fresh_acceptance.py` 还会检查相邻应用的菜单项、名称和控件绑定。
 
 ```powershell
 python -IB -X utf8 tests/test_agent_modules.py
-python -IB -X utf8 tests/fresh68.py
-python -IB -X utf8 tests/holdout70.py --self-test
-python -IB -X utf8 tests/transfer70.py --self-test
+python -IB -X utf8 tests/fresh_acceptance.py
+python -IB -X utf8 tests/holdout_environment.py --self-test
+python -IB -X utf8 tests/transfer_board.py --self-test
 ```
 
 ## Windows 交叉编译
@@ -23,7 +23,7 @@ python -IB -X utf8 tests/transfer70.py --self-test
 $env:PATH = "$((Resolve-Path '../../frameworks/PineaSDK/build/toolchain/bin').Path);$env:PATH"
 cargo check --workspace --locked --offline --all-targets --target aarch64-unknown-linux-gnu
 python -IB tools/rust_build.py --offline --tests
-python -IB tools/build_ui53.py --test
+python -IB tools/build_ui.py --test
 python -IB native/crates/harness-core/build.py --tests
 python -IBu tools/offline70/cross.py
 python -IBu tools/offline70/cross.py native_service

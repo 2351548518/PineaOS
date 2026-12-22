@@ -15,7 +15,7 @@
 
 板端按帧解压，桌面使用 95 × 110，伙伴面板大图使用 164 × 190。两只共 800 个大小图帧在板上逐帧解码通过。桌面图帧解码中位数约为 1.09 和 1.17 毫秒，只计解码。MiniCPM Go 使用安装目录里的代码和临时存档验证选择、动作、布局和进度恢复。板上应用测试（`system32/go.log`） · 128 项回归（`system32/units.log`）
 
-在已安装的桌面用触摸事件切换至两只新宠物，分别轻点三次并长按一次，每次检测到 9 次显示帧更新。最后选回团子。测试前后成长记录、陪伴积分和云端用量一致，视频输入未启动。真机记录（`system32/physical.log`） · [测试程序](../tests/qa32_pets.py)
+在已安装的桌面用触摸事件切换至两只新宠物，分别轻点三次并长按一次，每次检测到 9 次显示帧更新。最后选回团子。测试前后成长记录、陪伴积分和云端用量一致，视频输入未启动。真机记录（`system32/physical.log`） · [测试程序](../tests/qa_pets.py)
 
 ## 核验和恢复
 
@@ -23,10 +23,10 @@
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish32.py --check
-python3 -IBu tools/publish32.py --check-restore pets32-dtrdmh72
+python3 -IBu tools/publish_pets.py --check
+python3 -IBu tools/publish_pets.py --check-restore pets32-dtrdmh72
 ```
 
-如需撤销，先选回原来的四只之一，退出 MiniCPM Go，待桌面空闲后在上述目录执行 `python3 -IBu tools/publish32.py --idle-restore pets32-dtrdmh72`。这会重启桌面并恢复上一版应用文件，旧版不支持月薪喵和奶娃。
+如需撤销，先选回原来的四只之一，退出 MiniCPM Go，待桌面空闲后在上述目录执行 `python3 -IBu tools/publish_pets.py --idle-restore pets32-dtrdmh72`。这会重启桌面并恢复上一版应用文件，旧版不支持月薪喵和奶娃。
 
 安装记录（`system32/install.log`） · 版本核验（`system32/check.log`） · 回退快照核验（`system32/restore.log`）

@@ -7,8 +7,8 @@
 将压缩包完整解压到普通目录，例如 D 盘下的短路径。使用 Python 3.11 或更新版本，在解压目录执行下列命令。第一项检查全部打包文件的 SHA-256、38 份恢复文件、驱动来源、实际配置、结构布局、5 个 ARM64 目标文件，并用临时目录模拟恢复。第二项可选，会在解压目录下展开部分源码并重新计算三档内核配置，无需联网。
 
 ```powershell
-python -IB tools/check_offline27.py
-python -IB tools/check_offline27.py --kconfig
+python -IB tools/check_recovery.py
+python -IB tools/check_recovery.py --kconfig
 ```
 
 ## 板端编译证据
@@ -29,7 +29,7 @@ python -IB tools/check_offline27.py --kconfig
 如需复现编译，在 ARM64 Ubuntu 22.04 对应环境中用普通用户运行以下命令。使用 GCC 11、GNU Make、binutils、libssl-dev、zlib1g-dev、bc、dpkg-deb、Python 3.11 及以上版本，另带经 Ubuntu 仓库摘要核验的 6 个本地构建依赖。选择有 2 GiB 以上余量、允许执行且不含空格的工作目录。脚本在新建的 experiment 目录工作，不安装系统软件，不操作引导分区。
 
 ```sh
-bash tools/offline27.sh
+bash tools/offline_recovery.sh
 ```
 
 ## 上卡前的边界

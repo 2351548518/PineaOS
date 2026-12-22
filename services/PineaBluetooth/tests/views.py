@@ -4,7 +4,7 @@ import sys,time,ctypes,os
 wd=Path(__file__).resolve().parent
 sys.path[:0]=[str(wd),'/opt/pineacam/apps16/sdk','/maixapp/apps/pinea_desk']
 import pinea_runtime as runtime
-from qa55_ui import write_png
+from qa_ui_navigation import write_png
 from settings_pages import Light,Read,test
 out=wd/'demo'
 out.mkdir(exist_ok=True)

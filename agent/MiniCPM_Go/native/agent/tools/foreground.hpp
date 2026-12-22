@@ -1,6 +1,6 @@
 #pragma once
 #include "../runtime/run.hpp"
-#include "photo63.hpp"
+#include "photo.hpp"
 #include <sys/random.h>
 #include <iomanip>
 namespace native_agent { namespace foreground {

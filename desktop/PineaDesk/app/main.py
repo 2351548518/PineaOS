@@ -294,7 +294,7 @@ class Host:
             self.activity_due=now+.5
             try:publish()
             except (OSError,ValueError,RuntimeError):pass
- 
+
     def bar_tick(self):
         self.activity_tick()
         if self.bar and self.bar.poll() and self.buffer is not None:
@@ -1837,7 +1837,7 @@ class Host:
             self.wait_desktop(wait)
 
     def draw27(self,op,down,a,b,dx,dy,now,dt):
-        # Commands have already been ordered and de-duplicated by loop27.h.
+        # Commands have already been ordered and de-duplicated by event_loop.h.
         if op==1:self.idle27()
         elif op==2:self.wait_lift=bool(down)
         elif down:

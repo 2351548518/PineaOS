@@ -47,7 +47,7 @@ class StageTests(unittest.TestCase):
                             tree["desktop/PineaDesk/tools/pineadesk.service"])
         status = self.destination / "services/o5-board-status"
         for name in ("pineacam-board-status.service", "install.sh", "configure.py",
-                     "board_status.py", "tool.json", "release26.py"):
+                     "board_status.py", "tool.json", "release_status.py"):
             self.assertTrue((status / name).is_file())
         self.assertFalse((self.destination / "rootfs").exists())
         lines = tree["SHA256SUMS"][0].decode().splitlines()

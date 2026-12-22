@@ -12,7 +12,7 @@
 
 ## 代码路径
 
-[原生客户端](../native/agent/tools/mcp51.hpp)按当前会话和[许可表](../native/agent/mcp51/registry.json)筛选工具。明确提到 MCP、Cordis 或插件时可以发现本会话已授权的工具。一般目标只匹配许可表的相关词。例如「毫秒」可以提供时长换算。匹配只决定提供哪些工具，实际调用和入参由模型选择。工具名称前加 `mcp_`，避免与本机操作重名。列目录的 `mcp_list` 在客户端发起真实的 `tools/list`。调用前复读授权和工具定义，二者发生变化即停止。
+[原生客户端](../native/agent/tools/mcp.hpp)按当前会话和[许可表](../native/agent/mcp51/registry.json)筛选工具。明确提到 MCP、Cordis 或插件时可以发现本会话已授权的工具。一般目标只匹配许可表的相关词。例如「毫秒」可以提供时长换算。匹配只决定提供哪些工具，实际调用和入参由模型选择。工具名称前加 `mcp_`，避免与本机操作重名。列目录的 `mcp_list` 在客户端发起真实的 `tools/list`。调用前复读授权和工具定义，二者发生变化即停止。
 
 [服务端](../native/agent/mcp51/server.mjs)运行于已有的[原生隔离器](../native/node_guard.c)。每个连接用独立进程启动 Node 和 Cordis。真实 `ToolsService` 收集已许可插件通过 `ctx.tools.register` 注册的工具，验证参数、执行授权与输出结构。时长换算调用 [Cordis 依赖注入示例](../examples/duration/lib/index.js)，使用随包的 pretty-ms 和 parse-ms。测量统计来自[另一份插件包](../examples/measure.node.json)。Node 空闲时不常驻。
 
@@ -32,7 +32,7 @@
 ```sh
 python3 -IB native/agent/mcp51/setup.py --sync
 systemctl is-active minicpm-mcp.socket
-runuser -u minicpm-go -- python3 -IB - < tests/test_mcp51.py
+runuser -u minicpm-go -- python3 -IB - < tests/test_mcp_local.py
 ```
 
 首次同步会创建 `/opt/pineacam/mcp51`、`minicpm-mcp.socket` 和 `minicpm-mcp@.service`。已有安装与配置一致时保留。管理员已经修改许可或停用服务后，常规同步不会静默覆盖许可或重新启用。
@@ -53,11 +53,11 @@ python3 -IB native/agent/mcp51/setup.py --enable
 
 ## 回归
 
-- [协议测试](../tests/test_mcp51.py)在 Windows 使用本机 Node 运行固定的两个插件，覆盖能力协商、有效调用、类型拒绝、初始化顺序、未知工具、无效帧、大小限制和错误后恢复。电脑执行 `python -IB tests/test_mcp51.py`。ARM64 Linux 上同一测试由 minicpm-go 服务账户访问真实套接字。
-- [原生客户端测试](../tests/mcp51.cpp)在板端执行以下命令，使用服务账户检查发现、拒绝未知工具、输出核验和多插件任务是否已得到回执。无需调用模型。
+- [协议测试](../tests/test_mcp_local.py)在 Windows 使用本机 Node 运行固定的两个插件，覆盖能力协商、有效调用、类型拒绝、初始化顺序、未知工具、无效帧、大小限制和错误后恢复。电脑执行 `python -IB tests/test_mcp_local.py`。ARM64 Linux 上同一测试由 minicpm-go 服务账户访问真实套接字。
+- [原生客户端测试](../tests/mcp.cpp)在板端执行以下命令，使用服务账户检查发现、拒绝未知工具、输出核验和多插件任务是否已得到回执。无需调用模型。
 
 ```sh
-g++ -std=c++17 tests/mcp51.cpp -lcjson -lsqlite3 -o /tmp/test-mcp51
+g++ -std=c++17 tests/mcp.cpp -lcjson -lsqlite3 -o /tmp/test-mcp51
 runuser -u minicpm-go -- /tmp/test-mcp51
 ```
 

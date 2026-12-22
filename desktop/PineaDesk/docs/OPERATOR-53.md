@@ -50,4 +50,4 @@
 
 ## 离线验证
 
-在 PineaDesk 项目目录运行 `python -B -m pytest -q -p no:cacheprovider tests/test_operator51.py`。测试使用合成文本和模拟 ABI 指针，覆盖位置、选中项、遮罩、并发接管、回执大小、控件变更及拒绝路径。硬件显示、网络和真实模型调用需单独验收。
+在 PineaDesk 项目目录运行 `python -B -m pytest -q -p no:cacheprovider tests/test_operator.py`。测试使用合成文本和模拟 ABI 指针，覆盖位置、选中项、遮罩、并发接管、回执大小、控件变更及拒绝路径。硬件显示、网络和真实模型调用需单独验收。

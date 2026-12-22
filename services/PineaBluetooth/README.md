@@ -49,20 +49,20 @@ BLE 客户端应在已配对的加密连接中，先订阅 TX，再向 RX 写入
 
 ```powershell
 python frameworks/PineaSDK/build.py settings app_store map_voxcpm_cam2 map_vision_cam2 picoclaw map_ocr_cam2 modelbest_update speech image_generation local_vlm local_chat maixhub map_omni_cam2 --test --bundle
-python agent/MiniCPM_Go/tools/build_ui53.py --test
+python agent/MiniCPM_Go/tools/build_ui.py --test
 ```
 
 ## 本机验证与恢复
 
 - 真板已验证 16 个设置入口、手势翻页、临时搜索、开关可发现、BLE 广播、系统音频服务、默认板载输出和 MiniCPM Go 三种入口。153 项 ARM64 Rust 测试通过。设置测试使用模拟 Wi-Fi 密码，未切换无线网络。
 - [隔离交接测试](tests/handoff.py) 用私有挂载空间和 [模拟收信进程](tests/mock_bt.cpp)，在板上将合成 GATT 消息粘贴进真实 Rust 界面，并与手动输入逐像素比较。没有在用户蓝牙服务中注入设备。未使用外部实体设备配对、外放或测试键鼠，实际兼容性仍需对应设备确认。
-- 电脑备份在 `build/backup56.zip`，SHA-256 为 `1d9ec05fe9fbd2abc0f63b51dc9bc403ac9832fb125fec3ac1843418eeaf1490`。板端同一目录留有备份、部署清单和 [回退程序](tools/release56.py)。仅涵盖此次涉及的程序、配置和服务文件，不包含蓝牙配对密钥或用户会话。
+- 电脑备份在 `build/backup56.zip`，SHA-256 为 `1d9ec05fe9fbd2abc0f63b51dc9bc403ac9832fb125fec3ac1843418eeaf1490`。板端同一目录留有备份、部署清单和 [回退程序](tools/release_bluetooth.py)。仅涵盖此次涉及的程序、配置和服务文件，不包含蓝牙配对密钥或用户会话。
 - 以下命令仅用于本次安装的板子。先回到空闲桌面，断开耳机，确认没有后续升级。脚本会核对各程序文件摘要，版本不匹配时应停止回退。
 
 ```sh
 cd /root/pinea-v022-session/desk/qa48/mgo/build/desk56
-python3 -IB release56.py verify
-python3 -IB release56.py restore-ui
-python3 -IB release56.py restore-system
-python3 -IB release56.py verify
+python3 -IB release_bluetooth.py verify
+python3 -IB release_bluetooth.py restore-ui
+python3 -IB release_bluetooth.py restore-system
+python3 -IB release_bluetooth.py verify
 ```

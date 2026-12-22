@@ -22,18 +22,18 @@
 
 ## 验证
 
-[离线测试](../tests/test_voice51_agent.py)使用合成协议帧与隔离队列，可以从项目根目录运行。
+[离线测试](../tests/test_voice_agent.py)使用合成协议帧与隔离队列，可以从项目根目录运行。
 
-    python -B tools/layout.py test -q tests/test_voice51_agent.py
+    python -B tools/layout.py test -q tests/test_voice_agent.py
 
 包含同一通话中提交、追问、继续和摘要回传，也检查模拟转写优先级、撤权、过期问题、重复请求、静音和屏幕任务交接。
 
-真板可选择执行 [短时合成探针](../tests/qa51_voice.py)，需要个人 MAP 额度。指定已安装应用，或者用 --app 指向含 voice.wav 的完整扁平应用目录。仅使用程序合成的固定一句话，不开麦、不采图、不外放、不读取用户会话。探针在任务入队点拦截，最多运行 35 秒。它只验证 VoxCPM2、O5 和本地工具分派，程序的真实执行需另行核验。
+真板可选择执行 [短时合成探针](../tests/qa_voice.py)，需要个人 MAP 额度。指定已安装应用，或者用 --app 指向含 voice.wav 的完整扁平应用目录。仅使用程序合成的固定一句话，不开麦、不采图、不外放、不读取用户会话。探针在任务入队点拦截，最多运行 35 秒。它只验证 VoxCPM2、O5 和本地工具分派，程序的真实执行需另行核验。
 
-    python3 -IBu tests/qa51_voice.py --paid
+    python3 -IBu tests/qa_voice.py --paid
 
 追加 `--execute` 会在已核验的测试会话中真正执行固定数学任务。探针限定会话 3、完整执行模式和无共享快照，核对工具转述与合成原文一致。只接收该任务的本机回执，检查真实终端退出码及输出，再检查发往 O5 的摘要。执行该测试会产生模型费用和本机任务记录。
 
-    python3 -IBu tests/qa51_voice.py --paid --execute
+    python3 -IBu tests/qa_voice.py --paid --execute
 
 真板任务 62 使用 6.08 秒合成语音。O5 从工具调用返回整句，没有独立转写，程序执行成功并得到 385。已验证将含 385 的任务摘要写入 O5 连接。未验证扬声器播报、实际麦克风识别或环境噪声。

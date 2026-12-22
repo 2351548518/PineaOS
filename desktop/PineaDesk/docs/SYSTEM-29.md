@@ -35,7 +35,7 @@
 
 ## 各层实现
 
-- [宠物取景与等待动画](../native/raster29.h)直接合成 RGB，保留旧绘制路径。真板独立合成计时各 192 帧，取景中位数 2.694 → 1.271 ms，等待 2.766 → 0.793 ms（`system29/native.log`）。该值仅含对应合成工作。另有[独立 C 栅格程序](../native/tiles29.c)，在板上将缓存解压并合成壁纸、图标与底栏，7 页 × 4 主题逐像素一致（`system29/native-tiles.log`），并拒绝 5 个异常输入。独立程序仅供验证，未替换整个前端。运行中仍有 31 个编译模块、CPython 3.13、Pillow、MaixPy 和手写的 C、C++、Rust 热路径。
+- [宠物取景与等待动画](../native/raster.h)直接合成 RGB，保留旧绘制路径。真板独立合成计时各 192 帧，取景中位数 2.694 → 1.271 ms，等待 2.766 → 0.793 ms（`system29/native.log`）。该值仅含对应合成工作。另有[独立 C 栅格程序](../native/tiles.c)，在板上将缓存解压并合成壁纸、图标与底栏，7 页 × 4 主题逐像素一致（`system29/native-tiles.log`），并拒绝 5 个异常输入。独立程序仅供验证，未替换整个前端。运行中仍有 31 个编译模块、CPython 3.13、Pillow、MaixPy 和手写的 C、C++、Rust 热路径。
 - [桌面图层](../app/desktop_ui.py)只保留三个不可变背景带，图标区壁纸直接共用。[解压](../app/shell_core.py)复用原生合成器的私有缓冲区分配方法，完整解码后才交给调用方。旧版主题键随桌面文件变化，首轮第二次翻页等待 113.6 ms（`system29/final/page.log`）。重新生成并逐张验证 61 份缓存（`system29/art-prepare.log`），重启图形会话后第二次为 25.5 ms（`system29/cached/page.log`），下一轮翻页（`system29/cached/page2.log`）也通过。旧目录在板上保留备份。
 - 隔离分配器对照（`system29/original/heap.jsonl`）使用桌面公共图层，依次测试默认、256、768、1024、1408 KiB 与再次默认。两次默认每轮中位数 74.59、74.66 ms，固定阈值为 79.56～95.30 ms。空闲 PSS 相差不足 64 KiB，保留 glibc 默认策略。每个数组依次为 PSS、已用堆、空闲堆、映射字节，单位 KiB。参数说明见 [glibc 分配器文档](https://sourceware.org/glibc/manual/latest/html_node/Memory-Allocation-Tunables.html)。
 - [摄像头会话](../app/session.py)对相机和 13 个只读视觉页启用受控交还，视觉页须完成 SDK 协议握手。旧进程晚到的点击、图像都不会交给下一个客户端。录制收尾保留原有超时。仅基准选择和姿态传感器页面可以明确绕过镜头等待。未在不同应用间传递图像，未保留已关闭相机的句柄。宠物遇到争用时每 400 ms 只读检查占用标记，释放后重验温度和可用内存。交接后推迟 550 ms 自动重新打开宠物镜头，主动打开取景不受这个延迟限制。
@@ -44,21 +44,21 @@
 
 ## 现场校验与回退
 
-电脑端在 PineaDesk 目录执行 `python -IB tools/report29.py`，复核校验清单（`../build/system29/deployment-sha256.json`）、两次发布快照、缓存和报告。上次缓存重建前的中间测试保存在 system29/final，缓存重建后为 system29/cached，加入连续预热后为 system29/burst。现场回退按下面的顺序执行，第一组命令仅读取状态。
+电脑端在 PineaDesk 目录执行 `python -IB tools/report_rendering.py`，复核校验清单（`../build/system29/deployment-sha256.json`）、两次发布快照、缓存和报告。上次缓存重建前的中间测试保存在 system29/final，缓存重建后为 system29/cached，加入连续预热后为 system29/burst。现场回退按下面的顺序执行，第一组命令仅读取状态。
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish29.py --check
-python3 -IBu tools/publish29.py --check-restore desktop29-i18yjo5_ desktop29-6s124w27
-python3 -IBu tools/art29.py --check-restore tiles29-3cqo_mka
+python3 -IBu tools/publish_raster.py --check
+python3 -IBu tools/publish_raster.py --check-restore desktop29-i18yjo5_ desktop29-6s124w27
+python3 -IBu tools/art_cache.py --check-restore tiles29-3cqo_mka
 ```
 
-如只需撤销连续预热和宠物重开延时，设备空闲时执行 `python3 -IBu tools/publish29.py --idle-restore desktop29-i18yjo5_`。如需从本次最终版本直接完整回到 28 版，使用以下命令。两种回退方式择一，完整回退先换回缓存，静态图层版本不匹配期间会临时走实时绘制。实际回退会重启图形会话。
+如只需撤销连续预热和宠物重开延时，设备空闲时执行 `python3 -IBu tools/publish_raster.py --idle-restore desktop29-i18yjo5_`。如需从本次最终版本直接完整回到 28 版，使用以下命令。两种回退方式择一，完整回退先换回缓存，静态图层版本不匹配期间会临时走实时绘制。实际回退会重启图形会话。
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/art29.py --idle-restore tiles29-3cqo_mka &&
-python3 -IBu tools/publish29.py --idle-restore desktop29-i18yjo5_ desktop29-6s124w27
+python3 -IBu tools/art_cache.py --idle-restore tiles29-3cqo_mka &&
+python3 -IBu tools/publish_raster.py --idle-restore desktop29-i18yjo5_ desktop29-6s124w27
 ```
 
 仅对当前版本及对应快照有效。此次执行了回退链校验，未实际撤销上线版本。

@@ -22,7 +22,7 @@
 
 普通文字任务使用个人 MAP 额度，本次目标、你指定的媒体、生成的代码、命令和终端输出可能发给模型。请勿把密码、密钥或私人文件放进任务。任务内的追问可从任务详情点 **回答**，或输入「继续任务 编号 回答」。另发一条普通消息会新建任务，不会自动带上之前的运行环境。
 
-[0.13.0 导航和验收记录](docs/UI55.md) · [当前执行原理、真板证据与限制](docs/AGENT-53.md) · [51 个应用逐题结果](docs/qa53/验收记录.md) · [Rust 单一前台与回滚](docs/UI54.md) · [前台语音](docs/VOICE52.md) · [MCP 与 Cordis](docs/MCP-52.md) · [任务恢复](docs/RECOVERY-52.md) · [dsh-Go 源码导读](docs/DSH-CORE.md) · [引擎与终端](docs/REFERENCE-50.md)
+[0.13.0 导航和验收记录](docs/UI55.md) · [当前执行原理、真板证据与限制](docs/AGENT-53.md) · [51 个应用逐题结果](docs/qa53/acceptance.md) · [Rust 单一前台与回滚](docs/UI54.md) · [前台语音](docs/VOICE52.md) · [MCP 与 Cordis](docs/MCP-52.md) · [任务恢复](docs/RECOVERY-52.md) · [dsh-Go 源码导读](docs/DSH-CORE.md) · [引擎与终端](docs/REFERENCE-50.md)
 
 点左上角的菜单或会话名切换会话，右上角 **工具** 打开功能列表，底部 **＋** 添加图片、视频、文本文件或现场拍照。对话、语音、任务、工具和终端共用 Rust 前台。部分工具和媒体服务按需启动无界面的 Python 子进程。
 
@@ -168,7 +168,7 @@
 | `PINEA_SSH_KEY` | 可选。指定工作台和部署脚本使用的私钥路径。省略时交互输入 SSH 密码 |
 | `PINEA_MAP_KEY_FILE` | 仅在安装或更新个人 MAP Key 时需要。指向仓库外的单行密钥文件 |
 
-打开 **打开电脑工作台.cmd**，浏览器将连接本机回环地址。默认允许的电脑项目目录是 `app`，操作前在电脑终端确认。直接运行 `python -B tools/desktop.py` 可关闭电脑操作。退出桥接不影响板端运行。
+打开 **open_workbench.cmd**，浏览器将连接本机回环地址。默认允许的电脑项目目录是 `app`，操作前在电脑终端确认。直接运行 `python -B tools/desktop.py` 可关闭电脑操作。退出桥接不影响板端运行。
 
 ### 本地资源
 
@@ -180,7 +180,7 @@
 Set-Location agent/MiniCPM_Go
 python -IB tools/layout.py check
 python -IB tools/rust_build.py --offline --tests
-python -IB tools/build_ui53.py --test
+python -IB tools/build_ui.py --test
 python -IB tools/deploy.py --check
 ```
 

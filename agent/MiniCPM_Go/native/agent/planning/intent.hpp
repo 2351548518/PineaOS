@@ -1,7 +1,7 @@
 #pragma once
-#include "../tools/navigation53.hpp"
-#include "../verification/evidence63.hpp"
-#include "../tools/program53.hpp"
+#include "../tools/navigation.hpp"
+#include "../verification/evidence.hpp"
+#include "../tools/program_tools.hpp"
 #include <charconv>
 namespace native_agent {namespace runtime66 {
 

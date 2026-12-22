@@ -22,7 +22,7 @@ class Layout(unittest.TestCase):
         self.assertEqual(members,{*(SDK.parent/name for name in build.FRAMEWORKS),*(APPS_ROOT/name for name in APPS)})
         self.assertEqual(build.ROOT,ROOT)
         self.assertEqual(orig.PROJECTS,APPS_ROOT)
-        self.assertEqual(orig.BACKUP,entries.backup16.DEST)
+        self.assertEqual(orig.BACKUP,entries.backup_apps.DEST)
         for name in APPS:
             folder=APPS_ROOT/name
             with self.subTest(name=name):
@@ -184,9 +184,9 @@ class Layout(unittest.TestCase):
     def test_port_identifiers_match_pinned_index(self):
         sys.path.insert(0,str(DESK/"app"))
         import session
-        if not entries.backup16.DEST.exists() and not os.environ.get("PINEA_BACKUP_ROOT"):
+        if not entries.backup_apps.DEST.exists() and not os.environ.get("PINEA_BACKUP_ROOT"):
             self.skipTest("set PINEA_BACKUP_ROOT to check the private manifest")
-        raw=(entries.backup16.DEST/"manifest.json").read_bytes()
+        raw=(entries.backup_apps.DEST/"manifest.json").read_bytes()
         self.assertEqual(hashlib.sha256(raw).hexdigest(),entries.PIN)
         files=json.loads(raw)["files"]
         for name,sha in session.SDK_NATIVE.items():

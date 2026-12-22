@@ -119,7 +119,7 @@ python -IB -X utf8 frameworks/PineaSDK/tools/check_apps.py
 在电脑上校验整包或单个应用，以及按需恢复选定应用的示例。最后一条命令会改动板子，使用前确认应用已退出、USB SSH 可用。恢复脚本沿用 MiniCPM Go 工程的已固定 SSH 主机指纹和交互式密码输入，依赖本次部署的板端暂存目录。恢复时为当前发布版本设置禁用标记，重新发布前应核对该标记。若整套 SDK 目录缺失，恢复后无法留下标记，再发布时需检查启用状态。本次选择 human_pose_classifier 实测了从电脑恢复、逐文件校验、重新启用和 12 帧运行。图像分类也已进行恢复演练。其余项目未逐一恢复。
 
 ```powershell
-python -B frameworks/PineaSDK/tools/backup16.py --verify
+python -B frameworks/PineaSDK/tools/backup_apps.py --verify
 python -B apps/human_pose/build.py --verify
 python -B frameworks/PineaSDK/tools/entries.py restore camera
 ```

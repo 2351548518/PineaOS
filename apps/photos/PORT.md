@@ -26,7 +26,7 @@
 
 ## 开发板隔离验收
 
-在电脑上运行 `python -B build.py --test` 生成 ARM64 测试程序。将 `build/tests`、`app/gallery_adapter.py`、`tests/test_gallery16.py` 和 `tests/accept.py` 按相对路径放入板端私有临时目录，再从该目录运行下列命令。
+在电脑上运行 `python -B build.py --test` 生成 ARM64 测试程序。将 `build/tests`、`app/gallery_adapter.py`、`tests/test_gallery.py` 和 `tests/accept.py` 按相对路径放入板端私有临时目录，再从该目录运行下列命令。
 
 ```sh
 python3 -B tests/accept.py --rust-tests ./build/tests

@@ -12,7 +12,7 @@
 
 在项目目录运行 `python build.py`。独立 Rust 入口位于 `src/lib.rs`，界面组件编译时共享 `../app_store/src/workbench.rs`，业务适配器为 `app/service_adapter.py`。
 
-使用 Python 3.11 或更高版本运行 `python -I -B ../../frameworks/PineaSDK/tests/test_services18.py PicoClaw`。测试只使用临时目录和模拟服务，不访问网络、实际传感器或个人凭证，不启动系统更新。真实服务和设备仍需独立验收。
+使用 Python 3.11 或更高版本运行 `python -I -B ../../frameworks/PineaSDK/tests/test_services.py PicoClaw`。测试只使用临时目录和模拟服务，不访问网络、实际传感器或个人凭证，不启动系统更新。真实服务和设备仍需独立验收。
 
 ## 原版备份
 

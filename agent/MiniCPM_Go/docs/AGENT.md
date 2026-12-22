@@ -47,7 +47,7 @@ skills/
 
 ```powershell
 python -B tools/pack_skill.py examples/skills/check-space build/my-check-space.zip
-python -B tools/layout.py run tests/qa46_compat.py
+python -B tools/layout.py run tests/qa_compat.py
 ```
 
 解析器支持 UTF-8、常见 YAML 标量、折行描述、`argument-hint`、`$ARGUMENTS`、`$ARGUMENTS[N]` 和 `$N`。不会执行内嵌命令、hooks、动态脚本或 `allowed-tools` 授权声明。兼容范围对照 [Agent Skills 格式](https://agentskills.io/specification) 与 [Claude Code 技能说明](https://code.claude.com/docs/en/skills)。本地实测的统计数据见[兼容报告](compatibility47.json)。

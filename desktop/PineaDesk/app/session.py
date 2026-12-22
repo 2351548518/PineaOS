@@ -399,7 +399,7 @@ class Session:
             response=b'N'
             if not (self.stopping or self.offer63 or self.open_after or self.quick_settings or self.card63):
                 try:
-                    from operator51 import PhotoView
+                    from screen_operator import PhotoView
                     self.card63=PhotoView(op[1:].hex())
                     response=b'K'
                 except (OSError,ValueError,ImportError,RuntimeError,AttributeError):

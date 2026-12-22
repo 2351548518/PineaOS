@@ -3,7 +3,7 @@ from pathlib import Path
 import os,sys,subprocess,time
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here))
-import qa55_ui as ui
+import qa_ui_navigation as ui
 def run():
     target=Path('/run/pinea-bt')
     assert os.getuid()==0 and __debug__

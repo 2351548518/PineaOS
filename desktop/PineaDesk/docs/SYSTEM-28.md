@@ -34,10 +34,10 @@
 
 ## 读数说明
 
-- [相机测量程序](../tests/qa27_camera.py)以松手为起点，依次观察应用首帧已提交、VIN 计数增长、之后的第一笔显示提交。所有数值均来自计数器和系统时间。它们无法证明某个像素已在屏幕上出现。旧的 preview_ms 会等驱动滚动帧率变成正数，不用于首帧时延。
+- [相机测量程序](../tests/qa_camera_release.py)以松手为起点，依次观察应用首帧已提交、VIN 计数增长、之后的第一笔显示提交。所有数值均来自计数器和系统时间。它们无法证明某个像素已在屏幕上出现。旧的 preview_ms 会等驱动滚动帧率变成正数，不用于首帧时延。
 - 相机每版一次常规打开加三次快速重开，均在暂停宠物传感器的维护时段测量，模拟的按下间隔有波动。实际使用还可能需要等待宠物释放镜头。开机后第一次冷启动、录像保存、云端接口未包含在内。
-- 每版三轮[静止面板测试](../tests/qa21_resume.py)，每轮 7.1 秒。CPU 百分数均为单核口径。显示线程包含在桌面进程内。翻页使用八次拖动的后六次，按软件提交帧统计。PSS 按各进程分摊实际驻留的共享页。各阶段加载过的应用和缓存不同，不能把阶段间整个差值都归因于单次代码修改。
-- [工具验证](../tools/report28.py)在电脑 PineaDesk 根目录执行 `python -IB tools/report28.py`，读取本次备份和报告，不接触设备。
+- 每版三轮[静止面板测试](../tests/qa_resume.py)，每轮 7.1 秒。CPU 百分数均为单核口径。显示线程包含在桌面进程内。翻页使用八次拖动的后六次，按软件提交帧统计。PSS 按各进程分摊实际驻留的共享页。各阶段加载过的应用和缓存不同，不能把阶段间整个差值都归因于单次代码修改。
+- [工具验证](../tools/report_camera.py)在电脑 PineaDesk 根目录执行 `python -IB tools/report_camera.py`，读取本次备份和报告，不接触设备。
 
 ## 检查结果和局限
 
@@ -59,13 +59,13 @@
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish28.py --check
-python3 -IBu tools/publish28.py --check-restore desktop28-r54_hbpn desktop28-wis9jph6
+python3 -IBu tools/publish_camera_adapter.py --check
+python3 -IBu tools/publish_camera_adapter.py --check-restore desktop28-r54_hbpn desktop28-wis9jph6
 ```
 
 只在需要撤销本轮且上面检查通过、设备空闲时执行下列命令，会恢复两个快照覆盖的桌面和相机适配器，重启图形会话。核验本身不执行恢复。本次没有执行实际回退。
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish28.py --idle-restore desktop28-r54_hbpn desktop28-wis9jph6
+python3 -IBu tools/publish_camera_adapter.py --idle-restore desktop28-r54_hbpn desktop28-wis9jph6
 ```

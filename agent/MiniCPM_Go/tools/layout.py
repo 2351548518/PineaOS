@@ -1,6 +1,7 @@
 """Host-only source inventory and legacy board layout. See docs/LAYOUT.md."""
 import argparse
 import hashlib
+from importlib.util import spec_from_file_location
 import os
 from pathlib import Path, PureWindowsPath
 import runpy
@@ -35,7 +36,31 @@ GROUPS = {
     "addons": ("extensions.py", "community.json"),
     "addons/node": ("node_plugins.py", "node_bundle.zip", "node_host.mjs"),
 }
+# Source filenames describe responsibilities. The flat arm64 ABI still dispatches
+# these paths by name, including from binaries predating this repository.
+SOURCE_NAMES = {
+    "addons54.py": "addon_handlers.py",
+    "agent_tools54.py": "agent_tools.py",
+    "attachments57.py": "attachments.py",
+    "bridge54.py": "ui_bridge.py",
+    "companion54.py": "pet_runtime.py",
+    "extension_tools54.py": "extension_tools.py",
+    "headless54.py": "voice_session.py",
+    "lab54.py": "lab_tools.py",
+    "productivity54.py": "productivity_handlers.py",
+    "workspace54.py": "workspace.py",
+}
+BOARD_NAMES = {value: key for key, value in SOURCE_NAMES.items()}
+
+
+def source_name(name):
+    return SOURCE_NAMES.get(name, name)
+
+
 FILES = {name: folder for folder, names in GROUPS.items() for name in names}
+if (not SOURCE_NAMES.keys() <= FILES.keys() or
+        len({source_name(name).casefold() for name in FILES}) != len(FILES)):
+    raise ValueError("Invalid grouped module mapping")
 if len({name.casefold() for name in FILES}) != sum(map(len, GROUPS.values())):
     raise ValueError("Duplicate flat release name in GROUPS")
 
@@ -59,7 +84,7 @@ def _app_source(base, name):
     for part in Path(FILES[name]).parts:
         parent=parent/part
         if not _exists(parent,directory=True):break
-    choices = {base / name, base / FILES[name] / name}
+    choices = {base / name, base / FILES[name] / source_name(name)}
     matches = [p for p in choices if _exists(p.parent, directory=True) and _exists(p)]
     if len(matches) != 1:
         raise ValueError(f"Expected exactly one source for {name}, found {len(matches)}")
@@ -86,7 +111,9 @@ def inventory(root=ROOT, *, python_only=False):
         directory = base / folder
         if _exists(directory, directory=True):
             for path in directory.glob("*.py"):
-                if path.name not in FILES or folder and FILES[path.name] != folder:
+                board = BOARD_NAMES.get(path.name, path.name) if folder else path.name
+                if (board not in FILES or (folder and
+                        (FILES[board] != folder or source_name(board) != path.name))):
                     raise ValueError(f"Unregistered Python source: {path}")
     files = {name: _app_source(base, name) for name in FILES
              if not python_only or name.endswith('.py')}
@@ -113,7 +140,8 @@ def migrate(root=ROOT, *, undo=False):
     """Move known artifacts without rewriting bytes. Roll back a failed operation."""
     files = inventory(root)
     base = files["main.py"].parent
-    target = {name: base / ("" if undo else FILES[name]) / name for name in files}
+    target = {name: base / name if undo else base / FILES[name] / source_name(name)
+              for name in files}
     if files == target:
         return 0
     expected = {name: _digest(src) for name, src in files.items()}
@@ -205,6 +233,20 @@ def flatten(root, destination):
     return out
 
 
+class _BoardModules:
+    """Resolve only pinned flat imports in host-side tests and tools."""
+
+    def __init__(self, files):
+        self.sources = {Path(name).stem: src for name, src in files.items()
+                        if name in SOURCE_NAMES and name != src.name}
+
+    def find_spec(self, fullname, path=None, target=None):
+        source = self.sources.get(fullname)
+        if source is not None and path is None:
+            return spec_from_file_location(fullname, source)
+        return None
+
+
 def activate(root=ROOT):
     """Register only the known local source directories for legacy top-level imports."""
     # Only import paths are needed here. Full checks, moves and releases still
@@ -212,6 +254,12 @@ def activate(root=ROOT):
     files = inventory(root, python_only=True)
     paths = list(dict.fromkeys(str(src.parent) for src in files.values()))
     sys.path[:] = paths + [p for p in sys.path if p not in paths]
+    # Leave the board interpreter untouched. This function is host-only.
+    sys.meta_path[:] = [finder for finder in sys.meta_path
+                        if not isinstance(finder, _BoardModules)]
+    finder = _BoardModules(files)
+    if finder.sources:
+        sys.meta_path.insert(0, finder)
     return paths
 
 

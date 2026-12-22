@@ -17,7 +17,7 @@
 [status]
 files = [
     "board_status.py", "configure.py", "install.sh", "tool.json",
-    "release26.py", "test_status.py", "test_isolation26.py",
+    "release_status.py", "test_status.py", "test_status_isolation.py",
 ]
 
 # Service/socket pairs are indexed by system/units.toml. ExecStart supplies the exact binary path.

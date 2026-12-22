@@ -8,7 +8,7 @@
 | --- | --- |
 | 硬件和 CPU | [AX630C 官方规格](https://www.axera-tech.com/zh-hans/product/2931.html)、[MaixCAM2 硬件参数](https://wiki.sipeed.com/hardware/zh/maixcam/maixcam2.html)、[松果 CAM 本地板端开发指南](../../../../docs/pineacam-docs/docs/04-板端开发.md)、[内存划分](../../../desktop/PineaDesk/docs/MEMORY-320.md) |
 | 模型编译、NPU 和缓存 | [爱芯 Neutron v4 架构](https://github.com/AXERA-TECH/pulsar2-docs/blob/main/source/neutron/v4/introduction.md)、[MaixCAM2 模型转换](https://wiki.sipeed.com/maixpy/doc/zh/ai_model_converter/maixcam2.html)、[本项目 NPU 与掌检分析](NPU-23.md) |
-| 芯片监控 | [厂商 axmon 数据源说明](https://www.axera-tech.com/zh-hans/news/3224.html)、[AX630C 的 vNPU 性能统计示例](https://www.ebaina.com/articles/140000017161)、[板端即时测量脚本](../tests/ambient_monitor23.py) |
+| 芯片监控 | [厂商 axmon 数据源说明](https://www.axera-tech.com/zh-hans/news/3224.html)、[AX630C 的 vNPU 性能统计示例](https://www.ebaina.com/articles/140000017161)、[板端即时测量脚本](../tests/ambient_monitor.py) |
 | 曝光及采集 | [MaixCDK 的 set_fps](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/vision/port/maixcam2/maix_camera_maixcam2.cpp#L1069-L1081)、[传感器属性 API](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_isp_api.h#L236-L237)、[曝光与白平衡统计](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_isp_iq_api.h)、[旧版曝光故障](HAND_FIX.md) |
 | 图像内存 | [Frame::to_image](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/vision/port/maixcam2/maix_pipeline_maixcam2.cpp#L305-L352)、[缓存与缓冲池 API](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_sys_api.h)、[20 版采集对照](AMBIENT-20.md) |
 | 桌面及硬件合成 | [显示路径与 SDK 对照](../../../desktop/PineaDesk/docs/DISPLAY-23.md)、[系统架构](../../../desktop/PineaDesk/docs/SHELL-22.md)、[控制中心](../../../desktop/PineaDesk/docs/CONTROL-21.md)、[先前帧时测量](../../../desktop/PineaDesk/docs/PERF-20.md) |
@@ -54,20 +54,20 @@ PC 上的感知、交接、互动与回退测试通过 79 项。桌面测试执�
 
 ## 复测与恢复
 
-PC 上的 [依赖脚本](../tools/fetch_ambient_headers23.py)按固定提交和 SHA-256 准备 22 个头文件，另需 pybind11 2.13.6。可使用 `python -IB tools/fetch_ambient_headers23.py <空目录>`。只把头文件目录放进板端暂存根目录的 msp 下。板上使用 g++ 和 Python 3.13 头文件，构建时限制单个编译进程的地址空间。当前桌面版本的暂存目录为 `/root/pinea-v022-session`，其中 desk 和 projects/MiniCPM_Go 并列配套。以下命令在板端执行。
+PC 上的 [依赖脚本](../tools/fetch_ambient_headers.py)按固定提交和 SHA-256 准备 22 个头文件，另需 pybind11 2.13.6。可使用 `python -IB tools/fetch_ambient_headers.py <空目录>`。只把头文件目录放进板端暂存根目录的 msp 下。板上使用 g++ 和 Python 3.13 头文件，构建时限制单个编译进程的地址空间。当前桌面版本的暂存目录为 `/root/pinea-v022-session`，其中 desk 和 projects/MiniCPM_Go 并列配套。以下命令在板端执行。
 
 ```sh
 cd /root/pinea-v022-session/projects/MiniCPM_Go
-python3 -IBu tests/ambient_monitor23.py --seconds 30
-python3 -IBu tests/ambient_monitor23.py --seconds 60 --npu
+python3 -IBu tests/ambient_monitor.py --seconds 30
+python3 -IBu tests/ambient_monitor.py --seconds 60 --npu
 ```
 
-默认监测只读。带 --npu 时临时启用统计，结束后恢复。空闲时可运行 `python3 -IBu tests/ambient_ab23.py --idle-camera base final verify q_base q_final`，它会暂停陪伴并临时使用镜头。verify 每张图都执行对照，q 开头的组额外统计亮度。测试退出后恢复陪伴。板端只构建，不安装的命令为 `sh tools/build_ambient23.sh`。安装路径由 [发布脚本](../tools/ambient_release23.py)检查原文件摘要，配合媒体锁和空闲检测，备份后原子替换。桌面使用原 22 版发布流程，重新编译 31 个内嵌模块，仅更新宿主和前端文件。
+默认监测只读。带 --npu 时临时启用统计，结束后恢复。空闲时可运行 `python3 -IBu tests/ambient_profile_benchmark.py --idle-camera base final verify q_base q_final`，它会暂停陪伴并临时使用镜头。verify 每张图都执行对照，q 开头的组额外统计亮度。测试退出后恢复陪伴。板端只构建，不安装的命令为 `sh tools/build_ambient.sh`。安装路径由 [发布脚本](../tools/ambient_release.py)检查原文件摘要，配合媒体锁和空闲检测，备份后原子替换。桌面使用原 22 版发布流程，重新编译 31 个内嵌模块，仅更新宿主和前端文件。
 
 要单独禁用摄像头加速，可在板端创建空文件 `/run/pineadesk/strict-camera`，下次宠物重新取得镜头后生效。显示路径的临时回退文件是 `/run/pineadesk/strict-fit`，下次桌面启动生效。已验证两个快照的哈希和版本关系。仅在需要恢复本次变更且桌面空闲时执行下列命令，第二条恢复命令会重启图形会话。
 
 ```sh
 cd /root/pinea-v022-session
-python3 -IBu projects/MiniCPM_Go/tools/ambient_release23.py --idle-restore sensor23-x12c26cu
-python3 -IBu desk/tools/publish22.py --idle-restore native22-dnm9s89u
+python3 -IBu projects/MiniCPM_Go/tools/ambient_release.py --idle-restore sensor23-x12c26cu
+python3 -IBu desk/tools/publish_sdk.py --idle-restore native22-dnm9s89u
 ```

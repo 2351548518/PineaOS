@@ -34,10 +34,10 @@ def release_inputs(*, offline=False):
     for name,digest in headers.items():
         if sha256((sdk/name).read_bytes()).hexdigest()!=digest:raise ValueError("SDK version mismatch: "+name)
     files=["app/main.py","app/app.yaml","app/icon.png","app/startup.png","web/index.html","web/ui.js",
-           "native/main.cpp","native/Makefile","native/actions.hpp","native/store.hpp","native/budget27.hpp","build/libruntime.a",
-           "native/agent/main.cpp","native/agent/sandbox/runner.cpp","tools/install_shell50.py",
+           "native/main.cpp","native/Makefile","native/actions.hpp","native/store.hpp","native/admission_budget.hpp","build/libruntime.a",
+           "native/agent/main.cpp","native/agent/sandbox/runner.cpp","tools/install_shell.py",
            "native/terminal/main.cpp","native/terminal/arithmetic.hpp","native/terminal/formats.hpp",
-           "native/terminal/text.hpp","native/cli/main.cpp","tests/test_terminal_native.py","tests/qa48_local.py",
+           "native/terminal/text.hpp","native/cli/main.cpp","tests/test_terminal_native.py","tests/qa_local.py",
            "app/harness.py","app/schema.py","app/live.py","app/protocol.py","app/voice.wav","app/pinyin.txt",
            "app/gestures.py","app/gesture_runner.py","app/background.py","app/buddy_cat.py","app/buddy_cat.rgbz",
            "app/ambient_reply.py","app/ambient_persona.py","app/ambient_voice.py","app/ambient_sensor.py","tests/test_ambient_sensor.py","tests/test_ambient_reply.py",
@@ -58,18 +58,18 @@ def release_inputs(*, offline=False):
            "tests/test_goal_operator.py","tests/test_operator_scope.py","tests/goal_model_probe.py",
            "tests/test_node_cordis.py","tools/node_pack.py","tools/node_npm.py",
            "native/agent/mcp51/setup.py","native/agent/mcp51/registry.json",
-           "native/agent/mcp51/server.mjs","examples/measure.node.json","tests/mcp51.cpp","tests/test_mcp51.py",
-           "native/agent/mcp51/remote.mjs","native/agent/mcp51/remote-policy.json","tools/install_mcp52.py",
-           "native/voice52/bridge.cpp","tests/test_mcp52.py","tests/test_voice52_native.py",
-           "tools/activate_extensions52.py",
+           "native/agent/mcp51/server.mjs","examples/measure.node.json","tests/mcp.cpp","tests/test_mcp_local.py",
+           "native/agent/mcp51/remote.mjs","native/agent/mcp51/remote-policy.json","tools/install_mcp.py",
+           "native/voice52/bridge.cpp","tests/test_mcp_remote.py","tests/test_voice_native.py",
+           "tools/activate_extensions.py",
            "app/sequence.py","app/run_receipt.py","app/workspace_run.py","app/agent_context.py",
            "app/agent_store.py","app/agent_memory.py","app/agent_skills.py","app/skill_packages.py",
-           "tests/test_execution44.py","tests/test_sequence45.py","tests/test_worker_turns.py"]
+           "tests/test_execution.py","tests/test_action_sequence.py","tests/test_worker_turns.py"]
     # Explicit release inventory. tests/test_agent_modules.py checks include closure.
     files.extend((
         "native/agent/context/board_catalog.hpp",
         "native/agent/context/context.hpp",
-        "native/agent/context/context51.hpp",
+        "native/agent/context/turn_context.hpp",
         "native/agent/context/discovery.hpp",
         "native/agent/context/environment.hpp",
         "native/agent/context/snapshot.hpp",
@@ -88,18 +88,18 @@ def release_inputs(*, offline=False):
         "native/agent/planning/constraints.hpp",
         "native/agent/planning/intent.hpp",
         "native/agent/planning/objective.hpp",
-        "native/agent/planning/operands70.hpp",
+        "native/agent/planning/operands.hpp",
         "native/agent/planning/subgoals.hpp",
-        "native/agent/runtime/checkpoint51.hpp",
+        "native/agent/runtime/checkpoint.hpp",
         "native/agent/runtime/dispatch.hpp",
         "native/agent/runtime/local.hpp",
         "native/agent/runtime/loop.hpp",
         "native/agent/runtime/policy.hpp",
         "native/agent/runtime/queue.hpp",
-        "native/agent/runtime/recover51.hpp",
+        "native/agent/runtime/recover.hpp",
         "native/agent/runtime/run.hpp",
         "native/agent/runtime/session.hpp",
-        "native/agent/runtime/turns63.hpp",
+        "native/agent/runtime/turns.hpp",
         "native/agent/sandbox/commands.hpp",
         "native/agent/sandbox/lua.hpp",
         "native/agent/sandbox/process.hpp",
@@ -109,17 +109,17 @@ def release_inputs(*, offline=False):
         "native/agent/skills/discovery.hpp",
         "native/agent/skills/packages.hpp",
         "native/agent/tools/foreground.hpp",
-        "native/agent/tools/mcp51.hpp",
-        "native/agent/tools/navigation53.hpp",
-        "native/agent/tools/photo63.hpp",
-        "native/agent/tools/program53.hpp",
-        "native/agent/tools/screen51.hpp",
+        "native/agent/tools/mcp.hpp",
+        "native/agent/tools/navigation.hpp",
+        "native/agent/tools/photo.hpp",
+        "native/agent/tools/program_tools.hpp",
+        "native/agent/tools/screen.hpp",
         "native/agent/verification/admission.hpp",
         "native/agent/verification/audit.hpp",
         "native/agent/verification/delivery.hpp",
-        "native/agent/verification/evidence63.hpp",
-        "native/agent/verification/list_condition70.hpp",
-        "native/agent/verification/predicate68.hpp",
+        "native/agent/verification/evidence.hpp",
+        "native/agent/verification/list_condition.hpp",
+        "native/agent/verification/predicate.hpp",
         "native/agent/verification/receipts.hpp",
         "native/agent/verification/window_report.hpp",
         "native/agent/verification/windows.hpp",
@@ -131,10 +131,10 @@ def release_inputs(*, offline=False):
     # graphics tests to the isolated build tree instead of their old UI imports.
     host_only=set(("test_pet_lab test_idle_gui test_terminal test_pet test_productivity "
                    "test_screen test_startup test_studio test_agents test_plugins test_community_ui "
-                   "test_node_plugins test_agent_loop test_visual_task test_node_cordis test_execution44 "
-                   "test_sequence45").split())
+                   "test_node_plugins test_agent_loop test_visual_task test_node_cordis test_execution "
+                   "test_action_sequence").split())
     files=[f for f in files if not (f.startswith("tests/") and Path(f).stem in host_only)]
-    files.extend(["tests/qa55_ui.py","build/ui53/ui53-tests"])
+    files.extend(["tests/qa_ui_navigation.py","build/ui53/ui53-tests"])
     files.append("build/ui53/go-ui53")
     files.extend(["app/headless54.py","app/bridge54.py","app/attachments57.py","app/workspace54.py","app/productivity54.py","app/addons54.py","app/agent_tools54.py","app/extension_tools54.py","app/companion54.py","app/lab54.py","app/companion54.rgbz"])
     files.extend(["app/pinea_models.py","app/pinea_device.py","tools/check_clients.py"])
@@ -189,7 +189,7 @@ if __name__=="__main__":
         p.error(str(exc))
     if not args.key_only:
         subprocess.run([sys.executable,str(ROOT/"tools/rust_build.py")],check=True)
-        subprocess.run([sys.executable,str(ROOT/"tools/build_ui53.py"),"--test"],check=True)
+        subprocess.run([sys.executable,str(ROOT/"tools/build_ui.py"),"--test"],check=True)
         inputs=release_inputs()
     with connect(args.host) as t:
         if not args.key_only:
@@ -202,7 +202,7 @@ if __name__=="__main__":
             run(t,"set -e; cd "+stage+"; echo '1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31  build/node24.tar.xz' | sha256sum -c -; "
                   "tar --no-same-owner -xJf build/node24.tar.xz -C build node-v24.24.0-linux-arm64/bin/node node-v24.24.0-linux-arm64/LICENSE; "
                   "make -C native; cp native/libgoaudio.so native/libobserve.so native/libpreview.so native/libgo_voice52.so app/; "
-                  "chmod 0755 build/ui53/go-ui53 build/ui53/ui53-tests; build/ui53/ui53-tests --test-threads=1; python3 -IB tests/qa55_ui.py; "
+                  "chmod 0755 build/ui53/go-ui53 build/ui53/ui53-tests; build/ui53/ui53-tests --test-threads=1; python3 -IB tests/qa_ui_navigation.py; "
                   "python3 -B tests/smoke.py; python3 -B tests/model_contracts.py; "
                   'GO_TERMINAL="$PWD/native/go-terminal" python3 -B -m unittest discover -s tests; '
                   "python3 -B tools/install.py")

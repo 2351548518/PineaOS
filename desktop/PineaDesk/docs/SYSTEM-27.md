@@ -14,7 +14,7 @@ $dst = Join-Path $env:TEMP ('pineacam-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $zip -DestinationPath $dst
 Push-Location -LiteralPath $dst
 try {
-    python -IB tools/check_offline27.py --kconfig
+    python -IB tools/check_recovery.py --kconfig
     if ($LASTEXITCODE) { throw '离线验证失败' }
 } finally { Pop-Location }
 Write-Output $dst
@@ -39,7 +39,7 @@ Write-Output $dst
 
 ## 桌面与相机
 
-- [原生事件循环](../native/loop27.h)接管按下、移动、抬起、拖动和边缘手势的判定。独立 C 测试（`system27/native.log`）覆盖 4096 个事件和 2576 条手势路径。生产桌面仍通过 [frontend21](../native/frontend21.c) 启动 CPython 3.13 和 31 个内置模块，界面绘制回调、MaixPy 设备接口和应用托管仍有解释器依赖。
+- [原生事件循环](../native/event_loop.h)接管按下、移动、抬起、拖动和边缘手势的判定。独立 C 测试（`system27/native.log`）覆盖 4096 个事件和 2576 条手势路径。生产桌面仍通过 [frontend21](../native/frontend.c) 启动 CPython 3.13 和 31 个内置模块，界面绘制回调、MaixPy 设备接口和应用托管仍有解释器依赖。
 - [相机交接](../app/session.py)允许桌面在原进程清理硬件时接收输入。[启动逻辑](../app/main.py)允许预加载公共库，相机占用结束后才允许下一位使用者接管镜头。没有通过强杀旧相机来提前显示结果。测试仅预览，没有录制、保存或上传画面。
 - 本轮初版（`system27/launch-final.log`）和预热版（`system27/launch-warm.log`）的立即重开样本，从松手到前台标记为相机分别为 1696 和 1248 毫秒。每版各一次，不代表首张预览出图耗时或长期均值。预热版三次回桌面分别为 112、96、95 毫秒。最后一次回桌面后约 619 毫秒才观察到旧进程消失，进程消失时间不能精确代表硬件释放时刻。
 - 控制中心（`system27/resume-final.txt`）下拉后采集维持约 30 Hz，收起后相机 PID 和进程启动时间未变。571 次显示检查通过。8 次翻页（`system27/pages-final.log`）首次往返提交 56.5 帧/秒，重复时为 57.5 帧/秒。观测到的提交间隔 P95 为 24.3 毫秒，最大 29.0 毫秒。统计反映软件提交，未使用外部设备测量面板。
@@ -54,14 +54,14 @@ Write-Output $dst
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish27.py --check-restore desktop27-7iuprcu8 desktop27-rsj459l8
-python3 -IBu ../projects/MiniCPM_Go/tools/service_release27.py --check-restore budget27-t2aazswc
+python3 -IBu tools/publish_camera_handoff.py --check-restore desktop27-7iuprcu8 desktop27-rsj459l8
+python3 -IBu ../projects/MiniCPM_Go/tools/release_service_admission.py --check-restore budget27-t2aazswc
 ```
 
 需要撤销本轮更新时，先回到桌面，确认没有录制、语音或后台任务。只在对应检查通过后执行所需的一条。第一条按从新到旧的顺序撤销两次桌面发布，第二条撤销后台服务更新。恢复会重启对应进程。保留板端脚本和快照，不要把这些命令用于不同版本的系统。此次没有在运行中的机器执行实际回退。
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish27.py --idle-restore desktop27-7iuprcu8 desktop27-rsj459l8
-python3 -IBu ../projects/MiniCPM_Go/tools/service_release27.py --idle-restore budget27-t2aazswc
+python3 -IBu tools/publish_camera_handoff.py --idle-restore desktop27-7iuprcu8 desktop27-rsj459l8
+python3 -IBu ../projects/MiniCPM_Go/tools/release_service_admission.py --idle-restore budget27-t2aazswc
 ```

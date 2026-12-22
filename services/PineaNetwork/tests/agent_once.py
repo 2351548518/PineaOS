@@ -4,7 +4,7 @@ from pathlib import Path
 from contextlib import closing
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from qa48_local import SCHEMA
+from qa_local import SCHEMA
 assert pwd.getpwuid(os.getuid()).pw_name=="minicpm-go"
 if sys.argv[1:]==["--run"]:
     fd=os.open("/var/lib/minicpm-go/map.key",os.O_RDONLY|os.O_NOFOLLOW)

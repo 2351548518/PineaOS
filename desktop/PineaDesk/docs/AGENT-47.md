@@ -34,9 +34,9 @@
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish47.py --check-restore skills47-1b5g9yl1
+python3 -IBu tools/publish_skills.py --check-restore skills47-1b5g9yl1
 # 只在 47 已实际恢复后执行下一行
-python3 -IBu tools/publish46.py --check-restore agent46-9wvlxgyt
+python3 -IBu tools/publish_foreground_chain.py --check-restore agent46-9wvlxgyt
 ```
 
 发布回退不包含删除用户照片、会话或自定义技能。板上 `/var/lib/minicpm-go-ui/inbox/check-space.zip` 是未启用的手动示例包。

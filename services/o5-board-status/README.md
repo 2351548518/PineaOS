@@ -18,21 +18,21 @@
 
 服务通过只读根挂载、私有设备目录和隐藏主目录隔离板端文件，保留对 `/proc/meminfo`、`/proc/uptime` 以及根文件系统容量的查询。动态账号有独立的临时目录。服务不持有 Linux capabilities，只允许 IPv4 套接字，额外通过 seccomp 禁止 connect 和创建子进程。它继续共享本机的回环网络。接口为同机程序提供非敏感统计，不提供身份认证，也没有实施网络防火墙。参见 [systemd 249 的进程隔离与资源限制说明](https://github.com/systemd/systemd/blob/v249/man/systemd.exec.xml)及[系统调用组定义](https://github.com/systemd/systemd/blob/v249/src/shared/seccomp-util.c)。
 
-已运行原版的配对板请使用专用升级流程。先在电脑上运行 `python -BS -m unittest discover -s . -p "test*.py"`。将 `board_status.py`、`pineacam-board-status.service`、`release26.py` 放入板端 root 独占的暂存目录。不要直接覆盖板上的程序或单元。在该目录以 root 运行以下命令。
+已运行原版的配对板请使用专用升级流程。先在电脑上运行 `python -BS -m unittest discover -s . -p "test*.py"`。将 `board_status.py`、`pineacam-board-status.service`、`release_status.py` 放入板端 root 独占的暂存目录。不要直接覆盖板上的程序或单元。在该目录以 root 运行以下命令。
 
 ```sh
-python3 -IBu release26.py --check
-python3 -IBu release26.py --install
+python3 -IBu release_status.py --check
+python3 -IBu release_status.py --install
 ```
 
 安装脚本只支持当前已知版本到本次候选版本的更新。它校验文件摘要，备份到 `/root/pineacam-status-rollback`，重载 systemd 单元并重启状态服务。安装后检查接口、实际进程权限、seccomp、资源上限、根挂载及设备。失败会尝试恢复旧文件和服务。不会写入 Harness 配置或重启系统。保存输出的 `status26-xxxxxxxx` 备份名，在暂存目录内将下方示例值替换成实际备份名。
 
 ```sh
 name=status26-xxxxxxxx
-python3 -IBu release26.py --verify "$name"
+python3 -IBu release_status.py --verify "$name"
 systemctl show pineacam-board-status -p ActiveState -p MainPID -p NRestarts
 # 仅需要恢复旧版时执行下一行
-# python3 -IBu release26.py --restore "$name"
+# python3 -IBu release_status.py --restore "$name"
 ```
 
 ## 从 Windows 首次安装
@@ -45,7 +45,7 @@ $board = "root@$env:PINEA_SSH_HOST"
 $dest = '/opt/pineacam/o5-board-status'
 python -B -m unittest -v
 ssh $board "mkdir -p $dest"
-scp board_status.py tool.json configure.py pineacam-board-status.service install.sh test_status.py test_isolation26.py release26.py "${board}:$dest/"
+scp board_status.py tool.json configure.py pineacam-board-status.service install.sh test_status.py test_status_isolation.py release_status.py "${board}:$dest/"
 ssh $board "cd $dest && python3 -B -m unittest -v && sh install.sh"
 ```
 

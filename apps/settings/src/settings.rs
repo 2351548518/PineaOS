@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 #[path="wifi.rs"]
 mod wifi;
-#[path="network61.rs"]
+#[path="reachability.rs"]
 mod reachability;
 #[path="bluetooth.rs"]
 mod bluetooth;
@@ -122,7 +122,7 @@ pub struct Settings {
     pending: Option<Choice>,
     result: &'static str,
     writing: bool,
-    network_watch: Option<crate::network59::Watch>,
+    network_watch: Option<crate::network_watch::Watch>,
     network_hidden: bool,
     probe: reachability::Probe,
     wireless: Option<wifi::Wireless>,
@@ -414,7 +414,7 @@ impl Settings {
                 // Only the live native provider returns "network". A fixture
                 // or a fallback adapter never opens a netlink subscription.
                 if k=="network" && !self.network_hidden {
-                    self.network_watch.get_or_insert_with(crate::network59::Watch::open);
+                    self.network_watch.get_or_insert_with(crate::network_watch::Watch::open);
                 } else {
                     self.network_watch=None;
                 }

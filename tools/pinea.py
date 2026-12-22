@@ -34,6 +34,7 @@ def check():
             compile(path.read_bytes(), name, "exec")
     run(sys.executable, "-IB", "-X", "utf8", "-m", "unittest", "discover",
         "-s", "tests/integration", "-v")
+    task("tools/quality/source_style.py")
     task("tools/build/models.py", "--check")
     task("tools/build/assets.py", "--check")
     task("third_party/check.py")

@@ -3,9 +3,9 @@
 use super::*;
 use crate::features::{Action,Screen};
 use std::{fs::File,io::{Read,Seek,SeekFrom},sync::OnceLock};
-mod settings60;
-pub(crate) use settings60::demo_pet_settings;
-mod choices60;
+mod settings;
+pub(crate) use settings::demo_pet_settings;
+mod choices;
 const NAMES:[&str;6]=["榛果","白露","薄荷","团子","月薪喵","奶娃"];
 
 const POSES:[&str;25]=["idle","tilt","angry","blink","wink","wave","highfive","hug","heart","shy",

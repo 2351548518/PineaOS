@@ -1,12 +1,12 @@
 # 51 个 SDK 应用的界面验收
 
-[qa52_apps.py](../tests/qa52_apps.py) 只在已配对的松果 CAM 上运行。脚本依赖已安装的 SDK、桌面和 MiniCPM Go，以及桌面测试目录里的 `tools/activate.py` 和 `tests/device.py`。测试代码需用 root 访问触屏状态和桌面请求目录，发送到桌面的每条请求属于 `minicpm-go` 账号，权限为 0600。测试期间不要触摸设备。
+[qa_apps.py](../tests/qa_apps.py) 只在已配对的松果 CAM 上运行。脚本依赖已安装的 SDK、桌面和 MiniCPM Go，以及桌面测试目录里的 `tools/activate.py` 和 `tests/device.py`。测试代码需用 root 访问触屏状态和桌面请求目录，发送到桌面的每条请求属于 `minicpm-go` 账号，权限为 0600。测试期间不要触摸设备。
 
 ## 隔离测试
 
 ```sh
 cd /root/pinea-v022-session/desk
-/usr/local/bin/python3 -IBu qa48/mgo/tests/qa52_apps.py --isolated
+/usr/local/bin/python3 -IBu qa48/mgo/tests/qa_apps.py --isolated
 ```
 
 加载各应用板载 Rust 库，使用不连接外设的适配器。相册只构造空页面，首次 Tick 前丢弃目录扫描。测试不读取本机媒体。根据 `Live.snapshot()` 返回的图像策略，仅在这个进程内检查合成页面，允许完整截图时检查原始 RGB，允许遮罩图时检查 `Live.pixels()` 的 640 × 480 RGB 输出。策略未允许截图时跳过像素访问。测试不保存和上传任何图像。
@@ -15,8 +15,8 @@ cd /root/pinea-v022-session/desk
 
 ```sh
 cd /root/pinea-v022-session/desk
-/usr/local/bin/python3 -IBu qa48/mgo/tests/qa52_apps.py --apps settings,benchmark,imu_ahrs
-/usr/local/bin/python3 -IBu qa48/mgo/tests/qa52_apps.py --batch 1/4
+/usr/local/bin/python3 -IBu qa48/mgo/tests/qa_apps.py --apps settings,benchmark,imu_ahrs
+/usr/local/bin/python3 -IBu qa48/mgo/tests/qa_apps.py --batch 1/4
 ```
 
 去掉 `--apps` 与 `--batch` 会遍历全部 51 个已审查应用。选择 `--batch i/n` 时按应用 ID 排序取连续分段，编号从 1 开始。可用 `--desk` 指定不同的受信任测试目录。

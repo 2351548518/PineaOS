@@ -1,6 +1,6 @@
 # MiniCPM Go 的后台任务准入
 
-[调度器](../native/main.cpp)每轮先查到期任务。只有工作进程空闲、这一批里存在聊天或终端任务时，才调用[准入策略](../native/budget27.hpp)。两次采样至少相隔 1 秒。空队列、仅有本地任务和工作进程正在运行时，准入逻辑不读取内核统计。调度器照常处理请求、语音工具和取消操作。
+[调度器](../native/main.cpp)每轮先查到期任务。只有工作进程空闲、这一批里存在聊天或终端任务时，才调用[准入策略](../native/admission_budget.hpp)。两次采样至少相隔 1 秒。空队列、仅有本地任务和工作进程正在运行时，准入逻辑不读取内核统计。调度器照常处理请求、语音工具和取消操作。
 
 压力较高时调度器重查到期的本地任务，避免排在前面的 6 个聊天或终端任务把提醒挡住。重任务保持 `queued`，按原到期时间和编号排序。策略不会暂停或终止进程、改动数据库状态或写入系统配置。此控制只影响新工作进程的启动，无法强制限制已经运行的任务。
 
@@ -27,7 +27,7 @@
 在板端项目根目录运行。无参数时使用合成样本，`--sample` 在约 1 秒内采两次，只打印汇总数字和准入结果。带 PID 的模式仅接受专用 MiniCPM Go 单元。
 
 ```sh
-g++ -std=c++17 -Os -Wall -Wextra -Wpedantic tests/budget27.cpp -o /tmp/budget27
+g++ -std=c++17 -Os -Wall -Wextra -Wpedantic tests/admission_budget.cpp -o /tmp/budget27
 /tmp/budget27
 /tmp/budget27 --sample
 /tmp/budget27 --sample "$(systemctl show minicpm-go.service -p MainPID --value)"
@@ -37,10 +37,10 @@ g++ -std=c++17 -Os -Wall -Wextra -Wpedantic tests/budget27.cpp -o /tmp/budget27
 
 ## 调度回归
 
-候选二进制构建完成后，以 root 在暂存目录运行 [admission27.py](../tests/admission27.py)。同目录需有 [runtime26.py](../tests/runtime26.py)。
+候选二进制构建完成后，以 root 在暂存目录运行 [admission.py](../tests/admission.py)。同目录需有 [runtime_limits.py](../tests/runtime_limits.py)。
 
 ```sh
-python3 -IBu tests/admission27.py native/minicpm-go
+python3 -IBu tests/admission.py native/minicpm-go
 ```
 
 脚本使用一次性副本、私有工作目录、临时令牌、回环端口和新建队列。验证子进程可执行文件和工作目录后，使用 `prlimit` 只把该测试进程的 `RLIMIT_NPROC` 软限制从 10 调到 2，硬限制始终为 10。此操作不改变已有进程、账号配置、systemd 单元或系统参数。

@@ -1,7 +1,7 @@
 use pinea_sdk::*;
 mod menu_labels;
-mod network59;
-mod prefs59;
+mod network_watch;
+mod preferences;
 mod settings;
 pinea_sdk::application!(settings::Settings, "settings", settings::Settings::new());
 

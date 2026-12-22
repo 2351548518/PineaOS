@@ -94,7 +94,7 @@ def main():
             raise SystemExit(f"Unmanaged directory {root}")
     if UNIT.is_symlink() or UNIT.exists() and str(BIN)+"/minicpm-go" not in UNIT.read_text():
         raise SystemExit("Unmanaged service name")
-    run(sys.executable,"-IB",str(ROOT/"tools/activate_extensions52.py"),"--remove")
+    run(sys.executable,"-IB",str(ROOT/"tools/activate_extensions.py"),"--remove")
     if not UNIT.exists():
         import socket
         with socket.socket() as listener:
@@ -111,7 +111,7 @@ def main():
         (root/".minicpm-go").touch()
     DATA.chmod(0o700)
     os.chown(DATA,owner.pw_uid,owner.pw_gid)
-    shell=ROOT/"tools/install_shell50.py"
+    shell=ROOT/"tools/install_shell.py"
     if not Path("/opt/pineacam/agentshell").exists():
         run(sys.executable,"-IB",str(shell),"--prepare")
     run(sys.executable,"-IB",str(shell),"--install")
@@ -177,7 +177,7 @@ def main():
                  "headless54.py","bridge54.py","attachments57.py","workspace54.py","productivity54.py","addons54.py","agent_tools54.py","extension_tools54.py","companion54.py","lab54.py","companion54.rgbz"):
         put(ROOT/"app"/name,APP/name)
     run(sys.executable,"-IB",str(ROOT/"native/agent/mcp51/setup.py"),"--sync")
-    run(sys.executable,"-IB",str(ROOT/"tools/install_mcp52.py"),"--sync")
+    run(sys.executable,"-IB",str(ROOT/"tools/install_mcp.py"),"--sync")
     import py_compile
     for module in (ROOT/"app").glob("*.py"):
         if (APP/module.name).is_file():

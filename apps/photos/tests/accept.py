@@ -16,7 +16,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "app")]
-import test_gallery16 as fixtures
+import test_gallery as fixtures
 from gallery_adapter import GalleryAdapter, _speaker, FRAME_BYTES, RATE
 
 

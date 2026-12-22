@@ -1,8 +1,8 @@
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -Os -Wall -Wextra -Wpedantic -fstack-protector-strong -D_FORTIFY_SOURCE=2
 AX_HEADERS ?= ../build/ax/include
-SERVICE_HEADERS = store.hpp actions.hpp agent/models/registry.hpp agent/runtime/queue.hpp agent/runtime/recover51.hpp \
-    agent/runtime/turns63.hpp agent/tools/photo63.hpp agent/verification/evidence63.hpp
+SERVICE_HEADERS = store.hpp actions.hpp agent/models/registry.hpp agent/runtime/queue.hpp agent/runtime/recover.hpp \
+    agent/runtime/turns.hpp agent/tools/photo.hpp agent/verification/evidence.hpp
 AGENT_HEADERS = $(wildcard agent/*/*.hpp agent/models/media/*.hpp)
 
 .PHONY: all
@@ -38,5 +38,5 @@ go-plugin: plugin.c
 libgoaudio.so: goaudio.cpp
 	$(CXX) $(CXXFLAGS) -fPIC -shared -o $@ $< -lasound -lspeexdsp -lpthread -Wl,-z,relro,-z,now -s
 
-minicpm-go: main.cpp $(SERVICE_HEADERS) budget27.hpp ../build/libruntime.a
+minicpm-go: main.cpp $(SERVICE_HEADERS) admission_budget.hpp ../build/libruntime.a
 	$(CXX) $(CXXFLAGS) -o $@ main.cpp ../build/libruntime.a -ldl -lpthread -lm -Wl,-z,relro,-z,now -lcjson -lsqlite3 -s

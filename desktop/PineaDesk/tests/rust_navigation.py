@@ -111,7 +111,7 @@ def exercise(apps,display=False):
                     wait("home")
         if apps==["--panels"]:
             from session import SDK_ROOT,sdk_ready
-            from qa21_resume import owner,UP,PULL
+            from qa_resume import owner,UP,PULL
             from device import call
             selected=("classifier","detector","gesture_classifier","human_pose","imu_ahrs","local_chat")
             issue("home",UP)

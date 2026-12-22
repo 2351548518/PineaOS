@@ -6,7 +6,7 @@
 
 本轮实际升级了三部分。
 
-- [C++ 窗口管理](../window/wm26.cpp)统一决定桌面、托管应用和内置系统页何时提交、合并、补显或丢弃一帧。硬件控制中心完全展开时继续确认应用帧，仅留最新画面，第一次露出底层就补显。软件合成路径也会恢复原图。每次切换绑定新序号，旧窗口的迟到帧无法覆盖新窗口。[心跳](../window/wm_status26.cpp)只含进程、时钟和计数，使用独立临时文件原子发布。读取端核对前台、版本、PID、心跳、偶数序号和重复读取一致性。心跳用于发现异常，未启用强杀前台的看门狗。
+- [C++ 窗口管理](../window/window_manager.cpp)统一决定桌面、托管应用和内置系统页何时提交、合并、补显或丢弃一帧。硬件控制中心完全展开时继续确认应用帧，仅留最新画面，第一次露出底层就补显。软件合成路径也会恢复原图。每次切换绑定新序号，旧窗口的迟到帧无法覆盖新窗口。[心跳](../window/window_status.cpp)只含进程、时钟和计数，使用独立临时文件原子发布。读取端核对前台、版本、PID、心跳、偶数序号和重复读取一致性。心跳用于发现异常，未启用强杀前台的看门狗。
 - [Rust 本地收发循环](../../../agent/MiniCPM_Go/native/crates/agent-runtime/src/ipc.rs)同时维护最多 8 个连接。限制队列中请求的数据量，每连接每轮最多读或写 64 KiB，设置空闲及总时限。音频每次取 16 KiB，避免一次读入大文件。SQLite 仍由单线程持有，重任务独立运行。慢网络客户端不会占住处理循环，耗时数据库查询或同步 C++ 操作仍可能阻塞。
 - [MiniCPM Go](../../../system/services/minicpm-go.service) 和 [板子状态](../../../system/services/pineacam-board-status.service) 使用不同非特权账号、独立挂载、私有设备目录、只读系统根、禁止提权、空能力集及系统调用过滤。Go 仍能写工作数据并运行任务。状态服务使用动态账号，限制主动连接、派生子进程和写普通文件，屏蔽应用、设备和用户任务目录。隔离配置经运行中进程的 /proc、prlimit 及临时 systemd 实例复核。
 
@@ -57,18 +57,18 @@
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tests/system26.py 15
-python3 -IBu tools/kernel_audit26.py
-python3 -IBu tools/publish26.py --check-restore window26-1o2ern7d window26-z4himz9_
-python3 -IBu ../projects/MiniCPM_Go/tools/service_release26.py --check-restore service26-u3q8m933
-python3 -IBu ../projects/o5-board-status/release26.py --verify status26-lt93apa5
+python3 -IBu tests/system_post_install.py 15
+python3 -IBu tools/kernel_audit.py
+python3 -IBu tools/publish_window_manager.py --check-restore window26-1o2ern7d window26-z4himz9_
+python3 -IBu ../projects/MiniCPM_Go/tools/release_service_limits.py --check-restore service26-u3q8m933
+python3 -IBu ../projects/o5-board-status/release_status.py --verify status26-lt93apa5
 ```
 
 仅需撤回时选择对应命令。回退会重启所选组件。桌面快照按新到旧合并恢复，只切换一次。验证阶段未在真板进行破坏性故障注入或回退。
 
 ```sh
 cd /root/pinea-v022-session/desk
-python3 -IBu tools/publish26.py --idle-restore window26-1o2ern7d window26-z4himz9_
-python3 -IBu ../projects/MiniCPM_Go/tools/service_release26.py --idle-restore service26-u3q8m933
-python3 -IBu ../projects/o5-board-status/release26.py --restore status26-lt93apa5
+python3 -IBu tools/publish_window_manager.py --idle-restore window26-1o2ern7d window26-z4himz9_
+python3 -IBu ../projects/MiniCPM_Go/tools/release_service_limits.py --idle-restore service26-u3q8m933
+python3 -IBu ../projects/o5-board-status/release_status.py --restore status26-lt93apa5
 ```

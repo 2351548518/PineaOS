@@ -56,8 +56,8 @@ python -B tools/layout.py check
 ## 开发机运行与测试
 
 ```powershell
-python -B tools/layout.py run tests/test_sequence45.py -v
-python -B tools/layout.py test -q tests/test_layout.py tests/test_sequence45.py
+python -B tools/layout.py run tests/test_action_sequence.py -v
+python -B tools/layout.py test -q tests/test_layout.py tests/test_action_sequence.py
 python -B tools/layout.py test -q tests
 ```
 

@@ -16,7 +16,7 @@ python -B build.py --test --bundle
 
 构建产物为 ARM64 应用库 `build/libapp.so`、板端 Linux 测试程序 `build/tests` 和独立更新包 `build/detector.zip`。更新包需要板端已安装的 PineaSDK 16。可加 `--release` 启用 ThinLTO。构建只在电脑上生成文件，不会自动安装或运行板端测试。
 
-电脑可运行 `python -B tests/test_detector_adapter16.py` 验证模拟检测和边界处理。模型精度与实际帧率需结合目标场景评估。
+电脑可运行 `python -B tests/test_detector_adapter.py` 验证模拟检测和边界处理。模型精度与实际帧率需结合目标场景评估。
 
 ## 原版备份
 

@@ -51,7 +51,7 @@ class Layout(unittest.TestCase):
         self.assertUnchanged()
         for name, group in layout.FILES.items():
             src = layout.source_path(self.root, "app/" + name)
-            self.assertEqual(src, self.app / group / name)
+            self.assertEqual(src, self.app / group / layout.source_name(name))
             self.assertEqual(layout.source_path(self.root, Path("app") / name), src)
             if group:
                 self.assertFalse((self.app / name).exists())
@@ -104,10 +104,10 @@ class Layout(unittest.TestCase):
             layout.inventory(self.root)
         (self.app / "rogue.py").unlink()
         (self.app / "runtime").mkdir()
-        (self.app / "workspace54.py").rename(self.app / "runtime/workspace54.py")
+        (self.app / "workspace54.py").rename(self.app / "runtime/workspace.py")
         with self.assertRaisesRegex(ValueError, "Mixed"):
             layout.migrate(self.root)
-        (self.app / "runtime/workspace54.py").unlink()
+        (self.app / "runtime/workspace.py").unlink()
         with self.assertRaisesRegex(ValueError, "workspace54.py"):
             layout.inventory(self.root)
 
