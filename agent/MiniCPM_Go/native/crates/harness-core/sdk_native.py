@@ -1,4 +1,5 @@
 """ctypes bridge to the co-installed Rust foreground transaction core."""
+
 import ctypes as C
 from pathlib import Path
 
@@ -21,18 +22,22 @@ if _lib.gh_abi() != 1:
 
 
 def _ms(value):
-    if type(value) is not int or not 0 <= value <= 0xffffffffffffffff:
+    if type(value) is not int or not 0 <= value <= 0xFFFFFFFFFFFFFFFF:
         raise ValueError("Expected monotonic milliseconds")
     return value
 
 
 class Runner:
     """One bounded, single-use plan. Negative return values indicate failure."""
+
     __slots__ = ("_handle",)
 
     def __init__(self, steps, start_ms):
-        if (not isinstance(steps, (list, tuple)) or not 2 <= len(steps) <= 8 or
-                any(type(x) is not str or not 1 <= len(x) <= 14 or "," in x for x in steps)):
+        if (
+            not isinstance(steps, (list, tuple))
+            or not 2 <= len(steps) <= 8
+            or any(type(x) is not str or not 1 <= len(x) <= 14 or "," in x for x in steps)
+        ):
             raise ValueError("Invalid steps")
         raw = ",".join(steps).encode("ascii")
         self._handle = _lib.gh_new(raw, len(raw), _ms(start_ms))
@@ -48,8 +53,11 @@ class Runner:
         return _lib.gh_begin(self._handle, _ms(now_ms))
 
     def ack(self, name, now_ms):
-        raw = (name.encode("ascii") if type(name) is str and name.isascii()
-               and 1 <= len(name) <= 14 else b"")
+        raw = (
+            name.encode("ascii")
+            if type(name) is str and name.isascii() and 1 <= len(name) <= 14
+            else b""
+        )
         return _lib.gh_ack(self._handle, raw, len(raw), _ms(now_ms))
 
     def status(self, now_ms):
@@ -65,4 +73,3 @@ class Runner:
             _free(h)
 
     __del__ = close
-

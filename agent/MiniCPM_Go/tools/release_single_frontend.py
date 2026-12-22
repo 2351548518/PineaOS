@@ -3,6 +3,7 @@
 Only pinned program paths are in scope. A durable intent covers interrupted
 renames, even if a service never restarts or the unpacked binaries are gone.
 """
+
 import fcntl
 import json
 import os
@@ -24,20 +25,28 @@ GUI = r.A / "go-ui53"
 ZIP = BUILD / "backup54.zip"
 
 
-ADDED="headless54 bridge54 workspace54 productivity54 addons54 agent_tools54 extension_tools54 companion54 lab54".split()
-OLD="panel studio tools_center agents_ui chat_ui terminal_ui pet pet_lab pet_icons plugins community_ui node_ui".split()
-REMOVE={r.A/(k+".py") for k in OLD}
-REMOVE.update(r.A/"__pycache__"/(k+".cpython-313.pyc") for k in OLD+["main","productivity"])
-REMOVE.update(r.A/(k+".cpython-313-aarch64-linux-gnu.so") for k in ("panel","chat_ui"))
-EXTRA={r.A/(k+".py") for k in ADDED} | {r.A/"companion54.rgbz"}
-STAGE=BUILD/"desk54"
+ADDED = "headless54 bridge54 workspace54 productivity54 addons54 agent_tools54 extension_tools54 companion54 lab54".split()
+OLD = "panel studio tools_center agents_ui chat_ui terminal_ui pet pet_lab pet_icons plugins community_ui node_ui".split()
+REMOVE = {r.A / (k + ".py") for k in OLD}
+REMOVE.update(
+    r.A / "__pycache__" / (k + ".cpython-313.pyc") for k in OLD + ["main", "productivity"]
+)
+REMOVE.update(r.A / (k + ".cpython-313-aarch64-linux-gnu.so") for k in ("panel", "chat_ui"))
+EXTRA = {r.A / (k + ".py") for k in ADDED} | {r.A / "companion54.rgbz"}
+STAGE = BUILD / "desk54"
+
 
 def layout(index):
-    desk={p:STAGE/p.name for p in sorted(EXTRA)}
-    desk.update({r.A/name:STAGE/name for name in ("main.py","app.yaml","productivity.py","goal_operator.py","go-ui53")})
-    desk.update({p:None for p in sorted(REMOVE)})
-    desk.update({r.D/"session.py":STAGE/"session.py",r.FRONT:STAGE/"frontend21"})
-    return desk,{v.LIVE:v.LIVE}
+    desk = {p: STAGE / p.name for p in sorted(EXTRA)}
+    desk.update(
+        {
+            r.A / name: STAGE / name
+            for name in ("main.py", "app.yaml", "productivity.py", "goal_operator.py", "go-ui53")
+        }
+    )
+    desk.update({p: None for p in sorted(REMOVE)})
+    desk.update({r.D / "session.py": STAGE / "session.py", r.FRONT: STAGE / "frontend21"})
+    return desk, {v.LIVE: v.LIVE}
 
 
 def load(folder, name):
@@ -61,7 +70,8 @@ def read(path):
         data = path.read_bytes()
         compile(data, str(path), "exec")
         return data
-    if path.suffix in (".yaml",".pyc",".rgbz"):return path.read_bytes()
+    if path.suffix in (".yaml", ".pyc", ".rgbz"):
+        return path.read_bytes()
     return v.executable(path)
 
 
@@ -81,8 +91,8 @@ def check(folder):
     assert set(before) == set(modes) == set(map(str, [*desk, *agent]))
     for path in [*desk, *agent]:
         key = str(path)
-        if before[key]=="-":
-            assert path in EXTRA | REMOVE and modes[key]==0o644
+        if before[key] == "-":
+            assert path in EXTRA | REMOVE and modes[key] == 0o644
         else:
             assert 0 < modes[key] <= 0o777 and not modes[key] & 0o022
             assert v.sha(v.secure(stored(folder, path)).read_bytes()) == before[key], path
@@ -94,15 +104,20 @@ def backup():
     desk, agent = layout(previous)
     paths = [*desk, *agent]
     before = snapshot(paths)
-    assert not os.path.lexists(ZIP) and before[str(GUI)]!="-"
-    assert all(before[str(k)]=="-" for k in EXTRA)
-    assert {str(GUI),str(r.D/"session.py"),str(r.A/"main.py"),str(r.FRONT)}<=previous.keys()
+    assert not os.path.lexists(ZIP) and before[str(GUI)] != "-"
+    assert all(before[str(k)] == "-" for k in EXTRA)
+    assert {
+        str(GUI),
+        str(r.D / "session.py"),
+        str(r.A / "main.py"),
+        str(r.FRONT),
+    } <= previous.keys()
     for key in before.keys() & previous.keys():
         assert before[key] == previous[key], "v53 drift: " + key
     folder = Path(tempfile.mkdtemp(prefix="v54-", dir=v.BACKUP))
-    modes = {str(k): k.stat().st_mode & 0o777 if before[str(k)]!="-" else 0o644 for k in paths}
+    modes = {str(k): k.stat().st_mode & 0o777 if before[str(k)] != "-" else 0o644 for k in paths}
     for path in paths:
-        if before[str(path)]!="-":
+        if before[str(path)] != "-":
             v.atomic(stored(folder, path), read(path), 0o600)
     save(folder, "before.json", before)
     save(folder, "modes.json", modes)
@@ -110,7 +125,7 @@ def backup():
     assert check(folder)[0] == before == snapshot(paths)
     # No directory walk, settings, credentials, runtime data or third-party payloads.
     items = [folder / k for k in ("before.json", "modes.json", "live.json")]
-    items.extend(stored(folder, k) for k in paths if before[str(k)]!="-")
+    items.extend(stored(folder, k) for k in paths if before[str(k)] != "-")
     with zipfile.ZipFile(ZIP, "x", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
         for item in items:
             archive.write(item, item.name)
@@ -121,6 +136,7 @@ def backup():
 
 def quiet(home):
     from device import DEVICE_OPEN, pressed, remaining, BUSY, PENDING
+
     assert v.BOARD.read_text().strip() == home, "desktop changed"
     assert not remaining() and not BUSY.exists() and not PENDING.exists()
     with DEVICE_OPEN() as fd:
@@ -136,6 +152,7 @@ def ready(recover, allowed):
         # A crashed agent cannot answer device.check()'s HTTP request. v.idle()
         # already checked the queue directly. Validate the actual touch owner.
         from gesture_runner import holder, only
+
         pid = int(home.split()[0])
         token = only("pinea_desk")
         if not token:
@@ -146,7 +163,7 @@ def ready(recover, allowed):
             token = (pid, (proc / "stat").read_text().rsplit(") ", 1)[1].split()[19])
         for _ in range(13):
             quiet(home)
-            time.sleep(.07)
+            time.sleep(0.07)
     assert home == str(token[0]) + " home"
     quiet(home)
     return token
@@ -194,15 +211,21 @@ def apply(mode, folder):
         if now[key] != "-":
             assert path.stat().st_mode & 0o777 == modes[key], path
     if mode == "--verify":
-        print("verified", len(now), "changed", sum(now[k] != before[k] for k in now),
-              v.BOARD.read_text().strip(), flush=True)
+        print(
+            "verified",
+            len(now),
+            "changed",
+            sum(now[k] != before[k] for k in now),
+            v.BOARD.read_text().strip(),
+            flush=True,
+        )
         return
     target = now.copy()
     if restoring:
         target = before
         order = list(reversed(paths))
     else:
-        observe={k:v for k,v in desk.items() if k in {r.D/"operator51.py",r.FRONT}}
+        observe = {k: v for k, v in desk.items() if k in {r.D / "operator51.py", r.FRONT}}
         sources = {"--agent": agent, "--desk": desk, "--observe": observe}[mode]
         order = list(sources)
         for path, src in sources.items():
@@ -210,17 +233,21 @@ def apply(mode, folder):
             assert data or path in REMOVE, src
             target[str(path)] = digest(data)
     changed = [path for path in order if now[str(path)] != target[str(path)]]
+
     # A prior --restore may have replaced all files but died before restarting.
     # live.json is committed only after both services have passed their checks.
     def reload_needed(group):
-        return any(p in changed or (restoring and
-                   (pending[str(p)] != before[str(p)] or live[str(p)] != before[str(p)]))
-                   for p in group)
+        return any(
+            p in changed
+            or (restoring and (pending[str(p)] != before[str(p)] or live[str(p)] != before[str(p)]))
+            for p in group
+        )
 
     # A second --agent/--desk may be a patch to an already installed stage.
     # Keep only those intermediate (non-v52) files for in-process rollback.
-    previous_patch = {p: read(p) for p in changed
-                      if not restoring and now[str(p)] != before[str(p)]}
+    previous_patch = {
+        p: read(p) for p in changed if not restoring and now[str(p)] != before[str(p)]
+    }
     front = str(r.FRONT)
     token = ready(restoring, {m[front] for m in (before, live, pending)})
     home = str(token[0]) + " home"
@@ -232,12 +259,19 @@ def apply(mode, folder):
     try:
         for path in changed:
             key = str(path)
-            data = (None if target[key] == "-" else v.secure(stored(folder, path)).read_bytes()
-                    if restoring else read(sources[path]))
+            data = (
+                None
+                if target[key] == "-"
+                else v.secure(stored(folder, path)).read_bytes()
+                if restoring
+                else read(sources[path])
+            )
             assert digest(data) == target[key], path
+
             def guard():
                 quiet(home)
                 assert digest(read(path)) == now[key], path
+
             touched.append(path)
             write(path, data, modes, guard)
         assert snapshot(paths) == target
@@ -287,13 +321,23 @@ def main(args):
     assert r.SDK.parent.parent == Path("/opt/pineacam") and r.SDK.name == "sdk"
     v.secure(r.SDK.parent)
     v.secure(BUILD)
-    with os.fdopen(os.open(v.secure(v.BACKUP) / ".release52.lock",
-                           os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), "r+") as lock:
+    with os.fdopen(
+        os.open(
+            v.secure(v.BACKUP) / ".release52.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600
+        ),
+        "r+",
+    ) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args == ["--backup"]:
             backup()
         else:
-            assert len(args) == 2 and args[0] in ("--desk", "--agent", "--observe", "--verify", "--restore")
+            assert len(args) == 2 and args[0] in (
+                "--desk",
+                "--agent",
+                "--observe",
+                "--verify",
+                "--restore",
+            )
             assert re.fullmatch(r"v54-[a-z0-9_]{8}", args[1])
             apply(args[0], v.BACKUP / args[1])
 

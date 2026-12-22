@@ -1,4 +1,5 @@
 """Measure actual cross-compiled service file sizes, excluding test binaries."""
+
 import argparse
 from pathlib import Path
 import runpy
@@ -27,6 +28,6 @@ if __name__ == "__main__":
     sizes = measure(args.bin)
     previous = measure(args.baseline) if args.baseline else {}
     for name, size in sizes.items():
-        delta = f" ({size-previous[name]:+d})" if name in previous else ""
+        delta = f" ({size - previous[name]:+d})" if name in previous else ""
         print(f"{name:<16} {size:8d} bytes{delta}")
     print("Total", sum(sizes.values()), "bytes on disk")

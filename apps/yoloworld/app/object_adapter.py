@@ -1,4 +1,5 @@
 """Offline YOLO-World camera. Mic and feature generation require separate actions."""
+
 import os
 import re
 import signal
@@ -15,7 +16,11 @@ from pinea_hal import models, device
 
 _ROOT = Path(models.MODEL_ROOT)
 _BASE = Path(models.model_path("yolo-world_1_class"))
-_PERSON = (_ROOT / "yolo-world_1_class_person.bin", _ROOT / "yolo-world_1_class_person.txt", "person")
+_PERSON = (
+    _ROOT / "yolo-world_1_class_person.bin",
+    _ROOT / "yolo-world_1_class_person.txt",
+    "person",
+)
 
 
 def _english(text):
@@ -34,10 +39,10 @@ def _record(fd, audio):
     try:
         recorder = audio.Recorder(sample_rate=16000, channel=1)
         try:
-            os.write(fd,b"record\n")
+            os.write(fd, b"record\n")
             return recorder.record(3000)
         finally:
-            if hasattr(recorder,"close"):
+            if hasattr(recorder, "close"):
                 recorder.close()
             del recorder
     finally:
@@ -47,22 +52,24 @@ def _record(fd, audio):
 def _listen(fd, parent):
     """Use an isolated, time-limited process so Back can cancel a blocking read."""
     import ctypes
+
     if ctypes.CDLL(None).prctl(1, signal.SIGKILL, 0, 0, 0) or os.getppid() != parent:
         return 1
     signal.alarm(50)
     from maix import sensevoice, audio, comm, key
+
     comm.rm_default_comm_listener()
     key.rm_default_listener()
     asr = sensevoice.Sensevoice(models.model_path("sensevoice"), stream=False)
     asr.start()
     try:
         while not asr.is_ready(block=False):
-            time.sleep(.08)
+            time.sleep(0.08)
         pcm = _record(fd, audio)
-        os.write(fd,b"transcribe\n")
+        os.write(fd, b"transcribe\n")
         label = _english(asr.refer(audio_data=pcm))
         del pcm
-        os.write(fd,("label " + label + "\n").encode("ascii"))
+        os.write(fd, ("label " + label + "\n").encode("ascii"))
     finally:
         asr.stop()
     return 0
@@ -89,6 +96,7 @@ class ObjectAdapter(VisionAdapter):
         try:
             self._acquire()
             from maix import nn, camera, image
+
             feature, labels, _ = target
             self._image = image
             self._method = "world"
@@ -100,7 +108,9 @@ class ObjectAdapter(VisionAdapter):
             model = nn.YOLOWorld(str(_BASE), str(feature), str(labels), dual_buff=True)
             self._detector = model
             self._labels = tuple(model.labels)
-            self._camera = camera.Camera(model.input_width(), model.input_height(), model.input_format())
+            self._camera = camera.Camera(
+                model.input_width(), model.input_height(), model.input_format()
+            )
             self._current = target
             self.error = None
             return "vision", "ready"
@@ -112,7 +122,7 @@ class ObjectAdapter(VisionAdapter):
     def _objects(self, img):
         if self._detector is None:
             return
-        objects = self._detector.detect(img, conf_th=.5, iou_th=.45)
+        objects = self._detector.detect(img, conf_th=0.5, iou_th=0.45)
         for o in islice(objects, 48):
             i = int(o.class_id)
             label = self._labels[i] if 0 <= i < len(self._labels) else self._current[2]
@@ -120,15 +130,28 @@ class ObjectAdapter(VisionAdapter):
 
     def _launch_listen(self):
         from maix import sys as board
-        if board.memory_info().get("hw_total", 0) < 4*1024**3:
+
+        if board.memory_info().get("hw_total", 0) < 4 * 1024**3:
             return "world_error", "memory"
         reader, writer = os.pipe()
         try:
             os.set_blocking(reader, False)
             self._job = subprocess.Popen(
-                [sys.executable, "-I", "-B", os.path.abspath(__file__), "--listen",
-                 str(writer), str(os.getpid())], pass_fds=(writer,), start_new_session=True,
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    os.path.abspath(__file__),
+                    "--listen",
+                    str(writer),
+                    str(os.getpid()),
+                ],
+                pass_fds=(writer,),
+                start_new_session=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
             self._fd = reader
         except BaseException:
             os.close(reader)
@@ -140,6 +163,7 @@ class ObjectAdapter(VisionAdapter):
 
     def _launch_feature(self, label):
         import tempfile
+
         root = _ROOT / "my_yolo_world"
         root.mkdir(mode=0o700, exist_ok=True)
         # Never overwrite any existing template. Store only the confirmed
@@ -150,10 +174,24 @@ class ObjectAdapter(VisionAdapter):
         labels.write_text(label + "\n", encoding="ascii")
         env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
         self._job = subprocess.Popen(
-            [sys.executable, "-I", "-B", "-m", "yolo_world_utils", "gen_text_feature",
-             "--labels_path", str(labels), "--out_feature_path", str(feature)],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env=env, start_new_session=True)
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                "-m",
+                "yolo_world_utils",
+                "gen_text_feature",
+                "--labels_path",
+                str(labels),
+                "--out_feature_path",
+                str(feature),
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=env,
+            start_new_session=True,
+        )
         self._deadline = time.monotonic() + 90
         return "world_stage", "learning"
 
@@ -181,11 +219,11 @@ class ObjectAdapter(VisionAdapter):
         if self._job is not None and self._job.poll() is None:
             self._job.terminate()
             try:
-                self._job.wait(timeout=.2)
+                self._job.wait(timeout=0.2)
             except subprocess.TimeoutExpired:
                 self._job.kill()
                 try:
-                    self._job.wait(timeout=.2)
+                    self._job.wait(timeout=0.2)
                 except subprocess.TimeoutExpired:
                     pass
         self._finish()
@@ -254,7 +292,7 @@ class ObjectAdapter(VisionAdapter):
             return "world_active", target[2]
         self._finish()
         if self._open_detector(previous)[1] == "error":
-            return "vision","error"
+            return "vision", "error"
         self._paused = True
         return "world_error", "learn"
 

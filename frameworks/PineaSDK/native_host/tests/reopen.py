@@ -1,12 +1,14 @@
 """On-board synthetic window lifetime + read-only network regression, no input injection."""
+
 from pathlib import Path
 import gc
 import os
 import sys
 
 root = Path(sys.argv[1]).resolve(strict=True)
-sys.path.insert(0, str(root/"sdk"))
+sys.path.insert(0, str(root / "sdk"))
 import pinea_runtime as rt
+
 assert __debug__ and root == rt.ROOT and rt.native_host()
 
 
@@ -43,7 +45,7 @@ for batch in range(6):
     for _ in range(20):
         cycle()
     current = sample()
-    print("additional windows", 20*(batch+1), "fd/private KiB", *current)
+    print("additional windows", 20 * (batch + 1), "fd/private KiB", *current)
     assert current[0] == baseline[0]
 assert "maix" not in sys.modules
 assert "PIL.ImageFont" not in sys.modules

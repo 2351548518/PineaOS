@@ -1,4 +1,5 @@
 """One camera for desktop recognition, local preview and opt-in O5 video."""
+
 import errno
 import os
 from pathlib import Path
@@ -20,19 +21,35 @@ from pinea_device import acquire, release
 # Sensor and hand detection target the same rate. The other models have
 # independent clocks. Never set exposure via MaixPy Camera.set_fps().
 HAND_INTERVAL = INTERVAL["hand"]
-WAVE_REPEAT = .35
-VIDEO_INTERVAL = .5
+WAVE_REPEAT = 0.35
+VIDEO_INTERVAL = 0.5
 VIDEO_LIMIT = 128 * 1024
 ISP_BUFFERS = 3
 GESTURES = frozenset(("palm", "wave", "victory", "fist", "thumb", "point", "ok"))
 # COCO class IDs of the board's YOLO26n model. In particular, skip person (0).
-OBJECTS = {15: "cat", 16: "dog", 25: "umbrella", 32: "ball", 39: "bottle",
-           41: "cup", 46: "banana", 47: "apple", 58: "plant", 63: "laptop",
-           64: "mouse", 66: "keyboard", 67: "phone", 73: "book", 74: "clock",
-           76: "scissors"}
+OBJECTS = {
+    15: "cat",
+    16: "dog",
+    25: "umbrella",
+    32: "ball",
+    39: "bottle",
+    41: "cup",
+    46: "banana",
+    47: "apple",
+    58: "plant",
+    63: "laptop",
+    64: "mouse",
+    66: "keyboard",
+    67: "phone",
+    73: "book",
+    74: "clock",
+    76: "scissors",
+}
 EVENTS = GESTURES | frozenset(OBJECTS.values()) | {"face", "smile"}
 PACKETS = {event: event.encode("ascii") for event in EVENTS | {"ready", "alive", "error"}}
-HAND_PACKETS = {status: b"H" + status.encode("ascii") for status in GESTURES | {"", "hand", "partial"}}
+HAND_PACKETS = {
+    status: b"H" + status.encode("ascii") for status in GESTURES | {"", "hand", "partial"}
+}
 
 
 class Engine:
@@ -41,6 +58,7 @@ class Engine:
     def __init__(self, *, clock=time.monotonic):
         from maix import nn
         from pet_vision import Engine as Vision
+
         self.clock = clock
         self.hand = self.face = self.objects = None
         try:
@@ -80,19 +98,19 @@ class Engine:
         # normal speed. No pixels or motion fingerprint need to survive.
         self.quiet_after = now + INTERVAL["idle_after"]
         self.next_face = min(self.next_face, now + INTERVAL["face_active"])
-        self.next_object = min(self.next_object, now + .50)
+        self.next_object = min(self.next_object, now + 0.50)
 
     def _hands(self, img, now):
         event = self.hand.ambient(img, now)
         self.hand_status = event
         gap = now - self.hand_seen
-        if gap > .40:
+        if gap > 0.40:
             self.gesture = None
             self.palm_since = None
         if not event or event == "partial":
             self.palm_since = None
             return
-        if gap > .40:
+        if gap > 0.40:
             self._wake(now)
         self.hand_seen = now
         if event != "palm":
@@ -108,7 +126,7 @@ class Engine:
         if event == "palm":
             if self.palm_since is None:
                 self.palm_since = now
-            if self.hand.waving(now) or now - self.palm_since < .14 or now - self.wave_at < 1.40:
+            if self.hand.waving(now) or now - self.palm_since < 0.14 or now - self.wave_at < 1.40:
                 return
         self.gesture = event
         self._wake(now)
@@ -121,10 +139,14 @@ class Engine:
             self._wake(now)
         # Keep a visible face within the 850 ms tracking limit.
         if now >= self.quiet_after:
-            self.next_face = now + (INTERVAL["face_background"] if present else INTERVAL["face_idle"])
+            self.next_face = now + (
+                INTERVAL["face_background"] if present else INTERVAL["face_idle"]
+            )
         else:
-            self.next_face = now + (INTERVAL["face_active"] if present else INTERVAL["face_background"])
-        stable = present and self.previous_face and now - self.face_seen <= .9
+            self.next_face = now + (
+                INTERVAL["face_active"] if present else INTERVAL["face_background"]
+            )
+        stable = present and self.previous_face and now - self.face_seen <= 0.9
         self.previous_face = present
         if not present:
             return
@@ -138,11 +160,11 @@ class Engine:
             return event
 
     def _objects(self, img, now):
-        batch = self.objects.detect(img, conf_th=.60, iou_th=.45)
+        batch = self.objects.detect(img, conf_th=0.60, iou_th=0.45)
         scores = {}
         for obj in batch:
             name = OBJECTS.get(obj.class_id)
-            if name and obj.score >= .60 and obj.w >= 20 and obj.h >= 20:
+            if name and obj.score >= 0.60 and obj.w >= 20 and obj.h >= 20:
                 scores[name] = max(scores.get(name, 0), obj.score * obj.w * obj.h)
         found = set(scores)
         stable = found & self.previous_objects
@@ -150,7 +172,13 @@ class Engine:
             self._wake(now)
         self.previous_objects = found
         # Confirm new arrivals quickly, then check static surroundings less often.
-        self.next_object = now + (INTERVAL["object_confirm"] if found - stable else INTERVAL["object_idle"] if now >= self.quiet_after else INTERVAL["object_active"])
+        self.next_object = now + (
+            INTERVAL["object_confirm"]
+            if found - stable
+            else INTERVAL["object_idle"]
+            if now >= self.quiet_after
+            else INTERVAL["object_active"]
+        )
         for name in stable:
             self.seen[name] = now
         # A new cup can be interesting in front of an already-seen large laptop.
@@ -254,6 +282,7 @@ def _video_packet(link, video, arrived, data):
 
 class Capture:
     """One process and one lease. Release ISP settings before closing the pipe."""
+
     def __init__(self, camera, clock=time.monotonic):
         self.camera = camera
         self.isp = self.frames = None
@@ -269,7 +298,7 @@ class Capture:
             self.isp, self.frames = result
         elif self.retries:
             self.retries -= 1
-            self.warm_until = self.clock() + .25
+            self.warm_until = self.clock() + 0.25
 
     def read(self, block_ms):
         if self.warm_until is not None and self.clock() >= self.warm_until:
@@ -304,18 +333,26 @@ def accelerators(camera):
     isp = frames = None
     try:
         import maix
-        if (sys.version_info[:2] != (3, 13) or maix.__version__ != "4.12.6"
-                or camera.get_channel() != 0 or os.path.exists("/run/pineadesk/strict-camera")):
+
+        if (
+            sys.version_info[:2] != (3, 13)
+            or maix.__version__ != "4.12.6"
+            or camera.get_channel() != 0
+            or os.path.exists("/run/pineadesk/strict-camera")
+        ):
             return None, None
         with open("/proc/ax_proc/isp/status", "rb") as f:
             info = f.read(2048)
         if b"AX620E_ISP_V4.0.39" in info and b"binFileName" not in info:
             # The first status read can return just the 269-byte pipe header.
             return None
-        if (b"AX620E_ISP_V4.0.39" not in info or
-                b"/opt/etc/os04d10_sipeed_sdr_2lane_1440p30.bin" not in info):
+        if (
+            b"AX620E_ISP_V4.0.39" not in info
+            or b"/opt/etc/os04d10_sipeed_sdr_2lane_1440p30.bin" not in info
+        ):
             return None, None
         import _ambient_isp as isp
+
         sdk = os.stat(maix._maix.__file__)
         # Release validates SHA-256. Fast check here also disables the C++
         # image bridge after a replacement of the underlying MaixPy binary.
@@ -337,7 +374,7 @@ def serve(link, engine, camera, clock=time.monotonic):
     last_hand = ""
     video = b""
     epoch = discard = 0
-    next_video = 0.
+    next_video = 0.0
 
     def stop(delay=0):
         nonlocal preview, next_preview, epoch, video, next_video, discard, last_hand
@@ -362,7 +399,7 @@ def serve(link, engine, camera, clock=time.monotonic):
                 if video != new:
                     video = new
                     epoch += 1
-                    next_video = 0.
+                    next_video = 0.0
                     # Flush the pre-consent ISP queue, and on stop never use
                     # chat frames for local recognition or reward events.
                     discard = ISP_BUFFERS
@@ -398,7 +435,7 @@ def serve(link, engine, camera, clock=time.monotonic):
             misses += 1
             if misses >= 5:
                 raise RuntimeError("camera timeout")
-            next_frame = clock() + .05
+            next_frame = clock() + 0.05
             continue
         misses = 0
         # No hand, expression or object inference runs during O5 video.
@@ -419,7 +456,7 @@ def serve(link, engine, camera, clock=time.monotonic):
             if hand != last_hand or (hand and now >= next_hand):
                 link.send(HAND_PACKETS[hand])
                 last_hand = hand
-                next_hand = now + .34
+                next_hand = now + 0.34
         except BlockingIOError:
             pass
         if fresh and video and arrived >= next_video:
@@ -442,17 +479,18 @@ def serve(link, engine, camera, clock=time.monotonic):
                 _preview(link, preview, frame)
             except (BlockingIOError, RuntimeError, MemoryError, ValueError):
                 pass
-            next_preview = now + .095
+            next_preview = now + 0.095
         del frame
         # Pace starts, not completions. Recover from minor wake-up jitter
         # without chasing a queue of missed deadlines after a long read.
-        target = (arrived + engine.interval - .006 if paced else next_frame + engine.interval)
+        target = arrived + engine.interval - 0.006 if paced else next_frame + engine.interval
         finished = clock()
-        next_frame = target if target > finished else finished + .001
+        next_frame = target if target > finished else finished + 0.001
 
 
 def run(link):
     import resource
+
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if link.family != socket.AF_UNIX or link.type != socket.SOCK_SEQPACKET:
         raise ValueError("expected private control socket")
@@ -469,6 +507,7 @@ def run(link):
         if _stop(link):
             return
         from maix import camera as driver, image, key, comm
+
         comm.rm_default_comm_listener()
         key.rm_default_listener()
         if _stop(link):

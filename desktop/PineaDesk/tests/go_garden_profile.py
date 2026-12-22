@@ -1,10 +1,13 @@
 """Explicit controlled hand-mode test on an idle home. Metrics only."""
-from go_profile import BODY,exercise
+
+from go_profile import BODY, exercise
 import sys
 from pathlib import Path
 from device import BUSY
 
-TEST=BODY[:BODY.index(b"    h.standby.after")]+b"""
+TEST = (
+    BODY[: BODY.index(b"    h.standby.after")]
+    + b"""
     import re
     busy=Path("/maixapp/modelbest/run/busy")
     def mem():
@@ -72,8 +75,15 @@ TEST=BODY[:BODY.index(b"    h.standby.after")]+b"""
          residual_kib=mem()-base,step=step)
 run(exercise)
 """
-TEST=TEST.replace(b"        return {k:stat(p)",b"        return {'worker':stat(child)} | {k:stat(p)")
-if __name__=="__main__":
-    if not __debug__ or sys.argv[1:] not in (["--camera-hand"],["--camera-hand","--finish"]) or BUSY.exists():
+)
+TEST = TEST.replace(
+    b"        return {k:stat(p)", b"        return {'worker':stat(child)} | {k:stat(p)"
+)
+if __name__ == "__main__":
+    if (
+        not __debug__
+        or sys.argv[1:] not in (["--camera-hand"], ["--camera-hand", "--finish"])
+        or BUSY.exists()
+    ):
         raise SystemExit("Explicit --camera-hand on idle board required")
-    exercise(TEST.replace(b"NORMAL_STOP",b"True" if "--finish" in sys.argv else b"False"))
+    exercise(TEST.replace(b"NORMAL_STOP", b"True" if "--finish" in sys.argv else b"False"))

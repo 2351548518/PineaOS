@@ -6,6 +6,7 @@ host, device adapters, IPC, display, user media, network or model calls. A
 'request' is an expected *string*, never dispatched. Synthetic replies are
 supplied explicitly. This is not an end-to-end Agent or hardware success rate.
 """
+
 import argparse
 import ast
 import ctypes as c
@@ -62,6 +63,7 @@ class Page:
             if kind == 0:
                 labels.append(c.string_at(ptr, size).decode("utf8", "replace"))
             return 0
+
         self.raster = raster
 
     def __enter__(self):
@@ -179,10 +181,15 @@ def studio(p):
 
 
 def sheets(p):
-    label = {"app_store": "已安装", "modelbest_update": "版本记录",
-             "picoclaw": "常用问题", "maixhub": "本机模型"}[p.app]
+    label = {
+        "app_store": "已安装",
+        "modelbest_update": "版本记录",
+        "picoclaw": "常用问题",
+        "maixhub": "本机模型",
+    }[p.app]
     root = "root\tDemo\tOffline\n" + "\n".join(
-        (label if i == 4 else f"Entry-{i}") + "\tDemo" for i in range(7))
+        (label if i == 4 else f"Entry-{i}") + "\tDemo" for i in range(7)
+    )
     p.data("sheet", root)
     base = p.state
     p.node("1 / 3")
@@ -537,12 +544,21 @@ GROUPS = {
     consent: "face_recognizer face_tracking usb_hand_ctrl usb_pose_mario",
     stream: "rtmp_live rtsp_stream webrtc_stream",
     vision: "mono_depth_estimation human_pose human_pose_classifier yolo11_seg yolo_obb ocr hand_landmarks "
-            "face_emotion face_landmarks classifier detector yoloworld",
+    "face_emotion face_landmarks classifier detector yoloworld",
     color: "find_blobs line_tracking",
-    counter: "tracker_counter", track: "self_learn_tracker", training: "self_learn_classifier",
-    gestures: "gesture_classifier", settings: "settings", photos: "photos", camera: "camera",
-    benchmark: "benchmark", imu: "imu_ahrs", scan: "scan_qrcode", mouse: "mouse",
-    http_share: "http_file_browser", monitor: "desktop_monitor",
+    counter: "tracker_counter",
+    track: "self_learn_tracker",
+    training: "self_learn_classifier",
+    gestures: "gesture_classifier",
+    settings: "settings",
+    photos: "photos",
+    camera: "camera",
+    benchmark: "benchmark",
+    imu: "imu_ahrs",
+    scan: "scan_qrcode",
+    mouse: "mouse",
+    http_share: "http_file_browser",
+    monitor: "desktop_monitor",
 }
 CASES = {name: test for test, apps in GROUPS.items() for name in apps.split()}
 
@@ -551,8 +567,11 @@ def audit():
     repo = Path(__file__).resolve().parents[3]
     projects = repo / "apps"
     source = (repo / "frameworks/PineaSDK/build.py").read_text("utf8")
-    ids = next(ast.literal_eval(a.value) for a in ast.parse(source).body
-               if isinstance(a, ast.Assign) and any(getattr(t, "id", None) == "APPS" for t in a.targets))
+    ids = next(
+        ast.literal_eval(a.value)
+        for a in ast.parse(source).body
+        if isinstance(a, ast.Assign) and any(getattr(t, "id", None) == "APPS" for t in a.targets)
+    )
     check(set(ids) == set(CASES) and len(ids) == 51, "SDK/app coverage mismatch")
     for name in CASES:
         binary = (projects / name / "build/libapp.so").read_bytes()
@@ -602,8 +621,17 @@ def main():
                 row[k] = getattr(page, k)
                 totals[k] += row[k]
         print(json.dumps(row, ensure_ascii=False), flush=True)
-    print(json.dumps(dict(stage="offscreen-rust", attempted=len(names), passed=len(names)-len(failed),
-                          failed=failed, **totals)))
+    print(
+        json.dumps(
+            dict(
+                stage="offscreen-rust",
+                attempted=len(names),
+                passed=len(names) - len(failed),
+                failed=failed,
+                **totals,
+            )
+        )
+    )
     return int(bool(failed))
 
 

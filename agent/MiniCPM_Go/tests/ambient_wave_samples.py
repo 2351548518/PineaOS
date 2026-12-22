@@ -3,6 +3,7 @@
 python3 -IBu tests/ambient_wave_samples.py samples
 Only the fixed input right_hands.jpg is read. No camera, screen or network I/O.
 """
+
 import os
 from pathlib import Path
 import sys
@@ -33,6 +34,7 @@ CONTROLS = {
 
 def run(folder):
     from maix import image, key, comm
+
     key.rm_default_listener()
     comm.rm_default_comm_listener()
     path = folder / "right_hands.jpg"
@@ -68,13 +70,33 @@ def run(folder):
                 duplicates += max(0, len(events) - 1)
             else:
                 false_positives += bool(events)
-            print("wave", name, "frames", len(xs), "events", len(events),
-                  "simulated_first_ms", events[0] if events else "-", flush=True)
-        print("wave summary", "simulated_step_ms", STEP_MS,
-              "hits", f"{hits}/{len(WAVES)}",
-              "false_positives", f"{false_positives}/{len(CONTROLS)}",
-              "duplicates", duplicates, "real_mean_step_ms", round(sum(costs)/len(costs), 2),
-              "real_max_step_ms", round(max(costs), 2), flush=True)
+            print(
+                "wave",
+                name,
+                "frames",
+                len(xs),
+                "events",
+                len(events),
+                "simulated_first_ms",
+                events[0] if events else "-",
+                flush=True,
+            )
+        print(
+            "wave summary",
+            "simulated_step_ms",
+            STEP_MS,
+            "hits",
+            f"{hits}/{len(WAVES)}",
+            "false_positives",
+            f"{false_positives}/{len(CONTROLS)}",
+            "duplicates",
+            duplicates,
+            "real_mean_step_ms",
+            round(sum(costs) / len(costs), 2),
+            "real_max_step_ms",
+            round(max(costs), 2),
+            flush=True,
+        )
         return int(hits != len(WAVES) or false_positives or duplicates)
     finally:
         engine.close()
@@ -84,8 +106,10 @@ if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("Pass the public fixture directory")
     import resource
+
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     import pet_local
+
     env = pet_local.environment()
     if env.get("LD_PRELOAD") and env.get("LD_PRELOAD") != os.environ.get("LD_PRELOAD"):
         os.execve(sys.executable, [sys.executable, "-IBu", str(HERE), sys.argv[1]], env)

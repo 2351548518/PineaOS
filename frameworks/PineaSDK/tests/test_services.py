@@ -3,6 +3,7 @@
 No systemd, network, devices, customer images or credentials. All persistent
 changes are in a disposable directory with fabricated apps, models and jobs.
 """
+
 import hashlib
 from importlib.util import module_from_spec, spec_from_file_location
 import json
@@ -33,6 +34,7 @@ def service(name):
 
 with patch.object(sys, "path", [str(SDK), *sys.path]):
     import pinea_tools as tools
+
     store, hub, pico, ota = map(service, ["app_store", "maixhub", "picoclaw", "modelbest_update"])
 
 
@@ -48,8 +50,12 @@ class Sandbox(unittest.TestCase):
         if not hasattr(os, "fchmod"):
             self.scope(patch.object(os, "fchmod", create=True))
         if os.name == "nt":
-            self.scope(patch.dict(sys.modules, {"fcntl": types.SimpleNamespace(
-                LOCK_EX=2, LOCK_UN=8, flock=Mock())}))
+            self.scope(
+                patch.dict(
+                    sys.modules,
+                    {"fcntl": types.SimpleNamespace(LOCK_EX=2, LOCK_UN=8, flock=Mock())},
+                )
+            )
 
     def scope(self, p):
         obj = p.start()
@@ -65,6 +71,7 @@ class Sandbox(unittest.TestCase):
 
     def board_owner(self, unsafe=None):
         original = Path.stat
+
         def board_stat(p, *a, **k):
             st = original(p, *a, **k)
             if self.root not in p.parents:
@@ -73,6 +80,7 @@ class Sandbox(unittest.TestCase):
             parts[4] = 0
             parts[0] = (parts[0] & ~0o022) | (0o002 if p == unsafe else 0)
             return os.stat_result(parts)
+
         return patch.object(Path, "stat", board_stat)
 
     def finish(self, svc):
@@ -106,10 +114,17 @@ class AppStore(Sandbox):
         self.reg.write_bytes(self.prior)
         self.scope(patch.object(store, "APPS", self.apps))
         self.scope(patch.object(store, "INBOX", self.root / "incoming"))
-        self.scope(patch.dict(sys.modules, {
-            "registry": types.SimpleNamespace(list_apps=lambda: [{"id": "demo", "name": "Demo"}]),
-            "session": types.SimpleNamespace(sdk_ready=lambda x: x == "demo"),
-        }))
+        self.scope(
+            patch.dict(
+                sys.modules,
+                {
+                    "registry": types.SimpleNamespace(
+                        list_apps=lambda: [{"id": "demo", "name": "Demo"}]
+                    ),
+                    "session": types.SimpleNamespace(sdk_ready=lambda x: x == "demo"),
+                },
+            )
+        )
 
     def test_nested_install_and_duplicate_rejection(self):
         p = self.zip([("Meadow/" + k, v) for k, v in VALID] + [("extra.txt", b"ignore")])
@@ -174,21 +189,29 @@ class AppStore(Sandbox):
         is_link = Path.is_symlink
         for f in [p, self.apps / ".pinea-install.lock", self.reg]:
             # Avoid requiring Windows developer mode to create a real symlink.
-            with self.subTest(name=f.name), patch.object(
-                Path, "is_symlink", lambda path: path == f or is_link(path)
-            ), self.assertRaises(ValueError):
+            with (
+                self.subTest(name=f.name),
+                patch.object(Path, "is_symlink", lambda path: path == f or is_link(path)),
+                self.assertRaises(ValueError),
+            ):
                 store.install(p, digest, self.apps)
         self.assertEqual(self.reg.read_bytes(), self.prior)
         self.assertFalse((self.apps / "meadow").exists())
 
     def test_archive_validation(self):
-        cases = [[], VALID[:1], VALID + [("nested/app.yaml", META)],
-                 VALID + [("../outside", ENTRY)], VALID + [("/outside", ENTRY)],
-                 VALID + [("C:/outside", ENTRY)], VALID + [("data/./art", b"")],
-                 VALID + [(symlink("link.txt"), "art/mark.txt")],
-                 [("app.yaml", META.replace("meadow", "launcher")), VALID[1]],
-                 [("app.yaml", META + "id: flower\n"), VALID[1]],
-                 [("app.yaml", META.replace("main.py", "../main.py")), VALID[1]]]
+        cases = [
+            [],
+            VALID[:1],
+            VALID + [("nested/app.yaml", META)],
+            VALID + [("../outside", ENTRY)],
+            VALID + [("/outside", ENTRY)],
+            VALID + [("C:/outside", ENTRY)],
+            VALID + [("data/./art", b"")],
+            VALID + [(symlink("link.txt"), "art/mark.txt")],
+            [("app.yaml", META.replace("meadow", "launcher")), VALID[1]],
+            [("app.yaml", META + "id: flower\n"), VALID[1]],
+            [("app.yaml", META.replace("main.py", "../main.py")), VALID[1]],
+        ]
         for i, records in enumerate(cases):
             with self.subTest(case=i), zipfile.ZipFile(self.zip(records)) as z:
                 with self.assertRaises(ValueError):
@@ -211,9 +234,17 @@ class MaixHub(Sandbox):
         self.scope(patch.dict(sys.modules, {"requests": self.requests}))
 
     def test_download_policy_and_bounds(self):
-        self.assertEqual(tools.hub_url("https://cdn.maixhub.com:443/a"), "https://cdn.maixhub.com:443/a")
-        for url in ["http://maixhub.com", "https://maixhub.com.example", "https://elsewhere.invalid",
-                    "https://user@maixhub.com", "https://maixhub.com:123", "file:///package.zip"]:
+        self.assertEqual(
+            tools.hub_url("https://cdn.maixhub.com:443/a"), "https://cdn.maixhub.com:443/a"
+        )
+        for url in [
+            "http://maixhub.com",
+            "https://maixhub.com.example",
+            "https://elsewhere.invalid",
+            "https://user@maixhub.com",
+            "https://maixhub.com:123",
+            "file:///package.zip",
+        ]:
             with self.subTest(url=url), self.assertRaises(ValueError):
                 tools.hub_url(url)
         reply = self.requests.get.return_value.__enter__.return_value
@@ -233,7 +264,13 @@ class MaixHub(Sandbox):
     def test_pairing_boundaries(self):
         data = {"t": "d", "u": URL, "p": "maixcam2", "k": TOKEN}
         self.assertEqual(hub.connection(json.dumps(data), "d"), (URL, TOKEN))
-        for k, value in [("t", "u"), ("p", "wrong"), ("k", ""), ("k", "x\ny"), ("u", "http://maixhub.com")]:
+        for k, value in [
+            ("t", "u"),
+            ("p", "wrong"),
+            ("k", ""),
+            ("k", "x\ny"),
+            ("u", "http://maixhub.com"),
+        ]:
             with self.subTest(field=k), self.assertRaises(ValueError):
                 hub.connection(json.dumps({**data, k: value}), "d")
         svc = hub.ServiceAdapter()
@@ -252,9 +289,15 @@ class MaixHub(Sandbox):
         folder = hub.import_data(self.zip(files), root)
         self.assertEqual(folder.parent, root)
         self.assertEqual((folder / "kit/m.axmodel").read_bytes(), b"synthetic")
-        for i, case in enumerate([[], files[1:], files + [("main.py", ENTRY)],
-                                  files + [("../outside.txt", "bad")],
-                                  files + [(symlink("alias.txt"), "kit/m.axmodel")]]):
+        for i, case in enumerate(
+            [
+                [],
+                files[1:],
+                files + [("main.py", ENTRY)],
+                files + [("../outside.txt", "bad")],
+                files + [(symlink("alias.txt"), "kit/m.axmodel")],
+            ]
+        ):
             with self.subTest(case=i), self.assertRaises(ValueError):
                 hub.import_data(self.zip(case), root)
             self.assertEqual(list(root.iterdir()), [folder])
@@ -266,11 +309,15 @@ class MaixHub(Sandbox):
         svc.access = (URL, TOKEN)
         response = self.requests.post.return_value.__enter__.return_value
         response.status_code = 200
-        response.raw.read.return_value = json.dumps({"code": 0, "data": {"model": URL, "name": "Test"}}).encode()
+        response.raw.read.return_value = json.dumps(
+            {"code": 0, "data": {"model": URL, "name": "Test"}}
+        ).encode()
+
         def fake_download(url, path, maximum):
             self.assertEqual(url, URL)
             with zipfile.ZipFile(path, "w") as z:
                 z.writestr("demo.axmodel", "synthetic")
+
         with patch.object(hub, "download", side_effect=fake_download) as get:
             self.assertIn("confirm", svc.handshake()[1])
             get.assert_not_called()
@@ -340,13 +387,18 @@ class PicoClaw(Sandbox):
     def test_configuration(self):
         # Synthetic JSON is valid YAML. A stand-in parser avoids requiring PyYAML on PC.
         path = self.root / ".security.yml"
-        with self.board_owner(), patch.dict(sys.modules, {"yaml": types.SimpleNamespace(safe_load=json.loads)}):
+        with (
+            self.board_owner(),
+            patch.dict(sys.modules, {"yaml": types.SimpleNamespace(safe_load=json.loads)}),
+        ):
             for key in ("channels", "channel_list"):
                 path.write_text(json.dumps({key: {"pico": {"token": TOKEN}}}), encoding="utf8")
                 self.assertEqual(pico.local_secret(), TOKEN)
             with self.board_owner(path), self.assertRaises(ValueError):
                 pico.local_secret()
-            path.write_text(json.dumps({"channels": {"pico": {"token": "bad\nvalue"}}}), encoding="utf8")
+            path.write_text(
+                json.dumps({"channels": {"pico": {"token": "bad\nvalue"}}}), encoding="utf8"
+            )
             with self.assertRaises(ValueError):
                 pico.local_secret()
             path.write_bytes(b" " * 65537)
@@ -355,10 +407,16 @@ class PicoClaw(Sandbox):
 
     def test_events(self):
         old = ("a", "first")
+
         def event(kind, mid="a", **kwargs):
             return {"type": kind, "payload": {"message_id": mid, "content": "new", **kwargs}}
-        for e in [event("message.update", "b"), event("message.create", thought=True),
-                  event("message.create", tool_calls=[{}]), event("message.delete", "b")]:
+
+        for e in [
+            event("message.update", "b"),
+            event("message.create", thought=True),
+            event("message.create", tool_calls=[{}]),
+            event("message.delete", "b"),
+        ]:
             self.assertEqual(pico.update(e, old), old)
         self.assertEqual(pico.update(event("message.update"), old), ("a", "new"))
         self.assertIsNone(pico.update(event("message.delete"), old))
@@ -367,30 +425,43 @@ class PicoClaw(Sandbox):
 
     def test_gateway_reply(self):
         sid = self.svc.sid
-        queue = iter([
-            {"type": "message.create", "payload": {"message_id": "a", "content": "partial"}},
-            {"type": "message.update", "payload": {"message_id": "a", "content": "answer"}},
-            {"type": "message.create", "session_id": "elsewhere",
-             "payload": {"message_id": "b", "content": "other session"}},
-            {"type": "typing.stop"},
-        ])
+        queue = iter(
+            [
+                {"type": "message.create", "payload": {"message_id": "a", "content": "partial"}},
+                {"type": "message.update", "payload": {"message_id": "a", "content": "answer"}},
+                {
+                    "type": "message.create",
+                    "session_id": "elsewhere",
+                    "payload": {"message_id": "b", "content": "other session"},
+                },
+                {"type": "typing.stop"},
+            ]
+        )
         packets = []
+
         class Link:
             async def __aenter__(self):
                 return self
+
             async def __aexit__(self, *args):
                 return False
+
             async def send(self, payload):
                 packets.append(json.loads(payload))
+
             async def recv(self):
                 return json.dumps(next(queue))
+
         def connect(url, *, additional_headers, proxy=True, **kwargs):
             self.assertEqual(url, "ws://127.0.0.1:18790/pico/ws?session_id=" + sid)
             self.assertEqual(additional_headers["Authorization"], "Bearer " + TOKEN)
             self.assertIsNone(proxy)
             return Link()
-        with patch.dict(sys.modules, {"websockets": types.SimpleNamespace(connect=connect)}), \
-                patch.object(pico, "local_secret", return_value=TOKEN):
+
+        with (
+            patch.dict(sys.modules, {"websockets": types.SimpleNamespace(connect=connect)}),
+            patch.object(pico, "local_secret", return_value=TOKEN),
+        ):
             self.assertIn("confirm", self.svc.propose("hi")[1])
             self.assertFalse(packets)
             self.svc.request("commit", "")
@@ -422,12 +493,17 @@ class PicoClaw(Sandbox):
     def test_voice_choice_has_no_send(self):
         mic = Mock()
         mic.init.return_value = 0
+
         def digit(interval, notify):
             notify("2", 1)
             return 0
+
         mic.digit.side_effect = digit
-        fake = types.SimpleNamespace(nn=types.SimpleNamespace(
-            Speech=Mock(return_value=mic), SpeechDevice=types.SimpleNamespace(DEVICE_MIC=1)))
+        fake = types.SimpleNamespace(
+            nn=types.SimpleNamespace(
+                Speech=Mock(return_value=mic), SpeechDevice=types.SimpleNamespace(DEVICE_MIC=1)
+            )
+        )
         with patch.dict(sys.modules, {"maix": fake}), patch.object(pico, "ask") as ask:
             self.assertIn("confirm", self.svc.voice()[1])
             mic.init.assert_not_called()
@@ -448,7 +524,11 @@ class OfficialUpdate(Sandbox):
         self.core = Mock(UPDATER_VERSION="1.0.0", HERE=self.root / "updater/releases/1.0.0")
         self.core.current_version.return_value = "1.1.0"
         self.core.pending.return_value = None
-        self.core.check.return_value = {"version": "1.2.3", "size": 990, "release_notes": "local example"}
+        self.core.check.return_value = {
+            "version": "1.2.3",
+            "size": 990,
+            "release_notes": "local example",
+        }
         self.svc = ota.ServiceAdapter()
         self.addCleanup(self.svc.close)
 
@@ -460,19 +540,30 @@ class OfficialUpdate(Sandbox):
         self.core.__file__ = str(folder / "updater.py")
         original = Path.resolve
         current = ota.ENGINE / "current"
+
         def resolve(path, *a, **k):
             return folder if path == current else original(path, *a, **k)
+
         before = sys.path.copy()
-        with patch.dict(os.environ, {"MODELBEST_ROOT": "", "MAIXAPP_APPS": ""}), \
-                patch.object(Path, "resolve", resolve), patch.dict(sys.modules, {"updater": self.core}):
+        with (
+            patch.dict(os.environ, {"MODELBEST_ROOT": "", "MAIXAPP_APPS": ""}),
+            patch.object(Path, "resolve", resolve),
+            patch.dict(sys.modules, {"updater": self.core}),
+        ):
             with self.board_owner():
                 self.assertIs(ota.engine(), self.core)
-                with patch.dict(os.environ, {"MODELBEST_ROOT": "fake"}), self.assertRaises(ValueError):
+                with (
+                    patch.dict(os.environ, {"MODELBEST_ROOT": "fake"}),
+                    self.assertRaises(ValueError),
+                ):
                     ota.engine()
             with self.board_owner(folder / "updater.py"), self.assertRaises(ValueError):
                 ota.engine()
         self.assertEqual(before, sys.path)
-        with patch.object(Path, "resolve", return_value=self.root / "other"), self.assertRaises(ValueError):
+        with (
+            patch.object(Path, "resolve", return_value=self.root / "other"),
+            self.assertRaises(ValueError),
+        ):
             ota.engine()
 
     def test_inspection_requires_consent_and_never_auto_applies(self):
@@ -495,7 +586,10 @@ class OfficialUpdate(Sandbox):
     def test_handoff_is_bound_to_confirmed_job(self):
         self.proc.side_effect = None
         self.proc.return_value.returncode = 0
-        with patch.object(ota, "engine", return_value=self.core), patch.object(Path, "is_file", return_value=True):
+        with (
+            patch.object(ota, "engine", return_value=self.core),
+            patch.object(Path, "is_file", return_value=True),
+        ):
             self.svc.home()
             self.svc.check()
             self.svc.resume(None)
@@ -528,7 +622,10 @@ class OfficialUpdate(Sandbox):
         self.core.pending.return_value = job
         self.proc.side_effect = None
         self.proc.return_value.returncode = 1
-        with patch.object(ota, "engine", return_value=self.core), patch.object(Path, "is_file", return_value=True):
+        with (
+            patch.object(ota, "engine", return_value=self.core),
+            patch.object(Path, "is_file", return_value=True),
+        ):
             self.svc.home()
             self.assertIn("confirm", self.svc.request("select", "0")[1])
             self.proc.assert_not_called()

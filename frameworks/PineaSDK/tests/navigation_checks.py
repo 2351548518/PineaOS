@@ -4,6 +4,7 @@ Use --candidate for a staged runtime/desktop and --installed for live code.
 No display, device input, adapters, network or media are opened. In particular
 the gallery gets no tick, so it cannot scan any directory.
 """
+
 from collections import deque
 from pathlib import Path
 import sys
@@ -14,8 +15,16 @@ LEFT = ((4, 207, True), (134, 215, True), (0, 0, False))
 RIGHT = ((635, 219, True), (495, 211, True), (0, 0, False))
 CANCEL = ((4, 213, True), (49, 213, True), (0, 0, False))
 SERVICES = {"app_store", "maixhub", "modelbest_update", "picoclaw"}
-MODELS = {"local_chat", "local_vlm", "map_ocr_cam2", "map_omni_cam2",
-          "map_vision_cam2", "map_voxcpm_cam2", "image_generation", "speech"}
+MODELS = {
+    "local_chat",
+    "local_vlm",
+    "map_ocr_cam2",
+    "map_omni_cam2",
+    "map_vision_cam2",
+    "map_voxcpm_cam2",
+    "image_generation",
+    "speech",
+}
 SYSTEM = {"settings", "photos"}
 
 
@@ -70,6 +79,7 @@ def contact(page, row, edge):
 
 class Touch:
     """Simulate the read/pop_back contract, using the desktop's real filter."""
+
     def __init__(self, events, nav):
         self.events = deque(events)
         self.back = False
@@ -112,7 +122,7 @@ def check(runtime, nav, names):
 
         def frame(self, borrowed=False):
             self.dirty = False
-            return bytes(640*480*3) if not borrowed else b""
+            return bytes(640 * 480 * 3) if not borrowed else b""
 
         def poll(self):
             pass
@@ -120,8 +130,10 @@ def check(runtime, nav, names):
     def nothing(*args, **kwargs):
         pass
 
-    with patch.object(runtime, "Application", Page), patch.object(runtime, "time",
-               NS(monotonic=runtime.time.monotonic, sleep=nothing)):
+    with (
+        patch.object(runtime, "Application", Page),
+        patch.object(runtime, "time", NS(monotonic=runtime.time.monotonic, sleep=nothing)),
+    ):
         for name in sorted(names):
             try:
                 with Page(name) as page:
@@ -144,51 +156,66 @@ def check(runtime, nav, names):
                     counters["local"] += 1
                     if name in SYSTEM:
                         # Actual in-process visit, status and gallery return paths.
-                        rows = deque([(0,0,False), *CANCEL, *swipe])
+                        rows = deque([(0, 0, False), *CANCEL, *swipe])
                         read = rows.popleft
-                        host = NS(screen=None, touch=NS(read=read, read0=read), ending=False,
-                                  app=NS(need_exit=lambda:False), reveal_page=nothing,
-                                  tile_center=nothing, bar=None, output=nothing, buffer=None,
-                                  activity_tick=nothing, standby=NS(maintain=nothing),
-                                  wait_desktop=nothing, ui=NS(settings=False), return_page=nothing)
-                        shim = NS(NEXT=NS(exists=lambda:False))
+                        host = NS(
+                            screen=None,
+                            touch=NS(read=read, read0=read),
+                            ending=False,
+                            app=NS(need_exit=lambda: False),
+                            reveal_page=nothing,
+                            tile_center=nothing,
+                            bar=None,
+                            output=nothing,
+                            buffer=None,
+                            activity_tick=nothing,
+                            standby=NS(maintain=nothing),
+                            wait_desktop=nothing,
+                            ui=NS(settings=False),
+                            return_page=nothing,
+                        )
+                        shim = NS(NEXT=NS(exists=lambda: False))
                         with patch.dict(sys.modules, {"native_return": shim}):
-                            runtime.visit(host, nothing, {"id":name})
+                            runtime.visit(host, nothing, {"id": name})
                         assert not rows and host.wait_lift and not host.ui.settings
                         counters["system"] += 1
                     else:
                         touch = Touch((*CANCEL, *swipe), nav)
                         screen = NS(pinea_rgb=True, show_rgb=nothing)
-                        stub = NS(app=NS(need_exit=lambda:False), image=None,
-                                  display=NS(Display=lambda:screen),
-                                  touchscreen=NS(TouchScreen=lambda:touch))
-                        with patch.dict(sys.modules, {"maix":stub}):
+                        stub = NS(
+                            app=NS(need_exit=lambda: False),
+                            image=None,
+                            display=NS(Display=lambda: screen),
+                            touchscreen=NS(TouchScreen=lambda: touch),
+                        )
+                        with patch.dict(sys.modules, {"maix": stub}):
                             assert runtime.run_direct(name) == "home"
                         assert not touch.events and touch.count == 1 and not touch.back
                         counters["managed"] += 1
             except Exception as exc:
-                raise AssertionError("Navigation failed for "+name) from exc
-    print("PASS",len(names),"Rust pages, left and right edges",counters)
+                raise AssertionError("Navigation failed for " + name) from exc
+    print("PASS", len(names), "Rust pages, left and right edges", counters)
 
 
 def main():
     if not __debug__ or sys.argv[1:] not in (["--candidate"], ["--installed"]):
         raise SystemExit("use --candidate or --installed on ARM64")
-    apps=Path("/opt/pineacam/apps16").resolve(strict=True)
-    if sys.argv[1]=="--installed":
-        sdk, desk = apps/"sdk", Path("/maixapp/apps/pinea_desk")
+    apps = Path("/opt/pineacam/apps16").resolve(strict=True)
+    if sys.argv[1] == "--installed":
+        sdk, desk = apps / "sdk", Path("/maixapp/apps/pinea_desk")
     else:
-        sdk = Path(__file__).resolve().parents[1]/"app"
-        desk = Path(__file__).resolve().parents[3]/"desk/app"
-    sys.path[:0]=[str(sdk),str(desk)]
+        sdk = Path(__file__).resolve().parents[1] / "app"
+        desk = Path(__file__).resolve().parents[3] / "desk/app"
+    sys.path[:0] = [str(sdk), str(desk)]
     import pinea_runtime as runtime
     import navigation
+
     assert Path(runtime.__file__).resolve().parent == sdk
     assert Path(navigation.__file__).resolve().parent == desk
-    runtime.ROOT=apps
-    names=[p.parent.name for p in apps.glob("*/libapp.so")]
-    check(runtime,navigation,names)
+    runtime.ROOT = apps
+    names = [p.parent.name for p in apps.glob("*/libapp.so")]
+    check(runtime, navigation, names)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     main()

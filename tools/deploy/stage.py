@@ -1,4 +1,5 @@
 """Export a local deployment tree. Never install, connect or start services."""
+
 import argparse
 from configparser import ConfigParser, Error as ConfigError
 from hashlib import sha256
@@ -23,15 +24,19 @@ def local_path(path):
             info = part.lstat()
         except FileNotFoundError:
             break
-        if (stat.S_ISLNK(info.st_mode) or
-                getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
             raise ValueError(f"Unexpected link or reparse point: {part}")
     return path
 
 
 def relative(name):
-    if any(not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", p) or p.endswith(".")
-           for p in name.split("/")):
+    if any(
+        not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", p) or p.endswith(".")
+        for p in name.split("/")
+    ):
         raise ValueError(f"Invalid staging path: {name!r}")
     return name
 
@@ -49,13 +54,22 @@ def check_arm64(data, name):
         raise ValueError(f"Not a little-endian ELF64 file: {name}")
     kind, machine, version, entry, phoff = struct.unpack_from("<HHIQQ", data, 16)
     size, stride, count = struct.unpack_from("<HHH", data, 52)
-    if (kind not in (2, 3) or machine != 183 or version != 1 or size != 64 or
-            not entry or stride != 56 or phoff < 64 or phoff + count * stride > len(data)):
+    if (
+        kind not in (2, 3)
+        or machine != 183
+        or version != 1
+        or size != 64
+        or not entry
+        or stride != 56
+        or phoff < 64
+        or phoff + count * stride > len(data)
+    ):
         raise ValueError(f"Invalid AArch64 executable: {name}")
     executable = False
     for i in range(count):
         tag, flags, offset, start, _, length, memory = struct.unpack_from(
-            "<IIQQQQQ", data, phoff + i * stride)
+            "<IIQQQQQ", data, phoff + i * stride
+        )
         if tag == 1:
             if offset + length > len(data) or length > memory:
                 raise ValueError(f"Invalid ELF segment: {name}")
@@ -105,8 +119,10 @@ def build_tree(root=ROOT, *, hardware=False, bin_dir=None):
                 parser.read_string(unit.decode())
                 if extension == "service":
                     command = parser.get("Service", "ExecStart")
-                    if (command != "/usr/local/libexec/pinea/" + program or
-                            parser.get("Unit", "Requires") != program + ".socket"):
+                    if (
+                        command != "/usr/local/libexec/pinea/" + program
+                        or parser.get("Unit", "Requires") != program + ".socket"
+                    ):
                         raise ValueError(f"Unit and binary disagree: {filename}")
                     payload = read(binaries / program)
                     check_arm64(payload, program)
@@ -114,8 +130,9 @@ def build_tree(root=ROOT, *, hardware=False, bin_dir=None):
                 elif parser.get("Socket", "ListenStream") != "/run/" + program + ".sock":
                     raise ValueError(f"Unexpected socket for {filename}")
                 add("rootfs/" + config["units"] + "/" + filename, unit)
-    sums = "".join(f"{sha256(data).hexdigest()}  {path}\n"
-                   for path, (data, _) in sorted(tree.items()))
+    sums = "".join(
+        f"{sha256(data).hexdigest()}  {path}\n" for path, (data, _) in sorted(tree.items())
+    )
     tree["SHA256SUMS"] = (sums.encode(), 0o644)
     return tree
 
@@ -162,9 +179,13 @@ def export(directory, tree):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path, help="New or empty local directory")
-    parser.add_argument("--hardware", action="store_true", help="Include opt-in ARM64 services in rootfs/")
+    parser.add_argument(
+        "--hardware", action="store_true", help="Include opt-in ARM64 services in rootfs/"
+    )
     parser.add_argument("--bin-dir", type=Path, help="Local ARM64 release directory for --hardware")
-    parser.add_argument("--verify", action="store_true", help="Verify an existing export without writing")
+    parser.add_argument(
+        "--verify", action="store_true", help="Verify an existing export without writing"
+    )
     args = parser.parse_args()
     try:
         tree = build_tree(hardware=args.hardware, bin_dir=args.bin_dir)

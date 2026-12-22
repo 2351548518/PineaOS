@@ -47,7 +47,9 @@ def install(config_path, template, tool):
         temp = Path(f.name)
         f.write((json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode())
     try:
-        if (config_path.read_bytes() if config_path.exists() else None) != (original if existing else None):
+        if (config_path.read_bytes() if config_path.exists() else None) != (
+            original if existing else None
+        ):
             raise RuntimeError("Config changed during installation. Retry after exiting Harness.")
         os.replace(temp, config_path)
     finally:

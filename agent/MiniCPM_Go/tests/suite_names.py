@@ -67,7 +67,7 @@ MODULES = {
     "verify_agent50_evidence": "verify_terminal_evidence",
     "verify_agent51_evidence": "verify_context_evidence",
     "verify_agent52_evidence": "verify_extension_evidence",
-    "verify_agent53_evidence": "verify_ui_evidence"
+    "verify_agent53_evidence": "verify_ui_evidence",
 }
 
 

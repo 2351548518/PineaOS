@@ -1,4 +1,5 @@
 """Archive the clean committed public source and verify every member."""
+
 from pathlib import Path
 import hashlib
 import re
@@ -37,7 +38,6 @@ def package():
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     path.with_suffix(".zip.sha256").write_text(f"{digest}  {path.name}\n", encoding="ascii")
     print(path.name, digest)
-
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 """Static community client. No CDN, telemetry, local storage or login material."""
+
 HTML = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>松果文字社区 · MiniCPM Go</title>
 <style>

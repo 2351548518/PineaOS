@@ -1,4 +1,5 @@
 """Install only the calibrated overlay on the verified desktop 29 release."""
+
 import json
 import os
 from pathlib import Path
@@ -22,10 +23,21 @@ def check(install=False):
     staged = {release.slot(p): digest(s) for p, s in CHANGES.items()}
     current = {release.slot(p): digest(p) for p in CHANGES}
     assert staged == updated and current in ([expected] if install else [expected, updated])
-    assert digest(Path("/opt/lib/libax_vo.so")) == "dd3912d331f173721fba0570876d2ec24ca4161af32d54ec311eae41669e42c9"
-    assert digest(release.LIVE.resolve()/release.RUNTIME) == "09a9e32a1b31b60c73b11306ee8bb3c2a2ae3ddc6628011e0be075fc75d8b6b6"
-    assert {"id=maixcam2", "disp_flip=1", "disp_mirror=0"} <= set(Path("/boot/board").read_text().splitlines())
-    assert not any(Path("/run/pineadesk", "strict-"+n).exists() for n in ("plane","display","vo","wm","loop"))
+    assert (
+        digest(Path("/opt/lib/libax_vo.so"))
+        == "dd3912d331f173721fba0570876d2ec24ca4161af32d54ec311eae41669e42c9"
+    )
+    assert (
+        digest(release.LIVE.resolve() / release.RUNTIME)
+        == "09a9e32a1b31b60c73b11306ee8bb3c2a2ae3ddc6628011e0be075fc75d8b6b6"
+    )
+    assert {"id=maixcam2", "disp_flip=1", "disp_mirror=0"} <= set(
+        Path("/boot/board").read_text().splitlines()
+    )
+    assert not any(
+        Path("/run/pineadesk", "strict-" + n).exists()
+        for n in ("plane", "display", "vo", "wm", "loop")
+    )
     print("delta", [k for k in updated if updated[k] != current[k]], flush=True)
 
 

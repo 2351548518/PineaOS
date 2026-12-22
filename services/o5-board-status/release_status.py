@@ -1,4 +1,5 @@
 """Upgrade the paired status daemon alone. No Harness configuration is touched."""
+
 import hashlib
 import http.client
 import json
@@ -17,17 +18,24 @@ STAGE = Path(__file__).resolve().parent
 APP = Path("/opt/pineacam/o5-board-status")
 SERVICE = Path("/etc/systemd/system") / UNIT
 
+
 def source(name):
     # Board payloads keep their historical flat staging layout.
     if name == UNIT and (STAGE.parents[1] / "system/units.toml").is_file():
         return STAGE.parents[1] / "system/services" / name
     return STAGE / name
+
+
 BACKUPS = Path("/root/pineacam-status-rollback")
 FILES = {"app": APP / "board_status.py", "unit": SERVICE}
-OLD = {"app": "069dc55a5f05521484dbf75a7866da544ca2eb4a4f038cfd8577d757694c3766",
-       "unit": "b9d1d2e89791eb0695933fc1b41d20cadcb3fd7af03c62ef35fd34d79601e55e"}
-NEW = {"app": "f93f9f0d29d81798b8df7044a99731535181360d258bc89f7cc9eace3d66cbe7",
-       "unit": "a2879b0aebd7a015aaaf45b27a5903e53685cbca319013e835d6511753400811"}
+OLD = {
+    "app": "069dc55a5f05521484dbf75a7866da544ca2eb4a4f038cfd8577d757694c3766",
+    "unit": "b9d1d2e89791eb0695933fc1b41d20cadcb3fd7af03c62ef35fd34d79601e55e",
+}
+NEW = {
+    "app": "f93f9f0d29d81798b8df7044a99731535181360d258bc89f7cc9eace3d66cbe7",
+    "unit": "a2879b0aebd7a015aaaf45b27a5903e53685cbca319013e835d6511753400811",
+}
 
 
 def secure(path):
@@ -79,7 +87,7 @@ def probe():
     finally:
         c.close()
     assert abs(data["uptime_seconds"] - float(Path("/proc/uptime").read_text().split()[0])) < 3
-    assert abs(data["root_total_gib"] - shutil.disk_usage("/").total / 2**30) < .02
+    assert abs(data["root_total_gib"] - shutil.disk_usage("/").total / 2**30) < 0.02
     assert 0 < data["memory_available_mib"] <= data["memory_total_mib"]
 
 
@@ -90,20 +98,29 @@ def running(isolated):
     probe()
     if isolated:
         proc = Path("/proc") / str(pid)
-        fields = dict(line.split(":", 1) for line in (proc / "status").read_text().splitlines() if ":" in line)
+        fields = dict(
+            line.split(":", 1) for line in (proc / "status").read_text().splitlines() if ":" in line
+        )
         uid = int(fields["Uid"].split()[1])
         assert 61184 <= uid <= 65519, "expected a dynamic UID"
         assert int(fields["NoNewPrivs"]) == 1 and int(fields["Seccomp"]) == 2
         assert not any(int(fields[k], 16) for k in ("CapEff", "CapPrm", "CapBnd"))
         limits = (proc / "limits").read_text()
-        for key, value in (("address space", 96*1024**2), ("processes", 1), ("open files", 32),
-                           ("core file size", 0), ("file size", 0)):
+        for key, value in (
+            ("address space", 96 * 1024**2),
+            ("processes", 1),
+            ("open files", 32),
+            ("core file size", 0),
+            ("file size", 0),
+        ):
             assert re.search(rf"^Max {key}\s+{value}\s+{value}\s", limits, re.M), key
         mounts = [x.split() for x in (proc / "mountinfo").read_text().splitlines()]
-        assert any(x[4]=="/" and "ro" in x[5].split(",") for x in mounts), "root writable"
-        assert any(x[4]=="/dev" and "tmpfs" in x for x in mounts), "device mount"
+        assert any(x[4] == "/" and "ro" in x[5].split(",") for x in mounts), "root writable"
+        assert any(x[4] == "/dev" and "tmpfs" in x for x in mounts), "device mount"
         assert not (proc / "root/dev/fb0").exists(), "physical framebuffer visible"
-        print("HTTP 200, dynamic account, no capabilities, seccomp, rlimits, read-only root, private /dev")
+        print(
+            "HTTP 200, dynamic account, no capabilities, seccomp, rlimits, read-only root, private /dev"
+        )
     assert int(system("show", UNIT, "-p", "MainPID", "--value")) == pid
     return pid
 
@@ -112,10 +129,10 @@ def restart(isolated):
     system("daemon-reload")
     system("restart", UNIT)
     for i in range(20):
-        time.sleep(.2)
+        time.sleep(0.2)
         try:
             pid = running(isolated)
-            time.sleep(.4)
+            time.sleep(0.4)
             assert running(isolated) == pid
             return
         except (OSError, http.client.HTTPException, subprocess.CalledProcessError):
@@ -124,7 +141,9 @@ def restart(isolated):
 
 
 def read_set(paths, hashes):
-    return {key: checked(path, hashes["unit" if key=="copy" else key]) for key, path in paths.items()}
+    return {
+        key: checked(path, hashes["unit" if key == "copy" else key]) for key, path in paths.items()
+    }
 
 
 def swap(paths, before, after, isolated):
@@ -160,7 +179,7 @@ def main(args):
         assert re.fullmatch(r"status26-[a-z0-9_]{8}", args[1])
         saved = BACKUPS / args[1]
         assert not (secure(saved).st_mode | secure(BACKUPS).st_mode) & 0o077
-        old = read_set({key:saved / key for key in paths}, OLD)
+        old = read_set({key: saved / key for key in paths}, OLD)
         new = read_set(paths, NEW)
         if args[0] == "--restore":
             swap(paths, new, old, False)
@@ -176,7 +195,7 @@ def main(args):
     for path in (Path("/etc/passwd"), Path("/etc/group")):
         assert not any(x.startswith("pinea-status:") for x in path.read_text().splitlines())
     old = read_set(paths, OLD)
-    new = read_set({key:STAGE / path.name for key,path in paths.items()}, NEW)
+    new = read_set({key: STAGE / path.name for key, path in paths.items()}, NEW)
     subprocess.run(["systemd-analyze", "verify", str(STAGE / UNIT)], check=True, timeout=30)
     pid = running(False)
     print("Preflight OK", sorted(paths), flush=True)
@@ -185,9 +204,9 @@ def main(args):
     BACKUPS.mkdir(mode=0o700, exist_ok=True)
     assert not secure(BACKUPS).st_mode & 0o077
     saved = Path(tempfile.mkdtemp(prefix="status26-", dir=BACKUPS))
-    for key,data in old.items():
-        write(saved/key, data, 0o600)
-    assert read_set({key:saved/key for key in paths}, OLD) == old
+    for key, data in old.items():
+        write(saved / key, data, 0o600)
+    assert read_set({key: saved / key for key in paths}, OLD) == old
     print("Snapshot", saved.name, flush=True)
     assert running(False) == pid
     swap(paths, old, new, True)

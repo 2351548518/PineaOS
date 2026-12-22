@@ -1,4 +1,5 @@
 """Local MaixPy find_blobs bridge. Coordinate reports require per-session consent."""
+
 from itertools import islice
 import os
 from pathlib import Path
@@ -25,8 +26,12 @@ def parse_lab(fields):
 
 
 def _small_file(st):
-    return (stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_size <= 64
-            and (os.name != "posix" or (st.st_uid == os.geteuid() and not st.st_mode & 0o022)))
+    return (
+        stat.S_ISREG(st.st_mode)
+        and st.st_nlink == 1
+        and st.st_size <= 64
+        and (os.name != "posix" or (st.st_uid == os.geteuid() and not st.st_mode & 0o022))
+    )
 
 
 def _load(path):
@@ -74,7 +79,7 @@ class ColorAdapter(VisionAdapter):
         self.values = DEFAULT
         self.binary = False
         self._port = None
-        self._next_report = 0.
+        self._next_report = 0.0
         self._report_failure = None
 
     def _stop_uart(self):
@@ -95,10 +100,11 @@ class ColorAdapter(VisionAdapter):
             return "color_uart", "on"
         try:
             from maix import app, comm
+
             if app.get_sys_config_kv("comm", "method", "", False).strip().lower() != "uart":
                 return "color_uart", "disabled"
             self._port = comm.CommProtocol()
-            self._next_report = 0.
+            self._next_report = 0.0
             return "color_uart", "on"
         except Exception:
             self._stop_uart()
@@ -126,7 +132,7 @@ class ColorAdapter(VisionAdapter):
         now = time.monotonic()
         if now < self._next_report:
             return
-        self._next_report = now + .1
+        self._next_report = now + 0.1
         try:
             payload = self._packet(primary)
         except Exception:
@@ -161,6 +167,7 @@ class ColorAdapter(VisionAdapter):
             try:
                 self._acquire(npu=False)
                 from maix import camera, image
+
                 self._image = image
                 self._camera = camera.Camera(320, 240, image.Format.FMT_RGB888)
                 return "color", " ".join(map(str, self.values))
@@ -213,8 +220,15 @@ class ColorAdapter(VisionAdapter):
     def _analyze(self):
         image = self._source
         lab = [list(self.values)]
-        found = image.find_blobs(lab, x_stride=2, y_stride=2, area_threshold=60,
-                                 pixels_threshold=40, merge=True, margin=2)
+        found = image.find_blobs(
+            lab,
+            x_stride=2,
+            y_stride=2,
+            area_threshold=60,
+            pixels_threshold=40,
+            merge=True,
+            margin=2,
+        )
         rows = []
         primary = None
         largest = -1

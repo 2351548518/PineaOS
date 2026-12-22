@@ -1,8 +1,9 @@
 """Opt-in, one-shot desktop + camera + idle chat test. No frame/event logging or MAP."""
+
 import sys
 from go_profile import exercise
 
-BODY=br"""
+BODY = rb"""
     import json,re,subprocess
     from buddy_io import BUSY,UI,read
     report=STATE/"go-profile.jsonl"
@@ -146,6 +147,7 @@ BODY=br"""
         emit(returned=success)
 run(exercise)
 """
-if __name__=="__main__":
-    if not __debug__ or sys.argv[1:]!=["--idle-camera"]:raise SystemExit("use --idle-camera")
+if __name__ == "__main__":
+    if not __debug__ or sys.argv[1:] != ["--idle-camera"]:
+        raise SystemExit("use --idle-camera")
     exercise(BODY)

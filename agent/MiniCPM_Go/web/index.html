@@ -1,37 +1,141 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MiniCPM Go · 工作区</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#10191e;color:#f1f8f5;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}button,input,textarea,select{font:inherit;color:inherit;background:#23333b;border:1px solid #334850;border-radius:11px;padding:10px 14px;min-width:0}button{cursor:pointer}button:hover{border-color:#86eec3}button.active,.primary{background:#89f2c6;color:#12372b;font-weight:650}button:disabled{opacity:.5}textarea{resize:vertical;display:block;width:100%}main{display:grid;grid-template-columns:240px minmax(0,1fr);max-width:1380px;margin:auto;min-height:100vh}aside{padding:28px 16px;background:#142126}aside button{width:100%;margin:4px 0;text-align:left}h1{margin:0 0 26px;color:#89f2c6;font-size:23px}aside select{width:100%;margin:6px 0}article{padding:24px clamp(16px,4vw,58px)}p{margin:6px 0}h2{margin:0 0 12px}small,.muted{color:#a8c2c5}#state{margin-top:14px;font-size:13px}.bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}.grow{flex:1}.card{padding:15px 18px;border-radius:16px;background:#1b2a31;margin:10px 0;overflow-wrap:anywhere}.card.user{margin-left:14%;background:#1a3d37}.card.assistant{margin-right:6%}pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:6px 0}.bottom{position:sticky;bottom:0;background:#10191ef5;padding:9px 0 15px}.warn{color:#ffd083}#msg{position:fixed;bottom:14px;right:14px;background:#ffd083;color:#183335;padding:14px;border-radius:12px;z-index:2;max-width:95vw}a{color:#89f2c6}.hide,#msg:empty{display:none}hr{border:0;border-top:1px solid #334850;margin:20px 0}input[type=file]{max-width:215px}#editor{font-family:monospace}.line{max-width:100%;display:block;text-align:left;white-space:normal;overflow-wrap:anywhere}audio{max-width:100%}@media(max-width:760px){main{display:block}aside{padding:12px}aside h1{margin-bottom:6px}aside select{width:45%}aside button{width:auto;padding:7px 9px}aside hr{display:none}article{padding:16px}#state{margin-top:6px}input{max-width:100%}}
-</style></head>
-<body><main><aside>
-<h1>MiniCPM Go</h1>
-<small>当前会话与文件夹</small><br><select id="sid" aria-label="当前工作区"></select>
-<button id="new">＋ 新会话</button><button id="rename">重命名</button><button id="fork">建立对话分支</button>
-<hr><nav id="nav"></nav><hr><div class="muted" id="state">连接板端服务…</div>
-</aside><article><div class="bar"><h2 class="grow" id="title">连接工作区</h2><button id="refresh">刷新</button></div>
-<section id="chat">
-<div id="chats"></div><div id="review"></div>
-<div class="bottom">
-<textarea rows="3" id="prompt" placeholder="输入问题或工具指令，Ctrl + Enter 提交"></textarea>
-<div class="bar"><select id="model" aria-label="模型"><option value="auto">自动 · 文字与工具</option><option>MiniCPM5-2B</option><option>MiniCPM5-1B</option><option>MiniCPM-V-4.7-1B</option><option>MiniCPM-V-4.7-35B-A3B</option><option>MiniCPM-OCR-1.0</option><option>MiniCPM-OCR-Jev</option><option>VoxCPM2</option></select>
-<input class="hide" aria-label="JPEG 图片" type="file" id="image" accept="image/jpeg">
-<button id="note">记笔记</button><button id="send" class="primary">提交任务</button></div>
-<small>模型请求使用个人 MAP 额度。文字携带最近 12 条对话消息，语音可携带当前会话的近期笔记与工具结果。</small>
-</div></section>
-<section id="jobs" hidden><div class="card">
-<div class="bar"><select id="kind" aria-label="任务类型"><option value="status">系统检查</option><option value="inventory">盘点文件</option><option value="export">导出记录</option><option value="reminder">文字提醒</option><option value="chat">MiniCPM5 定时问答</option></select>
-<label>延时秒 <input id="delay" type="number" value="0" min="0" style="width:100px"></label>
-<label>周期秒 <input id="period" type="number" value="0" min="0" style="width:100px"></label></div>
-<div class="bar"><input class="grow" id="text" placeholder="提醒内容或定时问题"><button id="queue" class="primary">安排任务</button></div><small>周期 0 只执行一次。提醒显示在任务页，电脑请求需在电脑端另行确认。</small></div><div id="board"></div></section>
-<section id="files" hidden>
-<div class="bar"><input class="grow" id="search" placeholder="按文件名查找"><button id="create">新文件</button></div>
-<div class="bar" id="list"></div>
-<div class="bar"><input class="grow" id="name" placeholder="如 记录.md"><button id="save" class="primary">保存</button><button id="move">改名</button><button id="archive">归档</button></div>
-<textarea id="editor" rows="16" placeholder="当前会话的 UTF-8 文本文件"></textarea>
-<div class="bar"><button id="download">下载到电脑</button><button id="attach">引用到对话</button></div></section>
-<section id="logs" hidden><div class="bar"><input id="query" class="grow" placeholder="搜索本会话的笔记和操作"><button id="filter">搜索</button><button id="export">导出 Markdown</button></div><div id="events"></div></section>
-<section id="apps" hidden><div class="card">在 MiniCPM Go 里直接开始语音，确认操作后才切换其他应用。下列应用切换请求必须在开发板上确认。</div>
-<div class="bar" id="targets"></div><h3>电脑协作</h3><div class="bar" id="pc"></div><small>电脑运行 PC 桥接程序并手动通过后才会执行，结果保存在板上的任务页。</small>
-<h3>可以这样说</h3><div class="card">「新建一个叫焊接的工作区」<br>「帮我创建清单.md，写入电阻和万用表」<br>「盘点当前工作区的文件」<br>「帮我打开相册」</div></section>
-</article></main><div id="msg" role="status"></div><script src="/ui.js"></script></body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MiniCPM Go · 工作区</title>
+    <style>
+      *{box-sizing:border-box}body{margin:0;background:#10191e;color:#f1f8f5;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}button,input,textarea,select{font:inherit;color:inherit;background:#23333b;border:1px solid #334850;border-radius:11px;padding:10px 14px;min-width:0}button{cursor:pointer}button:hover{border-color:#86eec3}button.active,.primary{background:#89f2c6;color:#12372b;font-weight:650}button:disabled{opacity:.5}textarea{resize:vertical;display:block;width:100%}main{display:grid;grid-template-columns:240px minmax(0,1fr);max-width:1380px;margin:auto;min-height:100vh}aside{padding:28px 16px;background:#142126}aside button{width:100%;margin:4px 0;text-align:left}h1{margin:0 0 26px;color:#89f2c6;font-size:23px}aside select{width:100%;margin:6px 0}article{padding:24px clamp(16px,4vw,58px)}p{margin:6px 0}h2{margin:0 0 12px}small,.muted{color:#a8c2c5}#state{margin-top:14px;font-size:13px}.bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}.grow{flex:1}.card{padding:15px 18px;border-radius:16px;background:#1b2a31;margin:10px 0;overflow-wrap:anywhere}.card.user{margin-left:14%;background:#1a3d37}.card.assistant{margin-right:6%}pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:6px 0}.bottom{position:sticky;bottom:0;background:#10191ef5;padding:9px 0 15px}.warn{color:#ffd083}#msg{position:fixed;bottom:14px;right:14px;background:#ffd083;color:#183335;padding:14px;border-radius:12px;z-index:2;max-width:95vw}a{color:#89f2c6}.hide,#msg:empty{display:none}hr{border:0;border-top:1px solid #334850;margin:20px 0}input[type=file]{max-width:215px}#editor{font-family:monospace}.line{max-width:100%;display:block;text-align:left;white-space:normal;overflow-wrap:anywhere}audio{max-width:100%}@media(max-width:760px){main{display:block}aside{padding:12px}aside h1{margin-bottom:6px}aside select{width:45%}aside button{width:auto;padding:7px 9px}aside hr{display:none}article{padding:16px}#state{margin-top:6px}input{max-width:100%}}
+    </style>
+  </head>
+  <body>
+    <main>
+      <aside>
+        <h1>MiniCPM Go</h1>
+        <small>当前会话与文件夹</small><br /><select id="sid" aria-label="当前工作区"></select>
+        <button id="new">＋ 新会话</button><button id="rename">重命名</button
+        ><button id="fork">建立对话分支</button>
+        <hr />
+        <nav id="nav"></nav>
+        <hr />
+        <div class="muted" id="state">连接板端服务…</div>
+      </aside>
+      <article>
+        <div class="bar">
+          <h2 class="grow" id="title">连接工作区</h2>
+          <button id="refresh">刷新</button>
+        </div>
+        <section id="chat">
+          <div id="chats"></div>
+          <div id="review"></div>
+          <div class="bottom">
+            <textarea
+              rows="3"
+              id="prompt"
+              placeholder="输入问题或工具指令，Ctrl + Enter 提交"
+            ></textarea>
+            <div class="bar">
+              <select id="model" aria-label="模型">
+                <option value="auto">自动 · 文字与工具</option>
+                <option>MiniCPM5-2B</option>
+                <option>MiniCPM5-1B</option>
+                <option>MiniCPM-V-4.7-1B</option>
+                <option>MiniCPM-V-4.7-35B-A3B</option>
+                <option>MiniCPM-OCR-1.0</option>
+                <option>MiniCPM-OCR-Jev</option>
+                <option>VoxCPM2</option>
+              </select>
+              <input
+                class="hide"
+                aria-label="JPEG 图片"
+                type="file"
+                id="image"
+                accept="image/jpeg"
+              />
+              <button id="note">记笔记</button><button id="send" class="primary">提交任务</button>
+            </div>
+            <small
+              >模型请求使用个人 MAP 额度。文字携带最近 12
+              条对话消息，语音可携带当前会话的近期笔记与工具结果。</small
+            >
+          </div>
+        </section>
+        <section id="jobs" hidden>
+          <div class="card">
+            <div class="bar">
+              <select id="kind" aria-label="任务类型">
+                <option value="status">系统检查</option>
+                <option value="inventory">盘点文件</option>
+                <option value="export">导出记录</option>
+                <option value="reminder">文字提醒</option>
+                <option value="chat">MiniCPM5 定时问答</option>
+              </select>
+              <label
+                >延时秒 <input id="delay" type="number" value="0" min="0" style="width:100px"
+              /></label>
+              <label
+                >周期秒 <input id="period" type="number" value="0" min="0" style="width:100px"
+              /></label>
+            </div>
+            <div class="bar">
+              <input class="grow" id="text" placeholder="提醒内容或定时问题" /><button
+                id="queue"
+                class="primary"
+              >
+                安排任务
+              </button>
+            </div>
+            <small>周期 0 只执行一次。提醒显示在任务页，电脑请求需在电脑端另行确认。</small>
+          </div>
+          <div id="board"></div>
+        </section>
+        <section id="files" hidden>
+          <div class="bar">
+            <input class="grow" id="search" placeholder="按文件名查找" /><button id="create">
+              新文件
+            </button>
+          </div>
+          <div class="bar" id="list"></div>
+          <div class="bar">
+            <input class="grow" id="name" placeholder="如 记录.md" /><button
+              id="save"
+              class="primary"
+            >
+              保存</button
+            ><button id="move">改名</button><button id="archive">归档</button>
+          </div>
+          <textarea id="editor" rows="16" placeholder="当前会话的 UTF-8 文本文件"></textarea>
+          <div class="bar">
+            <button id="download">下载到电脑</button><button id="attach">引用到对话</button>
+          </div>
+        </section>
+        <section id="logs" hidden>
+          <div class="bar">
+            <input id="query" class="grow" placeholder="搜索本会话的笔记和操作" /><button
+              id="filter"
+            >
+              搜索</button
+            ><button id="export">导出 Markdown</button>
+          </div>
+          <div id="events"></div>
+        </section>
+        <section id="apps" hidden>
+          <div class="card">
+            在 MiniCPM Go
+            里直接开始语音，确认操作后才切换其他应用。下列应用切换请求必须在开发板上确认。
+          </div>
+          <div class="bar" id="targets"></div>
+          <h3>电脑协作</h3>
+          <div class="bar" id="pc"></div>
+          <small>电脑运行 PC 桥接程序并手动通过后才会执行，结果保存在板上的任务页。</small>
+          <h3>可以这样说</h3>
+          <div class="card">
+            「新建一个叫焊接的工作区」<br />「帮我创建清单.md，写入电阻和万用表」<br />「盘点当前工作区的文件」<br />「帮我打开相册」
+          </div>
+        </section>
+      </article>
+    </main>
+    <div id="msg" role="status"></div>
+    <script src="/ui.js"></script>
+  </body>
+</html>

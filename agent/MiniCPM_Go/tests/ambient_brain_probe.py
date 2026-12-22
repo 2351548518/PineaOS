@@ -4,6 +4,7 @@ Run from /var/lib/minicpm-go as a non-root user with -IBu and --synthetic-map.
 Add --staged for a separate copy arranged as tests/../app/. Without that flag
 only the installed application is used. Pass --text or --scene for one call.
 """
+
 import base64
 from io import BytesIO
 import os
@@ -16,6 +17,7 @@ import time
 def still():
     # A blue mug to the left of a red apple. No text, profiles or camera input.
     from PIL import Image, ImageDraw
+
     im = Image.new("RGB", (192, 144), "#fff6e1")
     draw = ImageDraw.Draw(im)
     draw.rectangle((0, 85, 191, 143), "#dbb68a")
@@ -37,17 +39,23 @@ def still():
 
 
 def run(staged, text, scene):
-    app = (Path(__file__).resolve().parents[1] / "app" if staged
-           else Path("/opt/pineacam/minicpm-go/app"))
+    app = (
+        Path(__file__).resolve().parents[1] / "app"
+        if staged
+        else Path("/opt/pineacam/minicpm-go/app")
+    )
     sys.path.insert(0, str(app))
     import ambient_reply as brain
     import ambient_persona
+
     for module in (brain, ambient_persona):
         if Path(module.__file__).resolve() != app / (module.__name__ + ".py"):
             raise ValueError()
     fixtures = []
     if text:
-        fixtures.append(dict(skin=4, event="keyboard", memory=dict(mood=1, bond=2, period=3, favorite=4)))
+        fixtures.append(
+            dict(skin=4, event="keyboard", memory=dict(mood=1, bond=2, period=3, favorite=4))
+        )
     if scene:
         fixtures.append(dict(skin=5, event="scene", image=still()))
     passed = True
@@ -63,11 +71,21 @@ def run(staged, text, scene):
             raw = brain.complete(request)
             stage = "validate"
             output = brain.animation(raw)
-            if (set(output) != {"pose", "text"} or output["pose"] not in brain.POSES
-                    or not 6 <= len(output["text"]) <= 20):
+            if (
+                set(output) != {"pose", "text"}
+                or output["pose"] not in brain.POSES
+                or not 6 <= len(output["text"]) <= 20
+            ):
                 raise ValueError()
-            print(expected, "OK", round((time.monotonic() - started) * 1000), "ms",
-                  output["pose"], output["text"], flush=True)
+            print(
+                expected,
+                "OK",
+                round((time.monotonic() - started) * 1000),
+                "ms",
+                output["pose"],
+                output["text"],
+                flush=True,
+            )
         except Exception as error:
             # Never print raw API data, the request, or exception detail.
             print(packet["event"], "FAILED", stage, type(error).__name__, flush=True)
@@ -77,11 +95,17 @@ def run(staged, text, scene):
 
 if __name__ == "__main__":
     opts = set(sys.argv[1:])
-    if (sys.platform != "linux" or os.geteuid() == 0 or Path.cwd() != Path("/var/lib/minicpm-go")
-            or "--synthetic-map" not in opts or {"--text", "--scene"} <= opts
-            or opts - {"--synthetic-map", "--text", "--scene", "--staged"}):
+    if (
+        sys.platform != "linux"
+        or os.geteuid() == 0
+        or Path.cwd() != Path("/var/lib/minicpm-go")
+        or "--synthetic-map" not in opts
+        or {"--text", "--scene"} <= opts
+        or opts - {"--synthetic-map", "--text", "--scene", "--staged"}
+    ):
         raise SystemExit(2)
     import resource
+
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     signal.alarm(40)
     try:

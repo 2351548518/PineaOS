@@ -15,14 +15,14 @@ trap 'rm -f "$out/_ambient_isp.so" "$out/_ambient_frame.so"; rmdir "$out"' EXIT
 # No use of OpenCV types in these headers. Suppress its large transitive includes.
 # Bound compiler memory on the 1 GB board without changing scheduler or swap.
 (
-  ulimit -v 315392
-  nice -n 15 g++ -std=c++17 -fPIC -fvisibility=hidden -DOPENCV_ALL_HPP -mcpu=cortex-a53 \
-    -Os -g0 --param ggc-min-expand=8 --param ggc-min-heapsize=4096 -shared \
-    $(python3-config --includes) -I"$sdk" -I/usr/include/opencv4 native/ambient_frame.cpp \
-    -o "$out/_ambient_frame.so" "$maix" -L/opt/lib -lax_sys -Wl,-z,relro,-z,now -s
-  nice -n 15 g++ -Wall -Werror -O3 -std=c++17 -fPIC -fvisibility=hidden -mcpu=cortex-a53 \
-    -shared $(python3-config --includes) -I"$sdk" native/ambient_isp.cpp \
-    -o "$out/_ambient_isp.so" -L/opt/lib -lax_proton -Wl,-z,relro,-z,now -s
+    ulimit -v 315392
+    nice -n 15 g++ -std=c++17 -fPIC -fvisibility=hidden -DOPENCV_ALL_HPP -mcpu=cortex-a53 \
+        -Os -g0 --param ggc-min-expand=8 --param ggc-min-heapsize=4096 -shared \
+        $(python3-config --includes) -I"$sdk" -I/usr/include/opencv4 native/ambient_frame.cpp \
+        -o "$out/_ambient_frame.so" "$maix" -L/opt/lib -lax_sys -Wl,-z,relro,-z,now -s
+    nice -n 15 g++ -Wall -Werror -O3 -std=c++17 -fPIC -fvisibility=hidden -mcpu=cortex-a53 \
+        -shared $(python3-config --includes) -I"$sdk" native/ambient_isp.cpp \
+        -o "$out/_ambient_isp.so" -L/opt/lib -lax_proton -Wl,-z,relro,-z,now -s
 )
 chmod 644 "$out"/*.so
 mv "$out/_ambient_frame.so" "$out/_ambient_isp.so" ./app/

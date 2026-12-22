@@ -1,4 +1,5 @@
 """Offline exercise of session restoration, job idempotence and budget resumes."""
+
 from contextlib import nullcontext, redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -24,11 +25,11 @@ class Board:
 
     def __init__(self, folder):
         self.STATE = folder
-        self.DEVICE = folder/"mock-touch"
+        self.DEVICE = folder / "mock-touch"
         self.DEVICE.touch()
-        (folder/"qa-page").write_text("42 0")
-        self.DB = (folder/"mock.db").as_uri() + "?mode=ro"
-        self.db = sqlite3.connect(folder/"mock.db", isolation_level=None)
+        (folder / "qa-page").write_text("42 0")
+        self.DB = (folder / "mock.db").as_uri() + "?mode=ro"
+        self.db = sqlite3.connect(folder / "mock.db", isolation_level=None)
         self.db.executescript("""
             CREATE TABLE sessions(id INTEGER PRIMARY KEY, name);
             INSERT INTO sessions VALUES(1,'original');
@@ -96,23 +97,33 @@ class Board:
             prompt = kw["text"].removeprefix("agent-goal ")
             idx = next(i for i, c in enumerate(suite.CASES, 1) if c.prompt == prompt)
             answer = {1: "blue umbrella", 2: "可以衡量性能"}.get(idx, "missing")
-            jid = sql("INSERT INTO jobs(sid,output,state) VALUES(?,?,'done')", (self.sid, answer)).lastrowid
+            jid = sql(
+                "INSERT INTO jobs(sid,output,state) VALUES(?,?,'done')", (self.sid, answer)
+            ).lastrowid
             sql("INSERT INTO turn_post_budget VALUES(?,?,1)", (jid, int(kw["max_chat_posts"])))
-            uid = sql("INSERT INTO events(sid,kind,text) VALUES(?,'user',?)", (self.sid, prompt)).lastrowid
+            uid = sql(
+                "INSERT INTO events(sid,kind,text) VALUES(?,'user',?)", (self.sid, prompt)
+            ).lastrowid
             aid = None
             if idx == 3:
                 sql("UPDATE jobs SET state='paused' WHERE id=?", (jid,))
                 sql("INSERT INTO agent_resume VALUES(?,?,'数量是多少？','')", (jid, self.sid))
                 sql("INSERT INTO agent_steps VALUES(?,?,1,1,'go_ask','review')", (jid, self.sid))
             else:
-                aid = sql("INSERT INTO events(sid,kind,text) VALUES(?,'assistant',?)", (self.sid, answer)).lastrowid
+                aid = sql(
+                    "INSERT INTO events(sid,kind,text) VALUES(?,'assistant',?)", (self.sid, answer)
+                ).lastrowid
             sql("INSERT INTO agent_turns VALUES(?,?,?,?,?,'','')", (jid, self.sid, key, uid, aid))
         elif op == "reply":
             jid = int(kw["id"])
             answer = suite.CASES[2].answer
-            ack = sql("INSERT INTO events(sid,kind,text) VALUES(?,'user',?)", (self.sid, kw["text"])).lastrowid
+            ack = sql(
+                "INSERT INTO events(sid,kind,text) VALUES(?,'user',?)", (self.sid, kw["text"])
+            ).lastrowid
             sql("INSERT INTO turn_answers VALUES(?,?,?,?)", (jid, self.sid, key, ack))
-            aid = sql("INSERT INTO events(sid,kind,text) VALUES(?,'assistant',?)", (self.sid, answer)).lastrowid
+            aid = sql(
+                "INSERT INTO events(sid,kind,text) VALUES(?,'assistant',?)", (self.sid, answer)
+            ).lastrowid
             sql("UPDATE agent_turns SET reply_event=? WHERE job=?", (aid, jid))
             sql("UPDATE jobs SET state='done',output=? WHERE id=?", (answer, jid))
             sql("UPDATE turn_post_budget SET used=used+1 WHERE job=?", (jid,))
@@ -133,7 +144,11 @@ class Driver(unittest.TestCase):
     def batch(self, batch="old", cap=140, count=3):
         args = SimpleNamespace(batch=batch, max_posts=cap, count=count)
         output = StringIO()
-        with redirect_stdout(output), patch.object(suite.time, "sleep"), patch.object(suite.os.path, "lexists", return_value=False):
+        with (
+            redirect_stdout(output),
+            patch.object(suite.time, "sleep"),
+            patch.object(suite.os.path, "lexists", return_value=False),
+        ):
             result = suite.batch_run(self.board, args, self.root)
         self.assertEqual(self.board.sid, "1")
         self.assertEqual(self.board.page, "home")
@@ -148,9 +163,12 @@ class Driver(unittest.TestCase):
         self.assertEqual(len(self.board.keys), 4)
         self.assertEqual(self.batch("new"), 0)
         self.assertEqual(len(self.board.keys), 8)
-        self.assertEqual(self.board.db.execute(
-            "SELECT sid,count(*),sum(used) FROM jobs JOIN turn_post_budget ON job=id GROUP BY sid"
-        ).fetchall(), [(2, 3, 4), (3, 3, 4)])
+        self.assertEqual(
+            self.board.db.execute(
+                "SELECT sid,count(*),sum(used) FROM jobs JOIN turn_post_budget ON job=id GROUP BY sid"
+            ).fetchall(),
+            [(2, 3, 4), (3, 3, 4)],
+        )
 
     def test_aborted_ack_is_never_submitted_again(self):
         self.board.defect = "duplicate"

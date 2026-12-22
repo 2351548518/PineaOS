@@ -1,4 +1,5 @@
 """Public-checkout regression tests. No private assets, device or network."""
+
 import ast
 from pathlib import Path
 import re
@@ -14,33 +15,38 @@ ROOT = Path(__file__).resolve().parents[1]
 LAYOUT = runpy.run_path(str(ROOT / "tools/layout.py"))
 DEPLOY = ast.parse((ROOT / "tools/deploy.py").read_bytes())
 RELEASE = next(f for f in DEPLOY.body if getattr(f, "name", None) == "release_inputs")
-PATHS = {s.value for s in ast.walk(RELEASE)
-         if isinstance(s, ast.Constant) and isinstance(s.value, str)}
+PATHS = {
+    s.value for s in ast.walk(RELEASE) if isinstance(s, ast.Constant) and isinstance(s.value, str)
+}
 
 
 class AgentModules(unittest.TestCase):
     def test_release_covers_agent_headers_and_local_includes(self):
-        actual = {p.relative_to(ROOT).as_posix()
-                  for p in (ROOT / "native/agent").rglob("*.hpp")}
+        actual = {p.relative_to(ROOT).as_posix() for p in (ROOT / "native/agent").rglob("*.hpp")}
         staged = {s for s in PATHS if s.startswith("native/agent/") and s.endswith(".hpp")}
         self.assertSetEqual(actual, staged)
         seen = set()
-        pending = [ROOT / f for f in ("native/main.cpp", "native/agent/main.cpp",
-                                      "native/agent/sandbox/runner.cpp")]
+        pending = [
+            ROOT / f
+            for f in ("native/main.cpp", "native/agent/main.cpp", "native/agent/sandbox/runner.cpp")
+        ]
         while pending:
             file = pending.pop()
             if file in seen:
                 continue
             seen.add(file)
             self.assertIn(file.relative_to(ROOT).as_posix(), PATHS)
-            includes = re.findall(r'^\s*#include\s+"([^"]+)"', file.read_text(encoding="utf8"), re.M)
+            includes = re.findall(
+                r'^\s*#include\s+"([^"]+)"', file.read_text(encoding="utf8"), re.M
+            )
             pending.extend((file.parent / name).resolve(strict=True) for name in includes)
 
     def test_rust_test_goals_match_the_public_fixtures(self):
         cases = runpy.run_path(str(ROOT / "tests/qa_goals.py"))["CASES"]
         goals = ROOT / "native/ui/tests/goals.txt"
-        self.assertEqual(goals.read_text(encoding="utf8").splitlines(),
-                         [case["goal"] for case in cases])
+        self.assertEqual(
+            goals.read_text(encoding="utf8").splitlines(), [case["goal"] for case in cases]
+        )
 
     def test_remote_model_registry_matches_python_clients(self):
         catalog = runpy.run_path(str(ROOT / "app/runtime/pinea_models.py"))["REMOTE"]
@@ -68,8 +74,12 @@ class AgentModules(unittest.TestCase):
             stage = Path(temp)
             for name, src in modules.items():
                 shutil.copyfile(src, stage / name)
-            subprocess.run([sys.executable, "-IB", str(ROOT / "tools/check_clients.py"), str(stage)],
-                           cwd=stage, check=True, timeout=20)
+            subprocess.run(
+                [sys.executable, "-IB", str(ROOT / "tools/check_clients.py"), str(stage)],
+                cwd=stage,
+                check=True,
+                timeout=20,
+            )
             probe = (
                 "import sys,runpy; from pathlib import Path; "
                 "root=Path(sys.argv[1]); runpy.run_path(str(root/'tools/layout.py'))['activate'](root); "
@@ -79,8 +89,9 @@ class AgentModules(unittest.TestCase):
                 "assert Path(pinea_device.__file__).parent == root/'app/runtime'; "
                 "assert Path(pinea_models.__file__).parent == root/'app/runtime'"
             )
-            subprocess.run([sys.executable, "-IB", "-c", probe, str(ROOT)],
-                           cwd=stage, check=True, timeout=20)
+            subprocess.run(
+                [sys.executable, "-IB", "-c", probe, str(ROOT)], cwd=stage, check=True, timeout=20
+            )
 
 
 if __name__ == "__main__":

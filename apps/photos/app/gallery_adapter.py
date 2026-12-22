@@ -3,6 +3,7 @@
 One worker, one latest frame and an optional audio pipe. The desktop polls read().
 No shell, ffprobe, network protocols, media exports or filesystem cache.
 """
+
 import os
 import shutil
 import stat
@@ -78,7 +79,7 @@ def _tracks(stream, length):
             stream.seek(begin)
             size, kind = struct.unpack(">I4s", stream.read(8))
             if size == 1:
-                size, = struct.unpack(">Q", stream.read(8))
+                (size,) = struct.unpack(">Q", stream.read(8))
             elif not size:
                 size = end - begin
             body = stream.tell()
@@ -93,8 +94,9 @@ def _tracks(stream, length):
                 stream.seek(body + (20 if wide else 12))
                 if stream.tell() + (12 if wide else 8) > begin:
                     raise ValueError("invalid duration")
-                rate, ticks = struct.unpack(">IQ" if wide else ">II",
-                                            stream.read(12 if wide else 8))
+                rate, ticks = struct.unpack(
+                    ">IQ" if wide else ">II", stream.read(12 if wide else 8)
+                )
                 if rate:
                     duration = ticks / rate
             elif depth == len(hierarchy) and kind in (b"avc1", b"avc3"):
@@ -106,7 +108,16 @@ def _tracks(stream, length):
                     raise ValueError("oversized movie")
                 avc = True
             elif depth == len(hierarchy) and kind in (
-                    b"mp4a", b"alac", b"lpcm", b"sowt", b"twos", b"Opus", b"ac-3", b"ec-3", b"fLaC"):
+                b"mp4a",
+                b"alac",
+                b"lpcm",
+                b"sowt",
+                b"twos",
+                b"Opus",
+                b"ac-3",
+                b"ec-3",
+                b"fLaC",
+            ):
                 audio = True
             elif depth < len(hierarchy) and kind == hierarchy[depth]:
                 boxes(body + (8 if kind == b"stsd" else 0), begin, depth + 1)
@@ -128,11 +139,28 @@ def _speaker():
     if os.name != "posix":
         raise OSError("no board output")
     proc = subprocess.Popen(
-        ["/usr/bin/aplay", "-q", "-D", "plughw:0,1", "-t", "raw", "-f", "S16_LE",
-         "-c", "1", "-r", str(RATE), "--period-size=480", "--buffer-size=2400",
-         "--start-delay=20000"],
-        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        bufsize=0)
+        [
+            "/usr/bin/aplay",
+            "-q",
+            "-D",
+            "plughw:0,1",
+            "-t",
+            "raw",
+            "-f",
+            "S16_LE",
+            "-c",
+            "1",
+            "-r",
+            str(RATE),
+            "--period-size=480",
+            "--buffer-size=2400",
+            "--start-delay=20000",
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        bufsize=0,
+    )
     try:
         # Each write is <= Linux PIPE_BUF. A busy device cannot stall navigation.
         os.set_blocking(proc.stdin.fileno(), False)
@@ -159,8 +187,21 @@ def _input(stream, item, offset, ffmpeg, video):
         kwargs["pass_fds"] = (stream.fileno(),)
     else:
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    args = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1",
-            "-filter_threads", "1", "-protocol_whitelist", "file", "-f", "mov"]
+    args = [
+        ffmpeg,
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-threads",
+        "1",
+        "-filter_threads",
+        "1",
+        "-protocol_whitelist",
+        "file",
+        "-f",
+        "mov",
+    ]
     args += ["-c:v", "h264"] if video else ["-vn"]
     if offset:
         args += ["-ss", "%.6f" % offset]
@@ -171,11 +212,33 @@ def _soundtrack(item, offset, ffmpeg):
     with _source(item) as stream:
         args, kwargs = _input(stream, item, offset, ffmpeg, False)
         # Insert silence for delayed audio and account for edits/encoder padding.
-        args += ["-map", "0:a:0", "-vn", "-sn", "-dn", "-threads", "1", "-ac", "1",
-                 "-af", "aresample=async=1:first_pts=0", "-ar", str(RATE),
-                 "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"]
-        return subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, **kwargs)
+        args += [
+            "-map",
+            "0:a:0",
+            "-vn",
+            "-sn",
+            "-dn",
+            "-threads",
+            "1",
+            "-ac",
+            "1",
+            "-af",
+            "aresample=async=1:first_pts=0",
+            "-ar",
+            str(RATE),
+            "-c:a",
+            "pcm_s16le",
+            "-f",
+            "s16le",
+            "pipe:1",
+        ]
+        return subprocess.Popen(
+            args,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            **kwargs,
+        )
 
 
 def _frame(pipe):
@@ -195,8 +258,11 @@ class GalleryAdapter:
 
     def __init__(self, pictures=PICTURES, videos=VIDEOS, *, speaker_factory=None):
         self._pictures, self._videos = Path(pictures), Path(videos)
-        self._ffmpeg = ("/usr/local/bin/ffmpeg" if os.name == "posix"
-                        and os.path.isfile("/usr/local/bin/ffmpeg") else shutil.which("ffmpeg"))
+        self._ffmpeg = (
+            "/usr/local/bin/ffmpeg"
+            if os.name == "posix" and os.path.isfile("/usr/local/bin/ffmpeg")
+            else shutil.which("ffmpeg")
+        )
         self._cv = threading.Condition()
         self._closed = False
         self._jobs, self._cache, self._events = OrderedDict(), OrderedDict(), OrderedDict()
@@ -279,6 +345,7 @@ class GalleryAdapter:
     def _open_speaker(self):
         # Called with _cv held. Take ownership only on the first audible frame.
         from pinea_hal import device
+
         self._speaker_lease = device.acquire("speaker")
         try:
             self._speaker = self._speaker_factory()
@@ -290,6 +357,7 @@ class GalleryAdapter:
         lease, self._speaker_lease = self._speaker_lease, None
         if lease is not None:
             from pinea_hal import device
+
             device.release(lease)
 
     def _silence(self):
@@ -329,8 +397,12 @@ class GalleryAdapter:
                 self._cv.notify_all()
                 return "video_state", "starting"
             if self._movie is not None and key == "video_seek":
-                if (not isinstance(value, str) or not value.isascii() or
-                        not value.isdigit() or len(value) > 4):
+                if (
+                    not isinstance(value, str)
+                    or not value.isascii()
+                    or not value.isdigit()
+                    or len(value) > 4
+                ):
                     return "video_state", "error"
                 target = min(1000, int(value))
                 frame, item, paused = self._image, self._movie, self._paused
@@ -418,8 +490,10 @@ class GalleryAdapter:
                                 del self._jobs[other]
                     else:
                         self._cache[self._job] = image
-                    while (len(self._cache) > 10 or
-                           sum(v.width * v.height for v in self._cache.values() if v) > 700_000):
+                    while (
+                        len(self._cache) > 10
+                        or sum(v.width * v.height for v in self._cache.values() if v) > 700_000
+                    ):
                         self._cache.popitem(last=False)
                     self._events["media_ready"] = ""
                 self._job = None
@@ -438,10 +512,24 @@ class GalleryAdapter:
             args += ["-map", "0:v:0", "-an", "-sn", "-dn", "-vf", filters]
             if thumb:
                 args += ["-frames:v", "1"]
-            args += ["-threads", "1", "-pix_fmt", "rgb24", "-c:v", "ppm",
-                     "-f", "image2pipe", "pipe:1"]
-            proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, **kwargs)
+            args += [
+                "-threads",
+                "1",
+                "-pix_fmt",
+                "rgb24",
+                "-c:v",
+                "ppm",
+                "-f",
+                "image2pipe",
+                "pipe:1",
+            ]
+            proc = subprocess.Popen(
+                args,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                **kwargs,
+            )
             try:
                 with self._cv:
                     if epoch != self._epoch:
@@ -487,7 +575,7 @@ class GalleryAdapter:
             audio.wait()
         if drain and out is not None:
             try:
-                out.wait(timeout=.25)
+                out.wait(timeout=0.25)
             except subprocess.TimeoutExpired:
                 _terminate(out)
                 out.wait()
@@ -515,7 +603,7 @@ class GalleryAdapter:
         try:
             data = self._pcm.stdout.read(FRAME_BYTES)
             if not data:
-                failed = self._pcm.wait(timeout=.2) != 0
+                failed = self._pcm.wait(timeout=0.2) != 0
                 self._close_sound(drain=not failed)
                 if failed:
                     raise OSError("audio decoder unavailable")

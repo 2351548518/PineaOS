@@ -1,4 +1,5 @@
 """Exercise verification, isolation and private exports using synthetic tar files."""
+
 import hashlib
 import io
 import json
@@ -51,8 +52,11 @@ class OriginalProjectTest(unittest.TestCase):
                     entry.size = len(blob)
                     files[name] = hashlib.sha256(blob).hexdigest()
                     ar.addfile(entry, io.BytesIO(blob))
-        self.manifest = dict(files=files, length=dest.stat().st_size,
-                             sha256=hashlib.sha256(dest.read_bytes()).hexdigest())
+        self.manifest = dict(
+            files=files,
+            length=dest.stat().st_size,
+            sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),
+        )
 
     def test_generate_only_new_projects(self):
         info = projects.verify(self.manifest, {"camera"})

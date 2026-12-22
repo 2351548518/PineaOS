@@ -1,4 +1,5 @@
 """Isolated IPC tests for Linux hosts and ARM64 staging. No device opens."""
+
 from contextlib import ExitStack
 from pathlib import Path
 import argparse
@@ -13,10 +14,10 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-if (HERE/"sdk").exists():
-    sys.path.insert(0, str(HERE/"sdk"))
+if (HERE / "sdk").exists():
+    sys.path.insert(0, str(HERE / "sdk"))
 else:
-    sys.path[:0] = [str(ROOT/"hardware/clients"), str(ROOT/"desktop/PineaDesk/app")]
+    sys.path[:0] = [str(ROOT / "hardware/clients"), str(ROOT / "desktop/PineaDesk/app")]
 import pinea_device
 import pacing
 
@@ -30,13 +31,15 @@ class Services(unittest.TestCase):
         for name in ("camera", "audio", "power"):
             path = str(self.directory / ("pinea-" + name + ".sock"))
             self.paths[name] = path
-            proc = stack.enter_context(subprocess.Popen([BIN / ("pinea-" + name), "--listen", path]))
+            proc = stack.enter_context(
+                subprocess.Popen([BIN / ("pinea-" + name), "--listen", path])
+            )
             stack.callback(proc.terminate)
             for _ in range(200):
                 self.assertIsNone(proc.poll())
                 if Path(path).exists():
                     break
-                time.sleep(.01)
+                time.sleep(0.01)
             self.assertEqual(Path(path).stat().st_mode & 0o777, 0o600)
         stack.enter_context(patch.object(pinea_device, "_SOCKET_DIR", str(self.directory)))
 
@@ -54,7 +57,7 @@ class Services(unittest.TestCase):
         for _ in range(100):
             if self.query(name, b"STATUS") == b"S1 0\n":
                 return
-            time.sleep(.01)
+            time.sleep(0.01)
         self.fail("lease was not released: " + name)
 
     def test_atomic_claim_and_rollback(self):
@@ -99,8 +102,9 @@ class Services(unittest.TestCase):
                 "os.execv(sys.argv[2],sys.argv[2:])"
             )
             fd = listener.fileno()
-            with subprocess.Popen([sys.executable, "-I", "-c", code, str(fd), BIN/"pinea-camera"],
-                                  pass_fds=[fd]) as child:
+            with subprocess.Popen(
+                [sys.executable, "-I", "-c", code, str(fd), BIN / "pinea-camera"], pass_fds=[fd]
+            ) as child:
                 try:
                     self.assertEqual(self.query("inherited", b"HOLD camera,npu"), b"Y")
                     self.idle("inherited")
@@ -111,10 +115,17 @@ class Services(unittest.TestCase):
         self.assertEqual(self.query("audio", b"HOLD camera"), b"E")
         self.assertEqual(self.query("power", b"HOLD npu"), b"E")
         self.assertEqual(self.query("camera", b"HOLD camera,camera"), b"E")
-        with subprocess.Popen([sys.executable, "-I", "-c",
+        with subprocess.Popen(
+            [
+                sys.executable,
+                "-I",
+                "-c",
                 "import socket,sys,time;s=socket.socket(socket.AF_UNIX);s.connect(sys.argv[1]);"
                 "s.sendall(b'HOLD camera\\n');print(s.recv(1).decode(),flush=True);time.sleep(4)",
-                self.paths["camera"]], stdout=subprocess.PIPE) as client:
+                self.paths["camera"],
+            ],
+            stdout=subprocess.PIPE,
+        ) as client:
             self.assertEqual(client.stdout.readline(), b"Y\n")
             self.assertEqual(self.query("camera", b"HOLD camera"), b"B")
             client.kill()
@@ -125,7 +136,7 @@ class Services(unittest.TestCase):
         tag, level, charging, temp, freq = self.query("power", b"READ").split()
         self.assertEqual(tag, b"P1")
         self.assertIn(charging, (b"0", b"1"))
-        for value, limit in ((level,100), (temp,150000), (freq,5000000)):
+        for value, limit in ((level, 100), (temp, 150000), (freq, 5000000)):
             self.assertTrue(-1 <= int(value) <= limit)
         with patch.object(pacing, "POWER_SOCKET", self.paths["power"]):
             self.assertEqual(pacing.power_meter(), pacing.battery())
@@ -137,6 +148,6 @@ class Services(unittest.TestCase):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", type=Path, default=ROOT/"services/target/debug")
+    parser.add_argument("--bin", type=Path, default=ROOT / "services/target/debug")
     BIN = parser.parse_args().bin.resolve()
     unittest.main(argv=[sys.argv[0]], verbosity=2)

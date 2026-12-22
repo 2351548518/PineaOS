@@ -1,4 +1,5 @@
 """Local MaixPy line_tracking bridge. Coordinate reports require per-session consent."""
+
 from itertools import islice
 import os
 from pathlib import Path
@@ -25,8 +26,12 @@ def parse_lab(fields):
 
 
 def _small_file(st):
-    return (stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_size <= 64
-            and (os.name != "posix" or (st.st_uid == os.geteuid() and not st.st_mode & 0o022)))
+    return (
+        stat.S_ISREG(st.st_mode)
+        and st.st_nlink == 1
+        and st.st_size <= 64
+        and (os.name != "posix" or (st.st_uid == os.geteuid() and not st.st_mode & 0o022))
+    )
 
 
 def _load(path):
@@ -74,7 +79,7 @@ class ColorAdapter(VisionAdapter):
         self.values = DEFAULT
         self.binary = False
         self._port = None
-        self._next_report = 0.
+        self._next_report = 0.0
         self._report_failure = None
 
     def _stop_uart(self):
@@ -95,10 +100,11 @@ class ColorAdapter(VisionAdapter):
             return "color_uart", "on"
         try:
             from maix import app, comm
+
             if app.get_sys_config_kv("comm", "method", "", False).strip().lower() != "uart":
                 return "color_uart", "disabled"
             self._port = comm.CommProtocol()
-            self._next_report = 0.
+            self._next_report = 0.0
             return "color_uart", "on"
         except Exception:
             self._stop_uart()
@@ -110,7 +116,7 @@ class ColorAdapter(VisionAdapter):
         if not 0 <= theta <= 180:
             raise ValueError()
         # Maix regression uses Y as the angular reference. UART uses X.
-        angle = 270-theta if theta > 90 else 90-theta
+        angle = 270 - theta if theta > 90 else 90 - theta
         return struct.pack("<5h", x1, y1, x2, y2, angle)
 
     def _report(self, primary):
@@ -119,7 +125,7 @@ class ColorAdapter(VisionAdapter):
         now = time.monotonic()
         if now < self._next_report:
             return
-        self._next_report = now + .1
+        self._next_report = now + 0.1
         try:
             payload = self._packet(primary)
         except Exception:
@@ -154,6 +160,7 @@ class ColorAdapter(VisionAdapter):
             try:
                 self._acquire(npu=False)
                 from maix import camera, image
+
                 self._image = image
                 self._camera = camera.Camera(320, 240, image.Format.FMT_RGB888)
                 return "color", " ".join(map(str, self.values))
@@ -206,12 +213,24 @@ class ColorAdapter(VisionAdapter):
     def _analyze(self):
         image = self._source
         lab = [list(self.values)]
-        found = image.get_regression(lab, x_stride=2, y_stride=2, area_threshold=50,
-                                     pixels_threshold=40, robust=False)
+        found = image.get_regression(
+            lab, x_stride=2, y_stride=2, area_threshold=50, pixels_threshold=40, robust=False
+        )
         rows = []
         for line in islice(found, 8):
-            rows.append([int(n) for n in (line.x1(), line.y1(), line.x2(), line.y2(),
-                                          line.theta(), line.magnitude())])
+            rows.append(
+                [
+                    int(n)
+                    for n in (
+                        line.x1(),
+                        line.y1(),
+                        line.x2(),
+                        line.y2(),
+                        line.theta(),
+                        line.magnitude(),
+                    )
+                ]
+            )
         rows.sort(key=lambda r: -r[5])
         if rows:
             self._report(rows[0])

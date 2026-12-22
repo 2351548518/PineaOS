@@ -68,7 +68,7 @@ const fn run() {
     assert!(Plan::parse(b"settings,brightness:101", 0).is_none());
     assert!(Plan::parse(b"settings,brightness:1a", 0).is_none());
     assert!(Plan::parse(b"settings,brightness:100\n", 0).is_none());
-    assert!(Plan::parse(&[b'a';MAX_BYTES+1], 0).is_none());
+    assert!(Plan::parse(&[b'a'; MAX_BYTES + 1], 0).is_none());
     assert!(plan(b"settings,brightness:10").steps[1] == 10);
     assert!(plan(b"settings,brightness:99").steps[1] == 99);
     assert!(plan(b"settings,brightness:100").steps[1] == 100);
@@ -84,12 +84,12 @@ const fn run() {
     let mut p = plan(b"camera,snap,photos,view,settings,brightness:58,home,pet");
     assert!(p.current(0) == 0 && p.current(7) == 7);
     assert!(p.current(8) == INVALID && p.current(u32::MAX) == INVALID);
-    let sequence = [CAMERA,SNAP,PHOTOS,VIEW,SETTINGS,58,HOME,PET];
+    let sequence = [CAMERA, SNAP, PHOTOS, VIEW, SETTINGS, 58, HOME, PET];
     let mut i = 0;
     while i < MAX_STEPS {
-        assert!(p.begin(100+i as u64) == i as i32);
+        assert!(p.begin(100 + i as u64) == i as i32);
         assert!(p.current(0) == i as i32);
-        assert!(p.ack(sequence[i], 101+i as u64) == (i+1) as i32);
+        assert!(p.ack(sequence[i], 101 + i as u64) == (i + 1) as i32);
         i += 1;
     }
     assert!(p.current(0) == INVALID);
@@ -161,7 +161,10 @@ fn foreign_boundary_and_handle_reuse() {
         gh_free(slots[0]);
         let fresh = gh_new(bytes.as_ptr(), bytes.len(), 30);
         assert!(!fresh.is_null() && fresh != slots[0]);
-        for h in slots { gh_free(h); gh_free(h); }
+        for h in slots {
+            gh_free(h);
+            gh_free(h);
+        }
         assert_eq!(gh_status(slots[0], 31), INVALID);
         assert_eq!(gh_status(fresh, 31), ACTIVE);
         assert_eq!(gh_ack(fresh, ptr::null(), 1, 31), ORDER);
@@ -169,4 +172,3 @@ fn foreign_boundary_and_handle_reuse() {
         gh_free(fresh);
     }
 }
-

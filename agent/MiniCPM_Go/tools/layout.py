@@ -1,4 +1,5 @@
 """Host-only source inventory and legacy board layout. See docs/LAYOUT.md."""
+
 import argparse
 import hashlib
 from importlib.util import spec_from_file_location
@@ -20,8 +21,23 @@ GROUPS = {
     "": ("main.py", "app.yaml", "icon.png", "startup.png"),
     "ui/chat": ("pinyin.txt",),
     "ui/terminal": ("console.py",),
-    "runtime": ("pinea_models.py", "pinea_device.py", "harness.py", "agent_context.py", "agent_store.py",
-                "bridge54.py","attachments57.py", "workspace54.py", "productivity54.py", "addons54.py", "agent_tools54.py", "extension_tools54.py", "companion54.py", "lab54.py", "companion54.rgbz"),
+    "runtime": (
+        "pinea_models.py",
+        "pinea_device.py",
+        "harness.py",
+        "agent_context.py",
+        "agent_store.py",
+        "bridge54.py",
+        "attachments57.py",
+        "workspace54.py",
+        "productivity54.py",
+        "addons54.py",
+        "agent_tools54.py",
+        "extension_tools54.py",
+        "companion54.py",
+        "lab54.py",
+        "companion54.rgbz",
+    ),
     "runtime/agents": ("agents.py", "agent_loop.py", "team_worker.py"),
     "runtime/tools": ("schema.py", "productivity.py", "workspace_run.py"),
     "memory": ("agent_memory.py",),
@@ -30,8 +46,14 @@ GROUPS = {
     "automation": ("sequence.py", "run_receipt.py"),
     "automation/background": ("background.py", "gesture_runner.py"),
     "automation/screen": ("gestures.py", "observe.py", "operator_scope.py", "goal_operator.py"),
-    "companions": ("pet_local.py", "pet_peek.py",
-                   "pet_vision.py", "pet_world.py", "buddy_cat.py", "buddy_cat.rgbz"),
+    "companions": (
+        "pet_local.py",
+        "pet_peek.py",
+        "pet_vision.py",
+        "pet_world.py",
+        "buddy_cat.py",
+        "buddy_cat.rgbz",
+    ),
     "ambient": ("ambient_sensor.py", "ambient_reply.py", "ambient_persona.py", "ambient_voice.py"),
     "addons": ("extensions.py", "community.json"),
     "addons/node": ("node_plugins.py", "node_bundle.zip", "node_host.mjs"),
@@ -58,8 +80,9 @@ def source_name(name):
 
 
 FILES = {name: folder for folder, names in GROUPS.items() for name in names}
-if (not SOURCE_NAMES.keys() <= FILES.keys() or
-        len({source_name(name).casefold() for name in FILES}) != len(FILES)):
+if not SOURCE_NAMES.keys() <= FILES.keys() or len(
+    {source_name(name).casefold() for name in FILES}
+) != len(FILES):
     raise ValueError("Invalid grouped module mapping")
 if len({name.casefold() for name in FILES}) != sum(map(len, GROUPS.values())):
     raise ValueError("Duplicate flat release name in GROUPS")
@@ -70,7 +93,10 @@ def _exists(path, *, directory=False):
         info = path.lstat()
     except FileNotFoundError:
         return False
-    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+    if (
+        stat.S_ISLNK(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
         raise ValueError(f"Refusing a symlink or reparse point: {path}")
     if not (stat.S_ISDIR if directory else stat.S_ISREG)(info.st_mode):
         raise ValueError(f"Unexpected file type: {path}")
@@ -80,10 +106,11 @@ def _exists(path, *, directory=False):
 def _app_source(base, name):
     if name not in FILES:
         raise ValueError(f"Unknown app artifact: {name}")
-    parent=base
+    parent = base
     for part in Path(FILES[name]).parts:
-        parent=parent/part
-        if not _exists(parent,directory=True):break
+        parent = parent / part
+        if not _exists(parent, directory=True):
+            break
     choices = {base / name, base / FILES[name] / source_name(name)}
     matches = [p for p in choices if _exists(p.parent, directory=True) and _exists(p)]
     if len(matches) != 1:
@@ -112,13 +139,17 @@ def inventory(root=ROOT, *, python_only=False):
         if _exists(directory, directory=True):
             for path in directory.glob("*.py"):
                 board = BOARD_NAMES.get(path.name, path.name) if folder else path.name
-                if (board not in FILES or (folder and
-                        (FILES[board] != folder or source_name(board) != path.name))):
+                if board not in FILES or (
+                    folder and (FILES[board] != folder or source_name(board) != path.name)
+                ):
                     raise ValueError(f"Unregistered Python source: {path}")
-    files = {name: _app_source(base, name) for name in FILES
-             if not python_only or name.endswith('.py')}
+    files = {
+        name: _app_source(base, name) for name in FILES if not python_only or name.endswith('.py')
+    }
     if len({p.parent == base for name, p in files.items() if FILES[name]}) != 1:
-        raise ValueError("Mixed flat and grouped layouts. Finish or undo the interrupted move first.")
+        raise ValueError(
+            "Mixed flat and grouped layouts. Finish or undo the interrupted move first."
+        )
     return files
 
 
@@ -140,8 +171,9 @@ def migrate(root=ROOT, *, undo=False):
     """Move known artifacts without rewriting bytes. Roll back a failed operation."""
     files = inventory(root)
     base = files["main.py"].parent
-    target = {name: base / name if undo else base / FILES[name] / source_name(name)
-              for name in files}
+    target = {
+        name: base / name if undo else base / FILES[name] / source_name(name) for name in files
+    }
     if files == target:
         return 0
     expected = {name: _digest(src) for name, src in files.items()}
@@ -152,9 +184,9 @@ def migrate(root=ROOT, *, undo=False):
             dst = target[name]
             if src == dst:
                 continue
-            directory=base
+            directory = base
             for part in dst.parent.relative_to(base).parts:
-                directory=directory/part
+                directory = directory / part
                 if not _exists(directory, directory=True):
                     directory.mkdir()
                     created.append(directory)
@@ -175,23 +207,25 @@ def migrate(root=ROOT, *, undo=False):
     return len(moved)
 
 
-def _copy_verified(staging,out,expected):
+def _copy_verified(staging, out, expected):
     """Win32 directory sharing can deny a rename even after closing every file."""
     out.mkdir()
-    marker=out/".incomplete"
-    created=[]
+    marker = out / ".incomplete"
+    created = []
     try:
-        with marker.open("xb"):pass
+        with marker.open("xb"):
+            pass
         created.append(marker)
         for name in expected:
-            dest=out/name
-            with (staging/name).open("rb") as src, dest.open("xb") as target:
+            dest = out / name
+            with (staging / name).open("rb") as src, dest.open("xb") as target:
                 created.append(dest)
-                shutil.copyfileobj(src,target)
-        _verify({name:out/name for name in expected},expected)
+                shutil.copyfileobj(src, target)
+        _verify({name: out / name for name in expected}, expected)
         marker.unlink()
     except BaseException:
-        for item in reversed(created):item.unlink(missing_ok=True)
+        for item in reversed(created):
+            item.unlink(missing_ok=True)
         out.rmdir()
         raise
 
@@ -204,7 +238,7 @@ def flatten(root, destination):
         raise ValueError("Choose a new destination outside the source app/ directory")
     expected = {name: _digest(src) for name, src in files.items()}
     out.parent.mkdir(parents=True, exist_ok=True)
-    staging=out.parent/(".go-stage-"+secrets.token_hex(12))
+    staging = out.parent / (".go-stage-" + secrets.token_hex(12))
     staging.mkdir(mode=0o755)
     try:
         for name, src in files.items():
@@ -221,14 +255,14 @@ def flatten(root, destination):
             except PermissionError:
                 if os.name != "nt" or os.path.lexists(out):
                     raise
-                if attempt==2:
-                    _copy_verified(staging,out,expected)
+                if attempt == 2:
+                    _copy_verified(staging, out, expected)
                     break
-                time.sleep(.1*(attempt+1))
+                time.sleep(0.1 * (attempt + 1))
     finally:
-        if _exists(staging,directory=True):
+        if _exists(staging, directory=True):
             for name in files:
-                (staging/name).unlink(missing_ok=True)
+                (staging / name).unlink(missing_ok=True)
             staging.rmdir()
     return out
 
@@ -237,8 +271,11 @@ class _BoardModules:
     """Resolve only pinned flat imports in host-side tests and tools."""
 
     def __init__(self, files):
-        self.sources = {Path(name).stem: src for name, src in files.items()
-                        if name in SOURCE_NAMES and name != src.name}
+        self.sources = {
+            Path(name).stem: src
+            for name, src in files.items()
+            if name in SOURCE_NAMES and name != src.name
+        }
 
     def find_spec(self, fullname, path=None, target=None):
         source = self.sources.get(fullname)
@@ -255,8 +292,7 @@ def activate(root=ROOT):
     paths = list(dict.fromkeys(str(src.parent) for src in files.values()))
     sys.path[:] = paths + [p for p in sys.path if p not in paths]
     # Leave the board interpreter untouched. This function is host-only.
-    sys.meta_path[:] = [finder for finder in sys.meta_path
-                        if not isinstance(finder, _BoardModules)]
+    sys.meta_path[:] = [finder for finder in sys.meta_path if not isinstance(finder, _BoardModules)]
     finder = _BoardModules(files)
     if finder.sources:
         sys.meta_path.insert(0, finder)
@@ -267,8 +303,12 @@ def main(argv=None, *, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="check layout and Python syntax without importing modules")
-    sub.add_parser("migrate", help="organize sources once").add_argument("--undo", action="store_true")
-    sub.add_parser("flatten", help="export to a new staging app directory").add_argument("destination")
+    sub.add_parser("migrate", help="organize sources once").add_argument(
+        "--undo", action="store_true"
+    )
+    sub.add_parser("flatten", help="export to a new staging app directory").add_argument(
+        "destination"
+    )
     run = sub.add_parser("run", help="run a local project script")
     run.add_argument("script")
     run.add_argument("arguments", nargs=argparse.REMAINDER)
@@ -281,7 +321,7 @@ def main(argv=None, *, root=ROOT):
         modules = [path for path in files.values() if path.suffix == ".py"]
         for path in modules:
             compile(path.read_bytes(), str(path), "exec")
-        print(f"Verified {len(modules)} modules and {len(files)-len(modules)} resources")
+        print(f"Verified {len(modules)} modules and {len(files) - len(modules)} resources")
     elif options.command == "migrate":
         print(f"Moved {migrate(root, undo=options.undo)} files")
     elif options.command == "flatten":
@@ -295,6 +335,7 @@ def main(argv=None, *, root=ROOT):
             extra = extra[1:]
         if options.command == "test":
             import pytest
+
             return pytest.main(extra or [str(Path(root) / "tests")])
         script = source_path(root, options.script)
         if script.suffix != ".py" or not _exists(script):
@@ -307,4 +348,3 @@ def main(argv=None, *, root=ROOT):
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

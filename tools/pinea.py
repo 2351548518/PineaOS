@@ -1,4 +1,5 @@
 """Offline repository tasks. No device access or installation."""
+
 from pathlib import Path
 import argparse
 import os
@@ -10,8 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 GO = ROOT / "agent/MiniCPM_Go"
 SDK = ROOT / "frameworks/PineaSDK"
 BOARD = tomllib.loads((ROOT / "hardware/pineacam.toml").read_text("utf8"))["board"]
-LOCAL = [line.strip() for line in (ROOT / "assets/local.txt").read_text("utf8").splitlines()
-         if line.strip() and not line.startswith("#")]
+LOCAL = [
+    line.strip()
+    for line in (ROOT / "assets/local.txt").read_text("utf8").splitlines()
+    if line.strip() and not line.startswith("#")
+]
 
 
 def run(*args, cwd=ROOT):
@@ -32,8 +36,18 @@ def check():
             raise SystemExit(f"Unavailable source file: {name}")
         if path.suffix == ".py":
             compile(path.read_bytes(), name, "exec")
-    run(sys.executable, "-IB", "-X", "utf8", "-m", "unittest", "discover",
-        "-s", "tests/integration", "-v")
+    run(
+        sys.executable,
+        "-IB",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests/integration",
+        "-v",
+    )
     task("tools/quality/source_style.py")
     task("tools/build/models.py", "--check")
     task("tools/build/assets.py", "--check")
@@ -44,10 +58,29 @@ def check():
 def test():
     task("tests/agent/run.py")
     task("third_party/test_manifest.py")
-    run(sys.executable, "-IB", "-X", "utf8", "-m", "unittest", "discover",
-        "-s", "tests/regression", "-v")
-    run(sys.executable, "-B", "-X", "utf8", "-m", "unittest", "discover",
-        "-s", "services/o5-board-status")
+    run(
+        sys.executable,
+        "-IB",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests/regression",
+        "-v",
+    )
+    run(
+        sys.executable,
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "services/o5-board-status",
+    )
 
 
 def host():
@@ -84,8 +117,12 @@ def assets(source):
         source = source.resolve(strict=True)
     for name in LOCAL:
         path = ROOT / name
-        if (path.resolve() != path or not path.resolve().is_relative_to(ROOT)
-                or Path(name).is_absolute() or ".." in Path(name).parts):
+        if (
+            path.resolve() != path
+            or not path.resolve().is_relative_to(ROOT)
+            or Path(name).is_absolute()
+            or ".." in Path(name).parts
+        ):
             raise SystemExit(f"Unsafe local path: {name}")
         if not git("check-ignore", "--no-index", "--", name).strip() or git("ls-files", "--", name):
             raise SystemExit(f"Local file is not excluded: {name}")
@@ -108,12 +145,21 @@ def assets(source):
 
 
 if __name__ == "__main__":
-    commands = {"check": check, "test": test, "host": host, "arm64": arm64, "package": package,
-                "bindings": bindings, "devices": lambda: task("tools/cross_compile/services.py"),
-                "profile": lambda: task("tools/profiling/footprint.py")}
+    commands = {
+        "check": check,
+        "test": test,
+        "host": host,
+        "arm64": arm64,
+        "package": package,
+        "bindings": bindings,
+        "devices": lambda: task("tools/cross_compile/services.py"),
+        "profile": lambda: task("tools/profiling/footprint.py"),
+    }
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=[*commands, "assets"])
-    parser.add_argument("--from-projects", type=Path, help="Only for assets, original flat directory")
+    parser.add_argument(
+        "--from-projects", type=Path, help="Only for assets, original flat directory"
+    )
     args = parser.parse_args()
     if args.command == "assets":
         assets(args.from_projects)

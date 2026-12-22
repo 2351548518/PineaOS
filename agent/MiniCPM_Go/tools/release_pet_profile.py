@@ -4,6 +4,7 @@ Stage the four named artifacts and staged.json (filename -> lowercase SHA-256)
 before backup. The archive pins this exact build. Recovery needs only the
 archive and journal alongside this script, even after an interrupted restore.
 """
+
 import fcntl
 import io
 import json
@@ -61,8 +62,10 @@ def check(data, expected):
     assert 10000 < len(data["go-ui53"]) <= 6 * 1024 * 1024
     lines = data["session.py"].splitlines()
     assert ('GO53_ENTRY="' + ENTRY + '"').encode() in lines
-    assert any((key + '="' + expected["go-ui53"] + '"').encode() in lines
-               for key in ("GO53_ELF", "GO53_PORTABLE_ELF","GO53_MODULAR_ELF"))
+    assert any(
+        (key + '="' + expected["go-ui53"] + '"').encode() in lines
+        for key in ("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF")
+    )
 
 
 def staged():
@@ -179,17 +182,27 @@ def apply(cmd):
 
 
 def main(args):
-    if not __debug__ or os.geteuid() or len(args) != 1 or args[0] not in ("backup", "install", "verify", "restore"):
-        raise SystemExit("Use root: python3 -IB release_pet_profile.py backup|install|verify|restore")
+    if (
+        not __debug__
+        or os.geteuid()
+        or len(args) != 1
+        or args[0] not in ("backup", "install", "verify", "restore")
+    ):
+        raise SystemExit(
+            "Use root: python3 -IB release_pet_profile.py backup|install|verify|restore"
+        )
     os.umask(0o077)
     v.secure(HERE)
     assert v.sha(read(r.A / "main.py")) == ENTRY, "unexpected application entry"
-    with os.fdopen(os.open(HERE / "release.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), "r+") as lock:
+    with os.fdopen(
+        os.open(HERE / "release.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), "r+"
+    ) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args[0] == "backup":
             backup()
         elif args[0] == "install":
             from verify_buddy import maintenance
+
             with maintenance():
                 apply("install")
         else:

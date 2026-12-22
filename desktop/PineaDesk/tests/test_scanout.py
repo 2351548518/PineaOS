@@ -1,4 +1,5 @@
 """Exercise only the host boundary. No Maix libraries or devices are used."""
+
 from enum import Enum
 from pathlib import Path
 import sys
@@ -7,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT/"app"), str(ROOT/"native")]
+sys.path[:0] = [str(ROOT / "app"), str(ROOT / "native")]
 import main
 
 
@@ -29,13 +30,17 @@ class FixedScanout(unittest.TestCase):
         h.image = SimpleNamespace(
             Fit=SimpleNamespace(FIT_FILL=0),
             Format=SimpleNamespace(FMT_RGB888=3, FMT_RGBA8888=4),
-            from_bytes=self.frame)
-        h.screen = SimpleNamespace(width=Mock(return_value=640), height=Mock(return_value=480),
-                                   show=Mock(return_value=Status.OK))
+            from_bytes=self.frame,
+        )
+        h.screen = SimpleNamespace(
+            width=Mock(return_value=640),
+            height=Mock(return_value=480),
+            show=Mock(return_value=Status.OK),
+        )
         h.scan_fit = h.fixed_fit(h.screen, h.image)
 
     def frame(self, w, h, channels, raw, copy):
-        self.assertEqual((w, h, copy, len(raw)), (640, 480, False, 640*480*channels))
+        self.assertEqual((w, h, copy, len(raw)), (640, 480, False, 640 * 480 * channels))
         return raw
 
     def test_same_size_only(self):
@@ -61,7 +66,7 @@ class FixedScanout(unittest.TestCase):
     def test_zero_fit_cached_and_source_preserved(self):
         h = self.host
         for op, channels in ((b"R", 3), (b"Q", 4)):
-            raw = bytes(range(256))*(640*480*channels//256)
+            raw = bytes(range(256)) * (640 * 480 * channels // 256)
             h.output(op, raw)
             self.assertIs(h.buffer, raw)
             self.assertIs(h.screen.show.call_args.args[0], raw)
@@ -74,9 +79,9 @@ class FixedScanout(unittest.TestCase):
     def test_panel_hides_but_does_not_discard_client_updates(self):
         h = self.host
         h.controls = SimpleNamespace(visible=True)
-        panel = bytes(640*480*3)
+        panel = bytes(640 * 480 * 3)
         h.show_panel(panel)
-        source = bytes(640*480*4)
+        source = bytes(640 * 480 * 4)
         h.output(b"Q", source)
         h.screen.show.assert_called_once_with(panel, 0)
         self.assertIs(h.panel_frame, panel)
@@ -88,7 +93,12 @@ class FixedScanout(unittest.TestCase):
 
     def test_unsupported_fit_retries_once_then_disables_for_host(self):
         h = self.host
-        for failure in (TypeError("incompatible"), RuntimeError("rejected"), Status.UNSUPPORTED, -5):
+        for failure in (
+            TypeError("incompatible"),
+            RuntimeError("rejected"),
+            Status.UNSUPPORTED,
+            -5,
+        ):
             with self.subTest(failure=failure):
                 h.scan_fit = 0
                 h.screen.show = Mock(side_effect=[failure, Status.OK, Status.OK])
@@ -96,8 +106,9 @@ class FixedScanout(unittest.TestCase):
                 h.present_fixed(frame)
                 h.present_fixed(frame)
                 self.assertIsNone(h.scan_fit)
-                self.assertEqual([c.args for c in h.screen.show.call_args_list],
-                                 [(frame, 0), (frame,), (frame,)])
+                self.assertEqual(
+                    [c.args for c in h.screen.show.call_args_list], [(frame, 0), (frame,), (frame,)]
+                )
 
     def test_default_errors_are_not_swallowed(self):
         h = self.host

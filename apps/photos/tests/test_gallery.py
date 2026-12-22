@@ -1,4 +1,5 @@
 """Offline integration tests. Only opens synthetic files in a fresh temporary directory."""
+
 import base64
 import os
 import sys
@@ -12,6 +13,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 from unittest.mock import Mock, patch
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "frameworks/PineaSDK/app"))
 from pinea_hal import device
 from gallery_adapter import GalleryAdapter, _duration, _tracks, FRAME_BYTES
@@ -19,38 +21,41 @@ from gallery_adapter import GalleryAdapter, _duration, _tracks, FRAME_BYTES
 
 # Same synthetic 2 s teal clip as below, with a synthetic 24 kHz mono AAC
 # marker only between 1.0 and 1.24 s. Routed exclusively to FakeSpeaker.
-SOUND_MOVIE = zlib.decompress(base64.b64decode(
-    b"eNrVVgtU01UYv3vwGI+NAeoQ3CbMTEMCJAJbvCsekpqGmrw2/n+Q3NjYBoEmzEyZivLQMNRMEzsallIp"
-    b"PihmWD7C1JMPIuJxzFcqjdBS1Oj773G8G2aPU6fTPfe3/72/77uv737fd4cQEmZripW5aoUcITqivoBg"
-    b"SWFWkFwZEoSQY6NcoShECMnkhXMJZFUYlxFyOIloiKr3C81ay7YfhR5aGFDDNSrJPGinauYZ12QMnQ3W"
-    b"RQ9f54HrbgJkGrsiktCo4etDytSa+yPM8xrH0hvkRK4EGkI5YXt2MaAIvXjI2Jkwl5CpLJLCXILENVOg"
-    b"r4iX5BEyktKhp8pz87Kh4VkoN06Kb1NEmGQ+hIrMxo7hUqCSCU1tuo9aI5VBe69aoyYwnW3Upf2OKaiD"
-    b"Z6J4+MZbNIZNBv3Q4ICgoICgwEChLFdaFBwago3gDQ7CbwBoxdJi9E6DPWhEDnzbnUL1cdSVMKmfInH8"
-    b"Oi0NMed+xTkC2m5KiVppXp+Cp1SjMhvXboNlXrXGaHjLPvmImgp04Tw4TwHOqs6y4SwoB9l8bL8wD3oG"
-    b"4PQfQKfWZCnu78PxLkKsBMAcQC5gAWAZYD1gO+AA4DjgW8B1wB2YxhXgjZAz3KnzObjyeoRcbyPEdgB4"
-    b"AcYCwgHPAWYDIEDYxYAVgFoA6DO3PyRw6A8IHBrtrwfsQwKHaR7LHP37gZOmR6hZ+6DAUSsK8nDN6dAn"
-    b"7gcOo9UcOG5qudWkfyJoGJXmoCmxCZo8yHKSIcemITfLVqGEkmrC6JgMrVY7BuzIhO+IqGFGYYQWIW6y"
-    b"HTB2Ho4pF5A9tGh0a9c36VDmwFyf0nnc7PrUDkGHNgNzd28bd6ebQbWZGG+H8fYY74DxjhjPwnhnjHfB"
-    b"eFeMZ2M8B+PdMJ6L8e4Y74nxwzB+OMaPwHgexnthPG4LH4wfhfF8jBdg/GmbNBFo3gvzX0I6oAcAYY/m"
-    b"AqSUZwNO/YNrlGPpBs7qeAmuNRowHQBvDwvWYy0BrAZsBXwE+BwAaYV1AfALpBrwGyewvdMYcAMIO2fY"
-    b"s8tuuG5IGWy4T7YfAJ4TdixgGgD8kl0AWAx4A7AFAPpopDpHSVCGVilkMssdGJ8OH7U0h3oMLBKa2frU"
-    b"V1JAaKi4my0nNZb4G40nA0ggKolSKcMTgn+uKeOItmsUCmPAS4yDjYELz1k2PGcTqdeMcvlsFQmmsGuX"
-    b"g1InHVm9dogeGEX5dTSpe30Sdzmic/P1KCo4DDmGHLWUc2kFf1zTaTyhAwUq+KLXCUMXXbNmoiaZGFMv"
-    b"c5KtXGsl3zRErreSd9vK16MhjBAfsT5qiDzTSq4dIjftIcrco9ZH11bvmsReXH9loKR5W/PeMd0CF27f"
-    b"KweW3eSXJz3hX/H0N9UdWbqB0s9ETWWnj9zyXlN9dYN/hbjd/ft1vuLnHk1aJI3vK68KGKbza/40aV5q"
-    b"xZZ9mx8P7/spYk5PXdPKpm5kMHxwOoXL/SJyyuFL1yL6r6xNI9NmnP1BrRyXEe4b/coEGT1xaSIZM1NZ"
-    b"28bU0mc+elIZzIrf/3yBl2dY+ey6/F1Hiryb3Q3pPjUxPeODlymTqyYMn1rje2W8KuEZckNixg91L7f5"
-    b"SQ+O/Fh3fNWzTjumdXi1Ea/5xnqNdhbQe+07l/RzOkqfut2Vpo9ulIz65GrGxrtrd0pPXsyvGPnzFE1f"
-    b"3viegjHL2/fseC/8BX8iJ39iQ92mY8ffImdtuxDfID1TP114KDTsfHkrZylP4rc4NNK1onShw61bsgV3"
-    b"LkcebsmKbBr9q8mQ1NUhQ6DubAp32v7WLn6XoXTF8aS1on2i6jjBuEsbi09tWtR/4l7wnqia+m9FT4a9"
-    b"WuSR/uWO/V/WFIPsL9YSk7dQvoFuBFYND/mwvrh2Z8PNsAMHqlP3iWJQZWXtu+vkfZ8mXxzbuddLwK5O"
-    b"q0zxSA752qYyX39QaXV3d/ew0dXDOrqfYxqavsvJ2Hxz/pmO6qQqUXX0jQFx/wnxsfzB2eceieNffUQ8"
-    b"+V0G/28cCGq3OcIo7/SfWnmWqE89LF7YReYtmFn72MrvDq311TO4ZWVtB3lu43UR41hnHckA7ud1G+Pi"
-    b"Tgo+uTyQx97TgVwCxeI7kI95fD6/Tcvg8Irmw7QzJD0/ZiJGO5/fi1B9bMu5TETfwuHAX7ZRLcbO+5xu"
-    b"mnD1qjOixjM3ml5a2NxJXk0vbbw+eKLz3ta+wYGPbp5PeGLgUNmPaP379SX7cjJb9ZHBqLffe1ZZ59vK"
-    b"nUnOMxKnbWXZrxGNnFqZS7JY9vY1Gbcjxw0ETqzuSp7s9/1wwe7K/KOVPEPpAmGLR5jOk8dr6O413Dt/"
-    b"vQj1Gn7tv148sDuUnuA7XfBewoU1dmPfmRrSm9hdcHSs5JhodVnE8hLX/SuKfknYJb0bITHcLmu5KOC8"
-    b"uTBjlqnOOdgYq7A/Rf0BsGtKiqupeuwFKlkq8ezU/b/LTkKH3wAMHURn"))
+SOUND_MOVIE = zlib.decompress(
+    base64.b64decode(
+        b"eNrVVgtU01UYv3vwGI+NAeoQ3CbMTEMCJAJbvCsekpqGmrw2/n+Q3NjYBoEmzEyZivLQMNRMEzsallIp"
+        b"PihmWD7C1JMPIuJxzFcqjdBS1Oj773G8G2aPU6fTPfe3/72/77uv737fd4cQEmZripW5aoUcITqivoBg"
+        b"SWFWkFwZEoSQY6NcoShECMnkhXMJZFUYlxFyOIloiKr3C81ay7YfhR5aGFDDNSrJPGinauYZ12QMnQ3W"
+        b"RQ9f54HrbgJkGrsiktCo4etDytSa+yPM8xrH0hvkRK4EGkI5YXt2MaAIvXjI2Jkwl5CpLJLCXILENVOg"
+        b"r4iX5BEyktKhp8pz87Kh4VkoN06Kb1NEmGQ+hIrMxo7hUqCSCU1tuo9aI5VBe69aoyYwnW3Upf2OKaiD"
+        b"Z6J4+MZbNIZNBv3Q4ICgoICgwEChLFdaFBwago3gDQ7CbwBoxdJi9E6DPWhEDnzbnUL1cdSVMKmfInH8"
+        b"Oi0NMed+xTkC2m5KiVppXp+Cp1SjMhvXboNlXrXGaHjLPvmImgp04Tw4TwHOqs6y4SwoB9l8bL8wD3oG"
+        b"4PQfQKfWZCnu78PxLkKsBMAcQC5gAWAZYD1gO+AA4DjgW8B1wB2YxhXgjZAz3KnzObjyeoRcbyPEdgB4"
+        b"AcYCwgHPAWYDIEDYxYAVgFoA6DO3PyRw6A8IHBrtrwfsQwKHaR7LHP37gZOmR6hZ+6DAUSsK8nDN6dAn"
+        b"7gcOo9UcOG5qudWkfyJoGJXmoCmxCZo8yHKSIcemITfLVqGEkmrC6JgMrVY7BuzIhO+IqGFGYYQWIW6y"
+        b"HTB2Ho4pF5A9tGh0a9c36VDmwFyf0nnc7PrUDkGHNgNzd28bd6ebQbWZGG+H8fYY74DxjhjPwnhnjHfB"
+        b"eFeMZ2M8B+PdMJ6L8e4Y74nxwzB+OMaPwHgexnthPG4LH4wfhfF8jBdg/GmbNBFo3gvzX0I6oAcAYY/m"
+        b"AqSUZwNO/YNrlGPpBs7qeAmuNRowHQBvDwvWYy0BrAZsBXwE+BwAaYV1AfALpBrwGyewvdMYcAMIO2fY"
+        b"s8tuuG5IGWy4T7YfAJ4TdixgGgD8kl0AWAx4A7AFAPpopDpHSVCGVilkMssdGJ8OH7U0h3oMLBKa2frU"
+        b"V1JAaKi4my0nNZb4G40nA0ggKolSKcMTgn+uKeOItmsUCmPAS4yDjYELz1k2PGcTqdeMcvlsFQmmsGuX"
+        b"g1InHVm9dogeGEX5dTSpe30Sdzmic/P1KCo4DDmGHLWUc2kFf1zTaTyhAwUq+KLXCUMXXbNmoiaZGFMv"
+        b"c5KtXGsl3zRErreSd9vK16MhjBAfsT5qiDzTSq4dIjftIcrco9ZH11bvmsReXH9loKR5W/PeMd0CF27f"
+        b"KweW3eSXJz3hX/H0N9UdWbqB0s9ETWWnj9zyXlN9dYN/hbjd/ft1vuLnHk1aJI3vK68KGKbza/40aV5q"
+        b"xZZ9mx8P7/spYk5PXdPKpm5kMHxwOoXL/SJyyuFL1yL6r6xNI9NmnP1BrRyXEe4b/coEGT1xaSIZM1NZ"
+        b"28bU0mc+elIZzIrf/3yBl2dY+ey6/F1Hiryb3Q3pPjUxPeODlymTqyYMn1rje2W8KuEZckNixg91L7f5"
+        b"SQ+O/Fh3fNWzTjumdXi1Ea/5xnqNdhbQe+07l/RzOkqfut2Vpo9ulIz65GrGxrtrd0pPXsyvGPnzFE1f"
+        b"3viegjHL2/fseC/8BX8iJ39iQ92mY8ffImdtuxDfID1TP114KDTsfHkrZylP4rc4NNK1onShw61bsgV3"
+        b"LkcebsmKbBr9q8mQ1NUhQ6DubAp32v7WLn6XoXTF8aS1on2i6jjBuEsbi09tWtR/4l7wnqia+m9FT4a9"
+        b"WuSR/uWO/V/WFIPsL9YSk7dQvoFuBFYND/mwvrh2Z8PNsAMHqlP3iWJQZWXtu+vkfZ8mXxzbuddLwK5O"
+        b"q0zxSA752qYyX39QaXV3d/ew0dXDOrqfYxqavsvJ2Hxz/pmO6qQqUXX0jQFx/wnxsfzB2eceieNffUQ8"
+        b"+V0G/28cCGq3OcIo7/SfWnmWqE89LF7YReYtmFn72MrvDq311TO4ZWVtB3lu43UR41hnHckA7ud1G+Pi"
+        b"Tgo+uTyQx97TgVwCxeI7kI95fD6/Tcvg8Irmw7QzJD0/ZiJGO5/fi1B9bMu5TETfwuHAX7ZRLcbO+5xu"
+        b"mnD1qjOixjM3ml5a2NxJXk0vbbw+eKLz3ta+wYGPbp5PeGLgUNmPaP379SX7cjJb9ZHBqLffe1ZZ59vK"
+        b"nUnOMxKnbWXZrxGNnFqZS7JY9vY1Gbcjxw0ETqzuSp7s9/1wwe7K/KOVPEPpAmGLR5jOk8dr6O413Dt/"
+        b"vQj1Gn7tv148sDuUnuA7XfBewoU1dmPfmRrSm9hdcHSs5JhodVnE8hLX/SuKfknYJb0bITHcLmu5KOC8"
+        b"uTBjlqnOOdgYq7A/Rf0BsGtKiqupeuwFKlkq8ezU/b/LTkKH3wAMHURn"
+    )
+)
 
 
 class FakeSpeaker:
@@ -76,20 +81,24 @@ class FakeSpeaker:
         self.reaped = True
         return 0
 
+
 # Generated once on the development host, so the board needs no encoder or lavfi:
 # ffmpeg -f lavfi -i color=c=teal:size=160x96:rate=15:duration=2 -c:v libx264
 #        -preset ultrafast -bsf:v filter_units=remove_types=6 -pix_fmt yuv420p
 #        -movflags faststart -an sample.mp4
-MOVIE = zlib.decompress(base64.b64decode(
-    b"eNrFUk9LG0EUf5tolSBUwWIPQVbIsQ1uGkIRhdg/kEOvFYRassnsmsWd7Lo7WWJPFnoopZ9gtweP9hv0"
-    b"mEML6kF6K/Rkbx76HeKbSXYyxn9HH/Pm/d7Mm9+8mfcAQLfZnu+EHgXIALeoJTNqGtQvGwDZmHpeBAAu"
-    b"jVoELkn2HGDqN2jAx0i0y1HjfhVulQyOXywwdxC/YzvizuxVNrwXbr/n2nsPUOvCLViEhWjzlhuy0Ykh"
-    b"rzibWaPEMRHolIy/fRW1C29/Cudpi7hBuhM5xFIjN9D3amabuBaP0c6p07YRzEdUkKppFshgL08Cy1ae"
-    b"MdMJXH2AtcOQNVzEP0IWEiXmkBfthq/gD69DDW0tjXj0BuMrpaJhFI3lZd11Gt1SpayceNzv41zEqJfa"
-    b"i16u/w8WttH+zVV6r3hJJvjUXa3F+xpMtE4fHmH0rG+G/vB+rvMNFgw/d/Jbyhsy8fFpnovAqTAW36Ou"
-    b"c83jWnNsbXFov+LeByVfvv4aNXcPirk3vVGe2RO0Zocw3jyb1BKWy5LaKNhcgen7rlqmJ86gGwvfmeeJ"
-    b"RjDFYVFQrJiNFXvGC4butB1Y2GmaRzEI/XXr86eVuS+QmdvtQbX0HKbLx6n82ercPd4jyYP1WK98/D9A"
-    b"1ZUU1SXal+hAop5EZylKQCJdIsmXSL5E8iWSL5F8ieSLJV8s+e4hvws+Ievk"))
+MOVIE = zlib.decompress(
+    base64.b64decode(
+        b"eNrFUk9LG0EUf5tolSBUwWIPQVbIsQ1uGkIRhdg/kEOvFYRassnsmsWd7Lo7WWJPFnoopZ9gtweP9hv0"
+        b"mEML6kF6K/Rkbx76HeKbSXYyxn9HH/Pm/d7Mm9+8mfcAQLfZnu+EHgXIALeoJTNqGtQvGwDZmHpeBAAu"
+        b"jVoELkn2HGDqN2jAx0i0y1HjfhVulQyOXywwdxC/YzvizuxVNrwXbr/n2nsPUOvCLViEhWjzlhuy0Ykh"
+        b"rzibWaPEMRHolIy/fRW1C29/Cudpi7hBuhM5xFIjN9D3amabuBaP0c6p07YRzEdUkKppFshgL08Cy1ae"
+        b"MdMJXH2AtcOQNVzEP0IWEiXmkBfthq/gD69DDW0tjXj0BuMrpaJhFI3lZd11Gt1SpayceNzv41zEqJfa"
+        b"i16u/w8WttH+zVV6r3hJJvjUXa3F+xpMtE4fHmH0rG+G/vB+rvMNFgw/d/Jbyhsy8fFpnovAqTAW36Ou"
+        b"c83jWnNsbXFov+LeByVfvv4aNXcPirk3vVGe2RO0Zocw3jyb1BKWy5LaKNhcgen7rlqmJ86gGwvfmeeJ"
+        b"RjDFYVFQrJiNFXvGC4butB1Y2GmaRzEI/XXr86eVuS+QmdvtQbX0HKbLx6n82ercPd4jyYP1WK98/D9A"
+        b"1ZUU1SXal+hAop5EZylKQCJdIsmXSL5E8iWSL5F8ieSLJV8s+e4hvws+Ievk"
+    )
+)
 
 
 class AdapterTest(unittest.TestCase):
@@ -103,7 +112,7 @@ class AdapterTest(unittest.TestCase):
             except PermissionError:
                 if os.name != "nt":
                     raise
-                time.sleep(.05)
+                time.sleep(0.05)
         td.cleanup()
 
     def setUp(self):
@@ -117,8 +126,9 @@ class AdapterTest(unittest.TestCase):
         self.movie = self.clips / "test.mp4"
         self.movie.write_bytes(MOVIE)
         self.outputs = []
-        self.adapter = GalleryAdapter(self.pics, self.clips,
-                                      speaker_factory=lambda: FakeSpeaker(self.outputs))
+        self.adapter = GalleryAdapter(
+            self.pics, self.clips, speaker_factory=lambda: FakeSpeaker(self.outputs)
+        )
         self.addCleanup(self.adapter.close)
 
     def wait_for(self, event, value=None, timeout=8):
@@ -179,11 +189,18 @@ class AdapterTest(unittest.TestCase):
         (self.pics / "mixed.mp4").write_bytes(MOVIE)
         with self.photo.open("wb") as stream:
             stream.truncate(16 * 1024 * 1024 + 1)
-        for path in (outside, self.photo, self.pics / "mixed.mp4", hidden / "test.mp4",
-                     self.clips / ".." / "outside.mp4", "https://invalid.local/test.mp4"):
+        for path in (
+            outside,
+            self.photo,
+            self.pics / "mixed.mp4",
+            hidden / "test.mp4",
+            self.clips / ".." / "outside.mp4",
+            "https://invalid.local/test.mp4",
+        ):
             self.assertIsNone(self.adapter._item(str(path)))
-            self.assertEqual(self.adapter.request("video_play", str(path)),
-                             ("video_state", "unsupported"))
+            self.assertEqual(
+                self.adapter.request("video_play", str(path)), ("video_state", "unsupported")
+            )
         self.assertIsNone(self.adapter.media(str(self.movie), 641, 480, False))
         self.assertIsNone(self.adapter.media(str(self.movie), 0, 480, False))
         self.assertIsNone(self.adapter.read())
@@ -216,8 +233,12 @@ class AdapterTest(unittest.TestCase):
     def test_bad_mp4(self):
         with self.movie.open("rb") as fp:
             self.assertAlmostEqual(_duration(fp, len(MOVIE)), 2)
-        for data in [b"failure", MOVIE.replace(b"avc1", b"zzzz"), MOVIE[:70],
-                     b"\0\0\0\1moov" + b"\xff" * 8]:
+        for data in [
+            b"failure",
+            MOVIE.replace(b"avc1", b"zzzz"),
+            MOVIE[:70],
+            b"\0\0\0\1moov" + b"\xff" * 8,
+        ]:
             self.movie.write_bytes(data)
             with self.movie.open("rb") as fp, self.assertRaises(ValueError):
                 _duration(fp, len(data))
@@ -227,8 +248,9 @@ class AdapterTest(unittest.TestCase):
 
     def play(self):
         self.assertIsNotNone(self.adapter._ffmpeg, "FFmpeg required")
-        self.assertEqual(self.adapter.request("video_play", str(self.movie)),
-                         ("video_state", "starting"))
+        self.assertEqual(
+            self.adapter.request("video_play", str(self.movie)), ("video_state", "starting")
+        )
         self.wait_for("video_state", "playing")
 
     def test_preview_pause_seek_resume_end_replay_and_stop(self):
@@ -244,7 +266,7 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(self.adapter.request("video_seek", "500"), ("video_pos", "500"))
         self.wait_for("video_state", "paused")
         self.wait_for("video_pos", "500")
-        time.sleep(.15)
+        time.sleep(0.15)
         self.assertIsNone(self.adapter.read())
         self.assertEqual(self.adapter.request("video_resume", ""), ("video_state", "playing"))
         self.wait_for("video_state", "ended")
@@ -334,8 +356,10 @@ class AdapterTest(unittest.TestCase):
 
     def test_speaker_lease_follows_output_lifetime(self):
         lease = object()
-        with patch.object(device, "acquire", return_value=lease) as grant, \
-                patch.object(device, "release") as release:
+        with (
+            patch.object(device, "acquire", return_value=lease) as grant,
+            patch.object(device, "release") as release,
+        ):
             self.movie.write_bytes(SOUND_MOVIE)
             self.play()
             self.wait_for("video_pos")
@@ -354,8 +378,10 @@ class AdapterTest(unittest.TestCase):
 
     def test_missing_audio_device_does_not_interrupt_video(self):
         self.movie.write_bytes(SOUND_MOVIE)
+
         def missing():
             raise FileNotFoundError()
+
         self.adapter._speaker_factory = missing
         self.adapter.request("video_play", str(self.movie))
         self.wait_for("video_audio", "unavailable")

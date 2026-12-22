@@ -37,10 +37,13 @@ class RegistryTest(unittest.TestCase):
             "[alpha]\n[benchmark]\n[minicpm_go]\nname=MiniCPM Go\nname[zh]=MiniCPM Go\n"
             "version=0.4.1\nauthor=Dev\nicon=icon.png\ndesc=Text\ndesc[zh]=中文\nexec=main.py\n"
         )
-        self.assertEqual([a["id"] for a in apps],
-                         ["minicpm_go", "benchmark", "settings", "camera", "zeta", "alpha"])
-        self.assertEqual(apps[0], {"id": "minicpm_go", "name": "MiniCPM Go",
-                                   "icon": str(icon), "managed": True})
+        self.assertEqual(
+            [a["id"] for a in apps],
+            ["minicpm_go", "benchmark", "settings", "camera", "zeta", "alpha"],
+        )
+        self.assertEqual(
+            apps[0], {"id": "minicpm_go", "name": "MiniCPM Go", "icon": str(icon), "managed": True}
+        )
         self.assertEqual(apps[2]["name"], "设置")
         self.assertEqual([a["managed"] for a in apps], [True, True, False, False, False, False])
 
@@ -54,8 +57,10 @@ class RegistryTest(unittest.TestCase):
         for key in ("trick", "bad id", "bad;id", "-flag", "alt", "safe_2"):
             self.install(key)
         (self.root.parent / "main.py").touch()
-        apps = self.read("[..]\n[bad id]\n[bad;id]\n[-flag]\n[trick]\nexec=../safe_2/main.py\n"
-                         "[alt]\nexec=main.sh\n[safe_2]\nname[zh]=\nname=Visible\n")
+        apps = self.read(
+            "[..]\n[bad id]\n[bad;id]\n[-flag]\n[trick]\nexec=../safe_2/main.py\n"
+            "[alt]\nexec=main.sh\n[safe_2]\nname[zh]=\nname=Visible\n"
+        )
         self.assertEqual([a["name"] for a in apps], ["Visible"])
 
     def test_broken_sections_duplicate_and_names(self):
@@ -100,8 +105,10 @@ class RegistryTest(unittest.TestCase):
             (other / "main.py").symlink_to(target / "main.py")
         except (OSError, NotImplementedError):
             self.skipTest("Creating symlinks is unavailable on this host")
-        self.assertEqual(self.read("[alias]\n[other]\n[viewer]\nicon=assets/other.png\n"),
-                         [{"id": "viewer", "name": "viewer", "icon": "", "managed": False}])
+        self.assertEqual(
+            self.read("[alias]\n[other]\n[viewer]\nicon=assets/other.png\n"),
+            [{"id": "viewer", "name": "viewer", "icon": "", "managed": False}],
+        )
 
     def test_missing_file_and_new_install_are_read_only(self):
         self.assertEqual(list_apps(self.root), [])

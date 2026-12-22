@@ -21,7 +21,9 @@ class StatusTests(unittest.TestCase):
         self.root = Path(tmp.name)
 
     def test_memory_storage_and_time(self):
-        (self.root / "meminfo").write_text("MemTotal: 458752 kB\nMemFree: 4096 kB\nMemAvailable: 307200 kB\n")
+        (self.root / "meminfo").write_text(
+            "MemTotal: 458752 kB\nMemFree: 4096 kB\nMemAvailable: 307200 kB\n"
+        )
         (self.root / "uptime").write_text("93784.99 100000")
         with patch("board_status.shutil.disk_usage") as usage:
             usage.return_value.total = 58 * 2**30

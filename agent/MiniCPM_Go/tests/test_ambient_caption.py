@@ -1,4 +1,5 @@
 """Offline caption tests. All events, credentials, images and devices are fake."""
+
 import asyncio
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -69,7 +70,7 @@ class Captions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.c.pending), 161)
         self.assertFalse(self.wire.packets)
         self.wire.blocked = False
-        await asyncio.sleep(.13)
+        await asyncio.sleep(0.13)
         self.assertEqual(self.wire.packets, [b"P" + b"0123456789" * 16])
         self.assertFalse(self.c.retry or self.c.pending)
 
@@ -79,7 +80,7 @@ class Captions(unittest.IsolatedAsyncioTestCase):
         self.c.interrupt()
         self.c.user("新提问")
         self.wire.blocked = False
-        await asyncio.sleep(.13)
+        await asyncio.sleep(0.13)
         self.assertEqual(self.wire.packets, [b"C", "U新提问".encode()])
         self.wire.blocked = True
         self.c.pet("不能回显", 5)
@@ -96,75 +97,98 @@ class Captions(unittest.IsolatedAsyncioTestCase):
         video = SimpleNamespace()
         media = Mock(read=asyncio.Event().wait)
         events = iter(events)
+
         async def recv():
             event = next(events)
             if event == "interrupt":
                 video.on_cut()
                 event = next(events)
             return json.dumps(event)
+
         captured = StringIO()
         with redirect_stdout(captured), redirect_stderr(captured):
-            await voice.converse(SimpleNamespace(recv=recv), media, video,
-                                 voice.status, seconds=1, captions=self.c)
+            await voice.converse(
+                SimpleNamespace(recv=recv), media, video, voice.status, seconds=1, captions=self.c
+            )
         return captured.getvalue().splitlines()
 
     async def test_only_public_output_and_explicit_transcript_reach_display(self):
-        out = await self.replay([
-            {"type":"response.think.delta","text":"隐藏"},
-            {"type":"response.think.end","full_text":"隐藏"},
-            {"type":"response.output.delta","kind":"think","delta":"隐藏"},
-            {"type":"response.tool_call.delta","text":"隐藏"},
-            {"type":"response.output_text.delta","kind":"think","text":"隐藏"},
-            {"type":"response.listen","text":"隐藏"},
-            {"type":"response.output.delta","kind":"listen","transcript":"你看见什么？"},
-            {"type":"response.output.delta","kind":"text","text":"看见"},
-            {"type":"response.listen"},
-            {"type":"response.output_text.delta","delta":"一只"},
-            {"type":"response.done","transcript":"隐藏"},
-            {"type":"response.output.delta","kind":"text","data":"猫咪。"},
-            {"type":"session.closed"}])
-        self.assertEqual([packet.decode() for packet in self.wire.packets],
-                         ["U你看见什么？","P看见","P看见一只","P看见一只猫咪。"])
+        out = await self.replay(
+            [
+                {"type": "response.think.delta", "text": "隐藏"},
+                {"type": "response.think.end", "full_text": "隐藏"},
+                {"type": "response.output.delta", "kind": "think", "delta": "隐藏"},
+                {"type": "response.tool_call.delta", "text": "隐藏"},
+                {"type": "response.output_text.delta", "kind": "think", "text": "隐藏"},
+                {"type": "response.listen", "text": "隐藏"},
+                {"type": "response.output.delta", "kind": "listen", "transcript": "你看见什么？"},
+                {"type": "response.output.delta", "kind": "text", "text": "看见"},
+                {"type": "response.listen"},
+                {"type": "response.output_text.delta", "delta": "一只"},
+                {"type": "response.done", "transcript": "隐藏"},
+                {"type": "response.output.delta", "kind": "text", "data": "猫咪。"},
+                {"type": "session.closed"},
+            ]
+        )
+        self.assertEqual(
+            [packet.decode() for packet in self.wire.packets],
+            ["U你看见什么？", "P看见", "P看见一只", "P看见一只猫咪。"],
+        )
         self.assertEqual(out, ["pose:talk"] * 3)
 
     async def test_interruption_suppresses_in_flight_text(self):
-        out = await self.replay([
-            {"type":"response.output.delta","kind":"text","text":"挥挥手"},
-            "interrupt",
-            {"type":"response.output.delta","kind":"text","text":"旧回复"},
-            {"type":"response.listen","transcript":"旧转写"},
-            {"type":"session.closed"}])
+        out = await self.replay(
+            [
+                {"type": "response.output.delta", "kind": "text", "text": "挥挥手"},
+                "interrupt",
+                {"type": "response.output.delta", "kind": "text", "text": "旧回复"},
+                {"type": "response.listen", "transcript": "旧转写"},
+                {"type": "session.closed"},
+            ]
+        )
         self.assertEqual(self.wire.packets, ["P挥挥手".encode(), b"C"])
         self.assertEqual(out, ["pose:wave", "interrupted"])
 
-    @unittest.skipUnless(hasattr(socket, "SOCK_SEQPACKET") and hasattr(socket, "AF_UNIX"), "Unix socket pair")
+    @unittest.skipUnless(
+        hasattr(socket, "SOCK_SEQPACKET") and hasattr(socket, "AF_UNIX"), "Unix socket pair"
+    )
     async def test_bidirectional_sequence_packets(self):
         try:
             import numpy
         except ImportError:
             self.skipTest("needs NumPy")
         audio = Mock(read=asyncio.Event().wait)
-        ws = fixtures.FakeWS([
-            {"type":"session.queue_done"}, {"type":"session.created"},
-            {"type":"response.output.delta","kind":"listen","transcript":"你好"},
-            {"type":"response.output.delta","kind":"text","text":"挥手"},
-            {"type":"session.closed"}])
-        modules = {"websockets": SimpleNamespace(connect=Mock(return_value=ws)),
-                   "websockets.exceptions": SimpleNamespace(WebSocketException=ConnectionError)}
+        ws = fixtures.FakeWS(
+            [
+                {"type": "session.queue_done"},
+                {"type": "session.created"},
+                {"type": "response.output.delta", "kind": "listen", "transcript": "你好"},
+                {"type": "response.output.delta", "kind": "text", "text": "挥手"},
+                {"type": "session.closed"},
+            ]
+        )
+        modules = {
+            "websockets": SimpleNamespace(connect=Mock(return_value=ws)),
+            "websockets.exceptions": SimpleNamespace(WebSocketException=ConnectionError),
+        }
         states = []
         left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-        with left, right, patch.dict(sys.modules, modules), \
-                patch.object(voice, "read_key", return_value="synthetic"), \
-                patch.object(voice, "GO", Mock()):
+        with (
+            left,
+            right,
+            patch.dict(sys.modules, modules),
+            patch.object(voice, "read_key", return_value="synthetic"),
+            patch.object(voice, "GO", Mock()),
+        ):
             voice.GO.__truediv__ = Mock(return_value=Mock(read_bytes=fixtures.wave_data))
             left.send(fixtures.jpeg())
-            await voice.from_socket(4, states.append, right, device=lambda:audio)
+            await voice.from_socket(4, states.append, right, device=lambda: audio)
             left.setblocking(False)
             self.assertEqual(left.recv(642).decode(), "U你好")
             self.assertEqual(left.recv(642).decode(), "P挥手")
             self.assertRaises(BlockingIOError, left.recv, 642)
-        self.assertEqual(states, ["listening","pose:wave"])
-        self.assertEqual([e["type"] for e in ws.sent], ["session.init","session.close"])
+        self.assertEqual(states, ["listening", "pose:wave"])
+        self.assertEqual([e["type"] for e in ws.sent], ["session.init", "session.close"])
         audio.close.assert_called_once()
 
 

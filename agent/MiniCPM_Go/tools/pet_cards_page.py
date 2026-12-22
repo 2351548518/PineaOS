@@ -1,32 +1,41 @@
 """Build a self-contained, offline display for the same diagnostic cards used on the NPU."""
+
 import base64
 import sys
 from pathlib import Path
 
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/"tests"))
-from pet_cards import generate,COLORS
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+from pet_cards import generate, COLORS
+
 
 def build():
     import cv2
-    folder=ROOT/"build/pet-preview"
+
+    folder = ROOT / "build/pet-preview"
     generate(folder)
-    qr=cv2.QRCodeEncoder_create().encode("PINEAPET")
-    cv2.imwrite(str(folder/"qr.png"),cv2.resize(qr,(400,400),interpolation=cv2.INTER_NEAREST))
-    entries=[("文字拾取","pet-hello","让 HELLO 横向居中，保持两秒。"),
-             ("寻找方块码","pet-tag","镜头里要有完整白边，目标是编号 23。"),
-             ("条码侦探","pet-ean13","把条形码完整放入横框，玩法只显示内容类别。"),
-             ("二维码定位","qr","也可以试试「扫码侦探」。这是本地生成的纯文本码。")]
-    buttons=[]
-    slides=[]
-    for i,(name,stem,hint) in enumerate(entries):
-        data=base64.b64encode((folder/(stem+".png")).read_bytes()).decode()
+    qr = cv2.QRCodeEncoder_create().encode("PINEAPET")
+    cv2.imwrite(str(folder / "qr.png"), cv2.resize(qr, (400, 400), interpolation=cv2.INTER_NEAREST))
+    entries = [
+        ("文字拾取", "pet-hello", "让 HELLO 横向居中，保持两秒。"),
+        ("寻找方块码", "pet-tag", "镜头里要有完整白边，目标是编号 23。"),
+        ("条码侦探", "pet-ean13", "把条形码完整放入横框，玩法只显示内容类别。"),
+        ("二维码定位", "qr", "也可以试试「扫码侦探」。这是本地生成的纯文本码。"),
+    ]
+    buttons = []
+    slides = []
+    for i, (name, stem, hint) in enumerate(entries):
+        data = base64.b64encode((folder / (stem + ".png")).read_bytes()).decode()
         buttons.append(f'<button data-n="{i}">{name}</button>')
-        slides.append(f'<section hidden><img width="640" height="480" alt="{name}" src="data:image/png;base64,{data}"><p>{hint}</p></section>')
-    for i,(name,rgb) in enumerate(COLORS,4):
+        slides.append(
+            f'<section hidden><img width="640" height="480" alt="{name}" src="data:image/png;base64,{data}"><p>{hint}</p></section>'
+        )
+    for i, (name, rgb) in enumerate(COLORS, 4):
         buttons.append(f'<button data-n="{i}"><i style="background:rgb{rgb}"></i>{name}</button>')
-        slides.append(f'<section hidden><div class="swatch" style="background:rgb{rgb}"></div><p>魔镜 · 颜色接龙　 {i-3} / 6　 {name}色　把中央方框对准色块，得分后再切换。</p></section>')
-    html="""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+        slides.append(
+            f'<section hidden><div class="swatch" style="background:rgb{rgb}"></div><p>魔镜 · 颜色接龙　 {i - 3} / 6　 {name}色　把中央方框对准色块，得分后再切换。</p></section>'
+        )
+    html = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>探索乐园 · 互动卡片</title><style>
@@ -45,5 +54,10 @@ const nav=[...document.querySelectorAll("button")], cards=[...document.querySele
 function show(n){current=(n+nav.length)%nav.length;cards.forEach((card,i)=>{card.hidden=i!==current;nav[i].setAttribute("aria-pressed",String(i===current))})}
 nav.forEach((btn,i)=>btn.onclick=()=>show(i));document.addEventListener("keydown",ev=>{if(ev.key==="ArrowRight")show(current+1);if(ev.key==="ArrowLeft")show(current-1)});show(0);
 </script></html>"""
-    (ROOT/"docs/pet-cards.html").write_text(html.replace("BUTTONS","".join(buttons)).replace("CARDS","".join(slides)),encoding="utf8")
-if __name__=="__main__":build()
+    (ROOT / "docs/pet-cards.html").write_text(
+        html.replace("BUTTONS", "".join(buttons)).replace("CARDS", "".join(slides)), encoding="utf8"
+    )
+
+
+if __name__ == "__main__":
+    build()

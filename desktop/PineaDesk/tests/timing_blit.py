@@ -1,4 +1,5 @@
 """Compare in-memory Pillow and Rust transitions. No display, camera or file I/O."""
+
 import argparse
 from pathlib import Path
 from statistics import median
@@ -13,9 +14,9 @@ import native_blit as blit
 
 
 CASES = {
-    "opening": ((87, 168), (.15, .34, .54, .73, .92)),
-    "returning": ((87, 168), (.15, .37, .60, .82, .99)),
-    "paging": (1, (.11, .28, .45, .62, .79, .95)),
+    "opening": ((87, 168), (0.15, 0.34, 0.54, 0.73, 0.92)),
+    "returning": ((87, 168), (0.15, 0.37, 0.60, 0.82, 0.99)),
+    "paging": (1, (0.11, 0.28, 0.45, 0.62, 0.79, 0.95)),
 }
 
 
@@ -39,7 +40,7 @@ def compare(name, rounds, packed):
     setup, frames, rust, pil = [], [], [], []
     for run in range(rounds):
         # Alternate the first implementation to limit warm-cache bias.
-        for native in ((True, False) if run % 2 else (False, True)):
+        for native in (True, False) if run % 2 else (False, True):
             start = perf_counter()
             if native:
                 draw = prepare(a, b, pos)
@@ -55,12 +56,18 @@ def compare(name, rounds, packed):
                     reference(first, second, pos, p).tobytes()
                 pil.append(1000 * (perf_counter() - start))
     p95 = sorted(frames)[(95 * len(frames) - 1) // 100]
-    print(f"{name}: {rounds} runs x {len(progress)} frames, "
-          f"input={'packed' if packed else 'PIL'}, max channel error={max_error}")
-    print(f"  Rust setup median {median(setup):.3f} ms, "
-          f"frame median {median(frames):.3f} ms, p95 {p95:.3f} ms")
-    print(f"  Sequence median including setup: Pillow {median(pil):.3f} ms, "
-          f"Rust {median(rust):.3f} ms, {median(pil) / median(rust):.2f}x")
+    print(
+        f"{name}: {rounds} runs x {len(progress)} frames, "
+        f"input={'packed' if packed else 'PIL'}, max channel error={max_error}"
+    )
+    print(
+        f"  Rust setup median {median(setup):.3f} ms, "
+        f"frame median {median(frames):.3f} ms, p95 {p95:.3f} ms"
+    )
+    print(
+        f"  Sequence median including setup: Pillow {median(pil):.3f} ms, "
+        f"Rust {median(rust):.3f} ms, {median(pil) / median(rust):.2f}x"
+    )
     return max_error
 
 
@@ -68,7 +75,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--motion", choices=(*CASES, "all"), default="opening")
     parser.add_argument("--rounds", type=int, default=9)
-    parser.add_argument("--packed", action="store_true", help="Provide prepacked RGB inputs to the Rust bridge")
+    parser.add_argument(
+        "--packed", action="store_true", help="Provide prepacked RGB inputs to the Rust bridge"
+    )
     args = parser.parse_args()
     if not blit.available():
         raise SystemExit(blit.load_error)

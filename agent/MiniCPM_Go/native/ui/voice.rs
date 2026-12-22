@@ -3,8 +3,11 @@
 //! systemd background call. Subtitles are display data, never commands.
 use crate::Canvas;
 use std::{
-    io, os::{fd::OwnedFd, unix::net::UnixDatagram},
-    path::Path, process::{Child, Command, Stdio}, thread,
+    io,
+    os::{fd::OwnedFd, unix::net::UnixDatagram},
+    path::Path,
+    process::{Child, Command, Stdio},
+    thread,
     time::{Duration, Instant},
 };
 
@@ -15,7 +18,9 @@ fn bridge() -> Command {
     let mut cmd = Command::new("/usr/local/bin/python3");
     cmd.current_dir(APP)
         .args(["-I", "-B", "-u", "/maixapp/apps/minicpm_go/headless54.py"])
-        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     cmd
 }
 
@@ -28,35 +33,74 @@ pub fn collect(demo: bool) {
 }
 
 #[derive(Debug, PartialEq)]
-pub enum Action { Desktop, Open(String), Sequence(String) }
+pub enum Action {
+    Desktop,
+    Open(String),
+    Sequence(String),
+}
 
 #[derive(Copy, Clone, PartialEq, Debug)]
-enum Phase { Connecting, Consent, Live, Playback, Background, Review, Waiting, Error, Done }
+enum Phase {
+    Connecting,
+    Consent,
+    Live,
+    Playback,
+    Background,
+    Review,
+    Waiting,
+    Error,
+    Done,
+}
 #[derive(Copy, Clone, PartialEq, Debug)]
-enum Button { Back, Mute, Interrupt, Start, End, StopBg, Previous, Next, Approve }
+enum Button {
+    Back,
+    Mute,
+    Interrupt,
+    Start,
+    End,
+    StopBg,
+    Previous,
+    Next,
+    Approve,
+}
 
-struct Channel { socket: UnixDatagram, child: Option<Child> }
+struct Channel {
+    socket: UnixDatagram,
+    child: Option<Child>,
+}
 
 impl Channel {
     fn open(mode: &str, sid: &str) -> io::Result<Self> {
         let (socket, peer) = UnixDatagram::pair()?;
         socket.set_nonblocking(true)?;
-        let child = bridge().args([mode, sid]).arg(std::process::id().to_string())
-            .stdin(Stdio::from(OwnedFd::from(peer))).spawn()?;
-        Ok(Self { socket, child: Some(child) })
+        let child = bridge()
+            .args([mode, sid])
+            .arg(std::process::id().to_string())
+            .stdin(Stdio::from(OwnedFd::from(peer)))
+            .spawn()?;
+        Ok(Self {
+            socket,
+            child: Some(child),
+        })
     }
 }
 
 impl Drop for Channel {
     fn drop(&mut self) {
         let _ = self.socket.send(b"quit");
-        let Some(mut child) = self.child.take() else { return; };
-        if matches!(child.try_wait(), Ok(Some(_))) { return; }
+        let Some(mut child) = self.child.take() else {
+            return;
+        };
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            return;
+        }
         // Wait in a reaper, so the desktop never stalls on ALSA/network I/O.
         // The peer also checks its parent pid if the client is killed.
-        let _ = thread::Builder::new().name("go-audio-close".into()).spawn(move || {
-            let _ = child.wait();
-        });
+        let _ = thread::Builder::new()
+            .name("go-audio-close".into())
+            .spawn(move || {
+                let _ = child.wait();
+            });
     }
 }
 
@@ -81,10 +125,21 @@ pub struct Voice {
 impl Voice {
     pub fn new() -> Self {
         Self {
-            channel: None, mode: String::new(), video_sid: String::new(), phase: Phase::Done,
-            status: String::new(), elapsed: 0, meter: -1, muted: false,
-            caption: String::new(), agent: String::new(),
-            review: Vec::new(), page: 0, action: None, since: Instant::now(), demo: false,
+            channel: None,
+            mode: String::new(),
+            video_sid: String::new(),
+            phase: Phase::Done,
+            status: String::new(),
+            elapsed: 0,
+            meter: -1,
+            muted: false,
+            caption: String::new(),
+            agent: String::new(),
+            review: Vec::new(),
+            page: 0,
+            action: None,
+            since: Instant::now(),
+            demo: false,
         }
     }
 
@@ -92,14 +147,23 @@ impl Voice {
         let playback = mode.strip_prefix("play:").is_some_and(|id| {
             !id.is_empty() && id.len() <= 18 && id.bytes().all(|b| b.is_ascii_digit())
         });
-        if !playback && !matches!(mode, "voice" | "video" | "casual" | "background" | "start-bg") {
+        if !playback
+            && !matches!(
+                mode,
+                "voice" | "video" | "casual" | "background" | "start-bg"
+            )
+        {
             return Err("语音模式不支持");
         }
-        if mode != "background" && !demo
-            && (sid.is_empty() || sid.len() > 20 || !sid.bytes().all(|b| b.is_ascii_digit())) {
+        if mode != "background"
+            && !demo
+            && (sid.is_empty() || sid.len() > 20 || !sid.bytes().all(|b| b.is_ascii_digit()))
+        {
             return Err("请等待会话加载完成");
         }
-        if self.channel.is_some() { return Err("请先结束当前语音"); }
+        if self.channel.is_some() {
+            return Err("请先结束当前语音");
+        }
         *self = Self::new();
         self.mode = mode.into();
         self.demo = demo;
@@ -119,18 +183,28 @@ impl Voice {
                 self.phase = Phase::Live;
             }
         } else {
-            if std::env::var_os("GO54_NO_CAPTURE").is_some() { return Err("此检查不启用音视频设备"); }
-            let sid = if sid.len() <= 20 && sid.bytes().all(|b| b.is_ascii_digit()) {sid} else {""};
+            if std::env::var_os("GO54_NO_CAPTURE").is_some() {
+                return Err("此检查不启用音视频设备");
+            }
+            let sid = if sid.len() <= 20 && sid.bytes().all(|b| b.is_ascii_digit()) {
+                sid
+            } else {
+                ""
+            };
             self.channel = Some(Channel::open(mode, sid).map_err(|_| "语音服务启动失败")?);
             self.phase = Phase::Connecting;
         }
         Ok(())
     }
 
-    pub fn take_action(&mut self) -> Option<Action> { self.action.take() }
+    pub fn take_action(&mut self) -> Option<Action> {
+        self.action.take()
+    }
 
     pub fn accepted(&self) {
-        if let Some(ch) = &self.channel { let _ = ch.socket.send(b"accepted"); }
+        if let Some(ch) = &self.channel {
+            let _ = ch.socket.send(b"accepted");
+        }
     }
 
     pub fn close(&mut self) {
@@ -142,7 +216,9 @@ impl Voice {
         self.caption.clear();
     }
 
-    pub fn finished(&self) -> bool { self.phase == Phase::Done }
+    pub fn finished(&self) -> bool {
+        self.phase == Phase::Done
+    }
 
     fn fail(&mut self, why: &str) {
         self.close();
@@ -155,17 +231,27 @@ impl Voice {
         let parts = wire.split('\t').collect::<Vec<_>>();
         match parts.as_slice() {
             ["S", seconds, level, muted, status, text, note] => {
-                if !matches!(self.phase, Phase::Connecting | Phase::Live) { return None; }
+                if !matches!(self.phase, Phase::Connecting | Phase::Live) {
+                    return None;
+                }
                 self.phase = Phase::Live;
                 self.elapsed = seconds.parse().ok()?;
                 self.meter = level.parse::<i32>().ok()?.clamp(-1, 10);
-                self.muted = match *muted {"0" => false, "1" => true, _ => return None};
+                self.muted = match *muted {
+                    "0" => false,
+                    "1" => true,
+                    _ => return None,
+                };
                 self.status = (*status).into();
-                if !text.is_empty() { self.caption = (*text).into(); }
+                if !text.is_empty() {
+                    self.caption = (*text).into();
+                }
                 self.agent = (*note).into();
             }
             ["B", seconds] => {
-                if self.phase == Phase::Waiting { return Some(()); }
+                if self.phase == Phase::Waiting {
+                    return Some(());
+                }
                 self.phase = Phase::Background;
                 self.elapsed = seconds.parse::<u32>().ok()?.min(180);
             }
@@ -185,8 +271,13 @@ impl Voice {
             ["D"] => self.phase = Phase::Done,
             ["E", why] => self.fail(why),
             ["H"] => self.action = Some(Action::Desktop),
-            ["O", id] if !id.is_empty() && id.len() <= 64 &&
-                id.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)) => {
+            ["O", id]
+                if !id.is_empty()
+                    && id.len() <= 64
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)) =>
+            {
                 self.action = Some(Action::Open((*id).into()));
             }
             ["Q", plan] if valid_plan(plan) => self.action = Some(Action::Sequence((*plan).into())),
@@ -197,11 +288,15 @@ impl Voice {
     }
 
     pub fn poll(&mut self) -> bool {
-        if self.channel.is_none() || self.finished() || self.action.is_some() { return false; }
+        if self.channel.is_none() || self.finished() || self.action.is_some() {
+            return false;
+        }
         let mut changed = false;
         let mut data = [0; 15_001];
         for _ in 0..12 {
-            let Some(ch) = &mut self.channel else { break; };
+            let Some(ch) = &mut self.channel else {
+                break;
+            };
             match ch.socket.recv(&mut data) {
                 Ok(n) => {
                     changed = true;
@@ -209,24 +304,38 @@ impl Voice {
                         self.fail("无法读取语音状态");
                         break;
                     }
-                    if self.action.is_some() || self.finished() { break; }
+                    if self.action.is_some() || self.finished() {
+                        break;
+                    }
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                     // Let a queued final packet drain before declaring failure.
-                    if ch.child.as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(Some(_)))) {
+                    if ch
+                        .child
+                        .as_mut()
+                        .is_some_and(|child| matches!(child.try_wait(), Ok(Some(_))))
+                    {
                         if let Ok(n) = ch.socket.recv(&mut data) {
-                            if n <= 15000 && self.packet(&data[..n]).is_some() { return true; }
+                            if n <= 15000 && self.packet(&data[..n]).is_some() {
+                                return true;
+                            }
                         }
                         self.fail("语音服务已退出");
                         return true;
                     }
                     break;
                 }
-                Err(_) => { self.fail("语音连接已断开"); return true; }
+                Err(_) => {
+                    self.fail("语音连接已断开");
+                    return true;
+                }
             }
         }
-        if matches!(self.phase, Phase::Connecting | Phase::Waiting | Phase::Live | Phase::Background | Phase::Playback)
-            && self.since.elapsed() > Duration::from_secs(18) {
+        if matches!(
+            self.phase,
+            Phase::Connecting | Phase::Waiting | Phase::Live | Phase::Background | Phase::Playback
+        ) && self.since.elapsed() > Duration::from_secs(18)
+        {
             self.fail("语音服务长时间无响应，请重试");
             return true;
         }
@@ -235,14 +344,26 @@ impl Voice {
 
     fn send(&mut self, cmd: &[u8], waiting: bool) {
         if self.demo {
-            if cmd == b"mute" { self.muted = !self.muted; }
-            if waiting { self.close(); }
+            if cmd == b"mute" {
+                self.muted = !self.muted;
+            }
+            if waiting {
+                self.close();
+            }
             return;
         }
-        if !self.channel.as_ref().is_some_and(|ch| ch.socket.send(cmd).is_ok()) {
+        if !self
+            .channel
+            .as_ref()
+            .is_some_and(|ch| ch.socket.send(cmd).is_ok())
+        {
             self.fail("操作未送达，请检查通话状态");
         } else if waiting {
-            self.phase = if cmd == b"begin" { Phase::Connecting } else { Phase::Waiting };
+            self.phase = if cmd == b"begin" {
+                Phase::Connecting
+            } else {
+                Phase::Waiting
+            };
             self.since = Instant::now();
         }
     }
@@ -258,7 +379,10 @@ impl Voice {
                     }
                     match Channel::open("video", &self.video_sid) {
                         Ok(ch) => self.channel = Some(ch),
-                        Err(_) => { self.fail("语音服务启动失败"); return; }
+                        Err(_) => {
+                            self.fail("语音服务启动失败");
+                            return;
+                        }
                     }
                 }
                 self.send(b"begin", true);
@@ -280,12 +404,20 @@ impl Voice {
 }
 
 fn valid_plan(plan: &str) -> bool {
-    let Some((tag, steps)) = plan.split_once('|') else { return false; };
-    plan.len() <= 128 && tag.len() == 16 && tag.bytes().all(|b| b.is_ascii_hexdigit())
+    let Some((tag, steps)) = plan.split_once('|') else {
+        return false;
+    };
+    plan.len() <= 128
+        && tag.len() == 16
+        && tag.bytes().all(|b| b.is_ascii_hexdigit())
         && (2..=8).contains(&steps.split(',').count())
         && steps.split(',').all(|s| {
-            matches!(s, "camera" | "snap" | "photos" | "read" | "view" | "settings" | "home" | "pet")
-            || s.strip_prefix("brightness:").and_then(|v| v.parse::<u8>().ok())
+            matches!(
+                s,
+                "camera" | "snap" | "photos" | "read" | "view" | "settings" | "home" | "pet"
+            ) || s
+                .strip_prefix("brightness:")
+                .and_then(|v| v.parse::<u8>().ok())
                 .is_some_and(|v| (10..=100).contains(&v))
         })
 }
@@ -302,7 +434,14 @@ mod tests {
         assert!(v.channel.is_none() && v.phase == Phase::Consent);
         v.press(68, 433);
         assert!(v.finished() && v.channel.is_none());
-        for mode in ["video", "casual", "start-bg", "background", "play:9", "voice"] {
+        for mode in [
+            "video",
+            "casual",
+            "start-bg",
+            "background",
+            "play:9",
+            "voice",
+        ] {
             v.start(mode, "1", true).unwrap();
             assert!(v.channel.is_none());
             v.draw(&mut c);
@@ -311,7 +450,8 @@ mod tests {
         assert!(v.same_button(50, 438, 98, 440));
         v.press(70, 417);
         assert!(v.muted);
-        v.packet("S\t3\t8\t0\t回答中\tO camera\t".as_bytes()).unwrap();
+        v.packet("S\t3\t8\t0\t回答中\tO camera\t".as_bytes())
+            .unwrap();
         assert_eq!(v.meter, 8);
         assert_eq!(v.caption, "O camera");
         assert_eq!(v.take_action(), None);
@@ -334,7 +474,8 @@ mod tests {
         assert!(v.packet(b"O\t../foo").is_none());
         assert!(v.packet(b"Q\tbad|camera,snap").is_none());
         assert!(v.packet(b"Q\t0123456789abcdef|camera,invalid").is_none());
-        v.packet(b"Q\t0123456789abcdef|settings,brightness:72,home,pet").unwrap();
+        v.packet(b"Q\t0123456789abcdef|settings,brightness:72,home,pet")
+            .unwrap();
         assert!(matches!(v.take_action(), Some(Action::Sequence(_))));
         assert_eq!(v.take_action(), None);
     }

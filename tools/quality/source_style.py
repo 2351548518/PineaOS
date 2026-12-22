@@ -12,14 +12,51 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 NAMES = Path(__file__).with_name("source_names.toml")
 EXTENSIONS = {
-    ".bash", ".hh", ".hxx", ".html", ".jsx", ".psm1", ".pyi", ".zsh",
-    ".bat", ".c", ".cc", ".cjs", ".cmd", ".cpp", ".cxx", ".h", ".hpp", ".js",
-    ".mjs", ".ps1", ".py", ".rs", ".sh", ".ts", ".tsx",
+    ".bash",
+    ".hh",
+    ".hxx",
+    ".html",
+    ".jsx",
+    ".psm1",
+    ".pyi",
+    ".zsh",
+    ".bat",
+    ".c",
+    ".cc",
+    ".cjs",
+    ".cmd",
+    ".cpp",
+    ".cxx",
+    ".h",
+    ".hpp",
+    ".js",
+    ".mjs",
+    ".ps1",
+    ".py",
+    ".rs",
+    ".sh",
+    ".ts",
+    ".tsx",
 }
 # Add a name here only if the number identifies a chip, API, algorithm or format.
 TERMS = {
-    "aarch64", "arm64", "ax630c", "crc32", "h264", "h265", "i2c", "i2s", "ipv4",
-    "ipv6", "mp3", "mp4", "o5", "sha256", "utf8", "v4l2", "yolo11",
+    "aarch64",
+    "arm64",
+    "ax630c",
+    "crc32",
+    "h264",
+    "h265",
+    "i2c",
+    "i2s",
+    "ipv4",
+    "ipv6",
+    "mp3",
+    "mp4",
+    "o5",
+    "sha256",
+    "utf8",
+    "v4l2",
+    "yolo11",
 }
 # Package-manager hooks run in priority order. Keep their published names.
 HOOKS = {"services/PineaNetwork/system/61-pinea-dns", "services/PineaNetwork/system/pinea-idle"}
@@ -27,9 +64,15 @@ HOOKS = {"services/PineaNetwork/system/61-pinea-dns", "services/PineaNetwork/sys
 
 # Deployed application/service names are public IDs, not release counters.
 PRODUCT_DIRS = {
-    "apps/map_ocr_cam2", "apps/map_omni_cam2", "apps/map_vision_cam2",
-    "apps/map_voxcpm_cam2", "apps/thermal160_camera", "apps/thermal256_camera",
-    "apps/thermal256_night_vision", "apps/yolo11_seg", "hardware/ax630c",
+    "apps/map_ocr_cam2",
+    "apps/map_omni_cam2",
+    "apps/map_vision_cam2",
+    "apps/map_voxcpm_cam2",
+    "apps/thermal160_camera",
+    "apps/thermal256_camera",
+    "apps/thermal256_night_vision",
+    "apps/yolo11_seg",
+    "hardware/ax630c",
     "services/o5-board-status",
 }
 # The filename is part of the firmware identity or the system loading order.
@@ -40,8 +83,11 @@ DEPLOYED_FILES = HOOKS | {
     "system/config/98-pinea-bt.conf",
 }
 NATIVE = {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".hh", ".hxx", ".rs"}
-INCLUDE = re.compile(r'^[ \t]*(?:#[ \t]*include[ \t]*|#\[path\s*=\s*|'
-                     r'include(?:_bytes|_str)?!\(\s*)"([^"\n]+)"', re.MULTILINE)
+INCLUDE = re.compile(
+    r'^[ \t]*(?:#[ \t]*include[ \t]*|#\[path\s*=\s*|'
+    r'include(?:_bytes|_str)?!\(\s*)"([^"\n]+)"',
+    re.MULTILINE,
+)
 INCLUDE_ROOTS = {
     "services/PineaBluetooth/tests": "services/PineaBluetooth/src",
     "services/PineaNetwork/tests": "agent/MiniCPM_Go/native/agent/models",
@@ -63,8 +109,9 @@ def valid_directory(path):
         return True
     if re.fullmatch(r"system/kernel/config/linux-\d+\.\d+\.\d+", name):
         return True
-    return all(not re.search("[0-9]", word) or word in TERMS
-               for word in re.split("[-_]", path.name))
+    return all(
+        not re.search("[0-9]", word) or word in TERMS for word in re.split("[-_]", path.name)
+    )
 
 
 def valid_path(path):
@@ -75,8 +122,9 @@ def valid_path(path):
         return valid_filename(path)
     if path.as_posix() in DEPLOYED_FILES:
         return True
-    return all(not re.search("[0-9]", word) or word in TERMS
-               for word in re.split("[-_.]", path.name))
+    return all(
+        not re.search("[0-9]", word) or word in TERMS for word in re.split("[-_.]", path.name)
+    )
 
 
 def native_includes(path, data, tracked):
@@ -177,7 +225,7 @@ def lookup_path(key, names, directories):
         if key == old:
             return new
         if key.startswith(old + "/"):
-            updated = new + key[len(old):]
+            updated = new + key[len(old) :]
             if ".." not in PurePosixPath(key).parts and (ROOT / updated).is_file():
                 return updated
     return None
@@ -196,13 +244,19 @@ def main():
             parser.error("no migration recorded for this exact repository path")
         print(result)
         return 0
-    tracked = set(subprocess.check_output(
-        ["git", "ls-files", "-z"], cwd=ROOT
-    ).decode("utf-8").split("\0")[:-1])
+    tracked = set(
+        subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+        .decode("utf-8")
+        .split("\0")[:-1]
+    )
     errors = list(validate_names(names, tracked))
     seen = set()
-    directories = {parent for name in tracked for parent in PurePosixPath(name).parents
-                   if parent != PurePosixPath(".")}
+    directories = {
+        parent
+        for name in tracked
+        for parent in PurePosixPath(name).parents
+        if parent != PurePosixPath(".")
+    }
     errors.extend(validate_names(moved, {p.as_posix() for p in directories}))
     for directory in sorted(directories):
         if not valid_directory(directory):
@@ -220,7 +274,9 @@ def main():
             configs += 1
         if not is_source(path):
             if not valid_path(path):
-                errors.append(f"{path}: use portable descriptive filenames without release counters")
+                errors.append(
+                    f"{path}: use portable descriptive filenames without release counters"
+                )
             continue
         if name.casefold() in seen:
             errors.append(f"case-insensitive collision: {name}")
@@ -232,8 +288,10 @@ def main():
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
-    print(f"Style: {len(seen)} sources, {len(directories)} directories, "
-          f"{configs} configurations, {len(names)} historical paths")
+    print(
+        f"Style: {len(seen)} sources, {len(directories)} directories, "
+        f"{configs} configurations, {len(names)} historical paths"
+    )
     return 0
 
 

@@ -1,4 +1,5 @@
 """Read-only ABI triage using board module DWARF. This does not infer actual runtime field use."""
+
 import json
 import sys
 from pathlib import Path
@@ -7,7 +8,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kernel_abi import BUILD, KO_SHA, parse_modules
 from kernel_check import BASE, PROFILES, check_archive, abi_comparison
 
-SIZES = {"page": "PAGE", "mm_struct": "MM", "task_struct": "TASK", "cgroup": "GROUP", "css_set": "CSS"}
+SIZES = {
+    "page": "PAGE",
+    "mm_struct": "MM",
+    "task_struct": "TASK",
+    "cgroup": "GROUP",
+    "css_set": "CSS",
+}
 MEMBERS = {"comm": "TASK_COMM", "dl": "TASK_DL"}
 
 
@@ -42,6 +49,7 @@ def probe(elf):
 def run():
     parse_modules()  # verifies the exact local backup and pins pyelftools
     from elftools.elf.elffile import ELFFile
+
     configs = abi_comparison(check_archive(BASE / "pids.raw"))
     measured = {}
     absent = []
@@ -62,14 +70,20 @@ def run():
             mismatches = {k: [v, target[k]] for k, v in values.items() if v != target[k]}
             if mismatches:
                 diff[profile][name] = mismatches
-    details = {"module_set_sha256": KO_SHA, "compared": measured, "absent": absent,
-               "differences": diff, "driver_compatibility_proven": False, "flash_approved": False}
+    details = {
+        "module_set_sha256": KO_SHA,
+        "compared": measured,
+        "absent": absent,
+        "differences": diff,
+        "driver_compatibility_proven": False,
+        "flash_approved": False,
+    }
     print("Measured", len(measured), "Without DWARF layout", len(absent))
     print("Differences", {profile: len(v) for profile, v in diff.items()})
     report = BASE / "driver-layout.json"
     if report.resolve() != report or (report.exists() and report.stat().st_nlink != 1):
         raise ValueError("Unsafe report path")
-    report.write_text(json.dumps(details, sort_keys=True, indent=2)+"\n", encoding="utf8")
+    report.write_text(json.dumps(details, sort_keys=True, indent=2) + "\n", encoding="utf8")
     if diff["stock"] or len(measured) != 6:
         raise SystemExit("Review driver ABI mismatch")
 

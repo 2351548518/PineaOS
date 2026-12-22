@@ -26,7 +26,9 @@ def obtain(urls, path, check, limit=32 * 1024 * 1024, offline=False):
 
     def valid(p):
         with p.open("rb") as handle:
-            return p.stat().st_size <= limit and hashlib.file_digest(handle, alg).hexdigest() == check
+            return (
+                p.stat().st_size <= limit and hashlib.file_digest(handle, alg).hexdigest() == check
+            )
 
     if path.exists():
         if not valid(path):
@@ -58,9 +60,14 @@ def obtain(urls, path, check, limit=32 * 1024 * 1024, offline=False):
 
 def packages(offline=True):
     rel = obtain(
-        [url + "dists/jammy/InRelease" for url in UBUNTU], BASE / "InRelease", JAMMY, offline=offline
+        [url + "dists/jammy/InRelease" for url in UBUNTU],
+        BASE / "InRelease",
+        JAMMY,
+        offline=offline,
     )
-    h = re.search(rb"^ ([0-9a-f]{64}) +(\d+) main/binary-amd64/Packages.xz$", rel.read_bytes(), re.M)
+    h = re.search(
+        rb"^ ([0-9a-f]{64}) +(\d+) main/binary-amd64/Packages.xz$", rel.read_bytes(), re.M
+    )
     index = obtain(
         [url + "dists/jammy/main/binary-amd64/Packages.xz" for url in UBUNTU],
         BASE / "main.xz",
@@ -74,7 +81,9 @@ def packages(offline=True):
         if name not in PACKAGES:
             continue
         info = dict(
-            line.split(": ", 1) for line in txt.splitlines() if ": " in line and not line.startswith(" ")
+            line.split(": ", 1)
+            for line in txt.splitlines()
+            if ": " in line and not line.startswith(" ")
         )
         if not re.fullmatch(r"pool/main/[a-z0-9]+/[\w.+-]+/[\w.+~-]+\.deb", info["Filename"]):
             raise ValueError(info["Filename"])

@@ -4,6 +4,7 @@ Real camera buffers are immediately discarded. Only generated symbols reach
 detectors and the off-screen Rust renderer. The Maix package initializer is
 never run; a local in-memory UART is the sole communication implementation.
 """
+
 import argparse
 import importlib
 import importlib.machinery
@@ -44,23 +45,31 @@ QR = (
     "0000000000000000000000000",
     "0000000000000000000000000",
 )
-TAG = ("11111111", "11101011", "10001111", "11000101",
-       "11101011", "11001111", "11101111", "11111111")
+TAG = (
+    "11111111",
+    "11101011",
+    "10001111",
+    "11000101",
+    "11101011",
+    "11001111",
+    "11101111",
+    "11111111",
+)
 BAR = "101" + "".join("0001101" if c == "L" else "0100111" for c in "LLGGLG")
-BAR += "01010" + "1110010"*5 + "1001000" + "101"
-SYMBOLS = {"qr": (QR, 12), "tag": (TAG, 32), "bar": ((BAR,)*40, 3)}
+BAR += "01010" + "1110010" * 5 + "1001000" + "101"
+SYMBOLS = {"qr": (QR, 12), "tag": (TAG, 32), "bar": ((BAR,) * 40, 3)}
 
 
 def _symbol(image, mode):
     rows, scale = SYMBOLS[mode]
-    x = (640 - len(rows[0])*scale)//2
-    y = (480 - len(rows)*scale)//2
-    raw = bytearray(b"\xff" * (640*480*3))
+    x = (640 - len(rows[0]) * scale) // 2
+    y = (480 - len(rows) * scale) // 2
+    raw = bytearray(b"\xff" * (640 * 480 * 3))
     for n, bits in enumerate(rows):
-        strip = b"".join((b"\0" if bit == "1" else b"\xff")*(3*scale) for bit in bits)
+        strip = b"".join((b"\0" if bit == "1" else b"\xff") * (3 * scale) for bit in bits)
         for k in range(scale):
-            off = ((y + n*scale + k)*640 + x)*3
-            raw[off:off+len(strip)] = strip
+            off = ((y + n * scale + k) * 640 + x) * 3
+            raw[off : off + len(strip)] = strip
     return image.from_bytes(640, 480, image.Format.FMT_RGB888, bytes(raw), copy=True)
 
 
@@ -95,13 +104,15 @@ class FixtureBridge:
     def install(self):
         # Expose no real app, serial, peripheral or comm objects to QrAdapter.
         fake = ModuleType("maix")
-        fake.app = SimpleNamespace(get_sys_config_kv=lambda k, v: "uart" if (k, v) == ("comm", "method") else "")
+        fake.app = SimpleNamespace(
+            get_sys_config_kv=lambda k, v: "uart" if (k, v) == ("comm", "method") else ""
+        )
         fake.comm = SimpleNamespace(CommProtocol=self.port)
         fake.camera = SimpleNamespace(Camera=self.open)
         fake.image = self.image
         sys.modules["maix"] = fake
         for name in ("camera", "image", "comm", "app"):
-            sys.modules["maix."+name] = getattr(fake, name)
+            sys.modules["maix." + name] = getattr(fake, name)
 
     def open(self, *args):
         _require(self.opens == self.closed and self.opens < 3)
@@ -142,7 +153,7 @@ def _exercise(application, bridge, check_stream=False):
         driver = page.adapter
 
         def draw():
-            _require(len(page.frame()) == 640*480*3 and not page.errors and page.labels > 0)
+            _require(len(page.frame()) == 640 * 480 * 3 and not page.errors and page.labels > 0)
 
         def tap(x, y):
             page.touch(x, y, True)
@@ -153,13 +164,13 @@ def _exercise(application, bridge, check_stream=False):
             _require(driver._mode == mode and driver._camera is not None)
             bridge.mode = mode
             before = page.media_count
-            deadline = time.monotonic()+4
+            deadline = time.monotonic() + 4
             while True:
                 event = page.poll()
                 if event is not None:
                     break
                 _require(time.monotonic() < deadline)
-                time.sleep(.01)
+                time.sleep(0.01)
             _require(event[0] == "frame" and len(driver._hits) == 1)
             _require(driver._revealed is None and bridge.ports == expected_ports)
             packet = driver._hits[0][1]
@@ -215,14 +226,18 @@ def _exercise(application, bridge, check_stream=False):
             tap(520, 44)
             _require(not driver._until and not driver._seen and bridge.closed == 3)
         page.event(4)  # home
-        _require(page.result == "home" and page.frames == bridge.buffers == (7 if check_stream else 5))
+        _require(
+            page.result == "home" and page.frames == bridge.buffers == (7 if check_stream else 5)
+        )
     _require(not page.handle and driver._camera is None and not driver._hits)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-camera", required=True, action="store_true")
-    parser.add_argument("--check-stream", action="store_true", help="extra mock UART loop with generated QR only")
+    parser.add_argument(
+        "--check-stream", action="store_true", help="extra mock UART loop with generated QR only"
+    )
     parser.add_argument("--root", type=Path, default=Path("/opt/pineacam/apps16"))
     args = parser.parse_args()
     if sys.platform != "linux" or not sys.flags.isolated or not sys.dont_write_bytecode:
@@ -236,17 +251,24 @@ def main():
     try:
         import resource
         import signal
+
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
         signal.alarm(24)
         root = args.root.resolve(strict=True)
-        sys.path.insert(0, str(root/"sdk"))
+        sys.path.insert(0, str(root / "sdk"))
         import pinea_runtime as runtime
+
         _require(runtime.ROOT == root)
         bridge = FixtureBridge(*_native_only())
         bridge.install()
         _exercise(runtime.Application, bridge, args.check_stream)
-        os.write(out, (f"PASS scan_qrcode opens={bridge.opens} closes={bridge.closed} "
-                       f"synthetic_frames={bridge.buffers} modes=3 mock_uart={bridge.sent} home=1\n").encode("ascii"))
+        os.write(
+            out,
+            (
+                f"PASS scan_qrcode opens={bridge.opens} closes={bridge.closed} "
+                f"synthetic_frames={bridge.buffers} modes=3 mock_uart={bridge.sent} home=1\n"
+            ).encode("ascii"),
+        )
         return 0
     except BaseException as exc:
         tb, lines = exc.__traceback__, []

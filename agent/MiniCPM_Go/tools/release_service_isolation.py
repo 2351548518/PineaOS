@@ -3,6 +3,7 @@
 The --check action prints hashes. Supply both hashes to --idle-install.
 No keys, user job contents, app files or systemd configuration are copied.
 """
+
 from contextlib import closing
 import hashlib
 import http.client
@@ -23,8 +24,10 @@ UNIT = "minicpm-go.service"
 DATA = Path("/var/lib/minicpm-go")
 BACKUP = Path("/root/minicpm-go-rollback")
 BOARD = Path("/run/pineadesk/state")
-PAIR = ("cdae32ebce6b9cccbb530283d62fe73deaa9ced720788e2584899b071ad856fe",
-        "5c29280e8c841b1d890d6ee0d43eae6602dded7de58f3b378ddbbd1dbb15acbc")
+PAIR = (
+    "cdae32ebce6b9cccbb530283d62fe73deaa9ced720788e2584899b071ad856fe",
+    "5c29280e8c841b1d890d6ee0d43eae6602dded7de58f3b378ddbbd1dbb15acbc",
+)
 
 
 def secure(path):
@@ -80,7 +83,10 @@ def idle():
     assert re.fullmatch(r"[1-9]\d* home", desk), "desktop busy"
     assert not Path("/maixapp/modelbest/run/busy").exists(), "media busy"
     for unit in ("minicpm-go-talk", "minicpm-go-gesture"):
-        assert system("show", unit+".service", "-p", "ActiveState", "--value") in ("inactive", "failed")
+        assert system("show", unit + ".service", "-p", "ActiveState", "--value") in (
+            "inactive",
+            "failed",
+        )
     user = pwd.getpwnam("minicpm-go")
     assert DATA.resolve(strict=True) == DATA and DATA.stat().st_uid == user.pw_uid
     assert not DATA.stat().st_mode & 0o077
@@ -93,9 +99,16 @@ row=db.execute("SELECT 1 FROM jobs WHERE state='running' OR "
                "(state='queued' AND due<=?) LIMIT 1", (int(time.time())+60,)).fetchone()
 db.close()
 raise SystemExit(int(row is not None))"""
-    state = subprocess.run([sys.executable, "-IB", "-c", check], cwd=DATA, timeout=6,
-                           user=user.pw_uid, group=user.pw_gid, extra_groups=[], umask=0o077,
-                           env={"PATH": "/usr/bin:/bin"})
+    state = subprocess.run(
+        [sys.executable, "-IB", "-c", check],
+        cwd=DATA,
+        timeout=6,
+        user=user.pw_uid,
+        group=user.pw_gid,
+        extra_groups=[],
+        umask=0o077,
+        env={"PATH": "/usr/bin:/bin"},
+    )
     assert state.returncode == 0, "busy job queue or database unavailable"
     return desk
 
@@ -108,7 +121,7 @@ def healthy(digest):
     # Require the public UI and refusal of unauthenticated control requests.
     for method, path, status in (("GET", "/", 200), ("POST", "/v1/home", 403)):
         with closing(http.client.HTTPConnection("127.0.0.1", 18766, timeout=2)) as client:
-            client.request(method, path, b"{}" if method=="POST" else None)
+            client.request(method, path, b"{}" if method == "POST" else None)
             res = client.getresponse()
             assert res.status == status
             res.read()
@@ -122,23 +135,25 @@ def restart(digest):
     while True:
         try:
             pid = healthy(digest)
-            time.sleep(.55)
+            time.sleep(0.55)
             assert healthy(digest) == pid
             return pid
         except (AssertionError, OSError, subprocess.CalledProcessError, http.client.HTTPException):
             if time.monotonic() >= until:
                 raise
-            time.sleep(.2)
+            time.sleep(0.2)
 
 
 def swap(before, after):
     assert sha(before) != sha(after)
     token = idle()
     oldpid = healthy(sha(before))
+
     def guard():
         # Recheck after writing and syncing the replacement. A touch or
         # pending task while staging cancels the swap before the rename.
         assert idle() == token and healthy(sha(before)) == oldpid
+
     mode = LIVE.stat().st_mode & 0o777
     try:
         atomic(LIVE, after, mode, guard)
@@ -164,7 +179,7 @@ def snapshot(name):
 
 
 def main(args):
-    if not __debug__ or os.getuid()!=0:
+    if not __debug__ or os.getuid() != 0:
         raise SystemExit("root Linux session only, assertions required")
     os.umask(0o077)
     secure(LIVE.parent)
@@ -175,10 +190,10 @@ def main(args):
     if len(args) == 2 and args[0] in ("--check-restore", "--idle-restore"):
         before, after = snapshot(args[1])
         print("verified snapshot", args[1], sha(before), sha(after), flush=True)
-        if args[0]=="--idle-restore":
+        if args[0] == "--idle-restore":
             swap(after, before)
         return
-    assert args == ["--check"] or (len(args)==3 and args[0]=="--idle-install")
+    assert args == ["--check"] or (len(args) == 3 and args[0] == "--idle-install")
     secure(ROOT)
     secure(BUILD.parent)
     before, after = executable(LIVE), executable(BUILD)
@@ -191,9 +206,13 @@ def main(args):
     BACKUP.mkdir(exist_ok=True, mode=0o700)
     assert not secure(BACKUP).stat().st_mode & 0o077
     folder = Path(tempfile.mkdtemp(dir=BACKUP, prefix="service25-"))
-    atomic(folder/"minicpm-go", before, 0o600)
-    atomic(folder/"release.json", json.dumps(dict(before=sha(before), after=sha(after))).encode(), 0o600)
-    assert executable(folder/"minicpm-go") == before
+    atomic(folder / "minicpm-go", before, 0o600)
+    atomic(
+        folder / "release.json",
+        json.dumps(dict(before=sha(before), after=sha(after))).encode(),
+        0o600,
+    )
+    assert executable(folder / "minicpm-go") == before
     print("snapshot", folder.name, flush=True)
     swap(before, after)
     snapshot(folder.name)

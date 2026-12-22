@@ -1,4 +1,5 @@
 """Host layout tests use isolated, synthetic sources only. No device or network."""
+
 import contextlib
 import io
 from pathlib import Path
@@ -25,7 +26,9 @@ class Layout(unittest.TestCase):
         self.app.mkdir()
         self.data = {}
         for index, name in enumerate(layout.FILES):
-            content = f"VALUE = {index}\r\n".encode() if name.endswith(".py") else bytes([0, 255, index])
+            content = (
+                f"VALUE = {index}\r\n".encode() if name.endswith(".py") else bytes([0, 255, index])
+            )
             self.data[name] = content
             (self.app / name).write_bytes(content)
 
@@ -35,10 +38,16 @@ class Layout(unittest.TestCase):
 
     def test_sources_have_single_owners_and_siblings(self):
         self.assertEqual(len(layout.FILES), sum(map(len, layout.GROUPS.values())))
-        for module, asset in (("main.py", "startup.png"), ("protocol.py", "voice.wav"),
-                              ("companion54.py", "companion54.rgbz"), ("buddy_cat.py", "buddy_cat.rgbz"),
-                              ("extensions.py", "community.json"), ("node_plugins.py", "node_host.mjs"),
-                              ("node_plugins.py", "node_bundle.zip"), ("background.py", "gesture_runner.py")):
+        for module, asset in (
+            ("main.py", "startup.png"),
+            ("protocol.py", "voice.wav"),
+            ("companion54.py", "companion54.rgbz"),
+            ("buddy_cat.py", "buddy_cat.rgbz"),
+            ("extensions.py", "community.json"),
+            ("node_plugins.py", "node_host.mjs"),
+            ("node_plugins.py", "node_bundle.zip"),
+            ("background.py", "gesture_runner.py"),
+        ):
             self.assertEqual(layout.FILES[module], layout.FILES[asset])
         self.assertEqual(layout.FILES["main.py"], "")
         self.assertIn("sequence.py", layout.FILES)
@@ -76,20 +85,33 @@ class Layout(unittest.TestCase):
         self.assertUnchanged()
 
     def test_windows_copy_fallback_checks_all_content(self):
-        digests={n:layout._digest(self.app/n) for n in self.data}
-        out=self.root/"export"
-        layout._copy_verified(self.app,out,digests)
-        self.assertEqual({p.name:p.read_bytes() for p in out.iterdir()},self.data)
-        with self.assertRaises(FileExistsError):layout._copy_verified(self.app,out,digests)
-        digests["workspace54.py"]=b"mismatch"
-        failed=self.root/"bad"
-        with self.assertRaises(ValueError):layout._copy_verified(self.app,failed,digests)
+        digests = {n: layout._digest(self.app / n) for n in self.data}
+        out = self.root / "export"
+        layout._copy_verified(self.app, out, digests)
+        self.assertEqual({p.name: p.read_bytes() for p in out.iterdir()}, self.data)
+        with self.assertRaises(FileExistsError):
+            layout._copy_verified(self.app, out, digests)
+        digests["workspace54.py"] = b"mismatch"
+        failed = self.root / "bad"
+        with self.assertRaises(ValueError):
+            layout._copy_verified(self.app, failed, digests)
         self.assertFalse(failed.exists())
 
     def test_invalid_and_ambiguous_paths_are_refused_before_any_move(self):
-        self.assertEqual(layout.source_path(self.root, "native/main.cpp"), self.root / "native/main.cpp")
-        for bad in ("", "../app/main.py", "/app/main.py", "C:/app/main.py", r"app\..\ui.py",
-                    "app/other.py", "app/.private", "app/voice/live.py", "app/voice.wav:data"):
+        self.assertEqual(
+            layout.source_path(self.root, "native/main.cpp"), self.root / "native/main.cpp"
+        )
+        for bad in (
+            "",
+            "../app/main.py",
+            "/app/main.py",
+            "C:/app/main.py",
+            r"app\..\ui.py",
+            "app/other.py",
+            "app/.private",
+            "app/voice/live.py",
+            "app/voice.wav:data",
+        ):
             with self.assertRaises(ValueError, msg=bad):
                 layout.source_path(self.root, bad)
         (self.app / "voice").mkdir()
@@ -125,10 +147,12 @@ class Layout(unittest.TestCase):
 
     def test_interrupted_migration_restores_all_files(self):
         rename = Path.rename
+
         def interrupt(src, dst):
             if src == self.app / "schema.py":
                 raise OSError("injected I/O error")
             return rename(src, dst)
+
         with patch.object(Path, "rename", interrupt):
             with self.assertRaisesRegex(OSError, "injected"):
                 layout.migrate(self.root)
@@ -138,6 +162,7 @@ class Layout(unittest.TestCase):
     def test_corrupt_stage_is_not_published(self):
         def broken_copy(src, dst):
             dst.write_bytes(b"truncated")
+
         with patch.object(layout.shutil, "copyfile", broken_copy):
             with self.assertRaisesRegex(ValueError, "Contents changed"):
                 layout.flatten(self.root, self.root / "release")
@@ -150,10 +175,15 @@ class Layout(unittest.TestCase):
             "import sys, protocol\n"
             "from pathlib import Path\n"
             "print(Path(protocol.__file__).with_name('voice.wav').read_bytes().hex(), sys.argv[1:])\n",
-            encoding="utf8")
+            encoding="utf8",
+        )
         buf = io.StringIO()
-        with patch.dict(sys.modules), patch.object(sys, "argv", ["layout.py"]), patch.object(sys, "path", sys.path[:]), \
-             contextlib.redirect_stdout(buf):
+        with (
+            patch.dict(sys.modules),
+            patch.object(sys, "argv", ["layout.py"]),
+            patch.object(sys, "path", sys.path[:]),
+            contextlib.redirect_stdout(buf),
+        ):
             sys.modules.pop("protocol", None)
             self.assertEqual(layout.main(["run", "probe.py", "--abc", "中文"], root=self.root), 0)
             layout.activate(self.root)
@@ -174,4 +204,3 @@ class Layout(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

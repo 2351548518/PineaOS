@@ -1,4 +1,5 @@
 """Offline unit and touch tests for the local console. No SSH, devices, model or board data."""
+
 import hashlib
 import json
 import os
@@ -44,14 +45,16 @@ class Lab(unittest.TestCase):
         """)
 
     def write(self, name, text):
-        (self.ws/name).write_bytes(text.encode("utf-8"))
+        (self.ws / name).write_bytes(text.encode("utf-8"))
 
     def cmd(self, line):
         return tw.run_command("1", line)
 
     def add_job(self, cmd):
         with self.db:
-            job_id = self.db.execute("INSERT INTO jobs(sid,kind,text) VALUES(1,'terminal',?)", (cmd,)).lastrowid
+            job_id = self.db.execute(
+                "INSERT INTO jobs(sid,kind,text) VALUES(1,'terminal',?)", (cmd,)
+            ).lastrowid
         return self.row(job_id)
 
     def row(self, job_id):
@@ -74,7 +77,7 @@ class Lab(unittest.TestCase):
         self.assertEqual(self.cmd("cat one.txt | grep alpha | wc -l"), "2")
         self.assertEqual(self.cmd("cat one.txt | grep missing | wc -l"), "0")
         self.assertEqual(self.cmd("grep 三 | wc -l"), "3")
-        data = (self.ws/"空 格.md").read_bytes()
+        data = (self.ws / "空 格.md").read_bytes()
         self.assertEqual(int(self.cmd('wc -c "空 格.md"')), len(data))
         self.assertEqual(self.cmd('sha256 "空 格.md"'), hashlib.sha256(data).hexdigest())
         self.assertEqual(json.loads(self.cmd("json n.json")), {"items": [2, 3]})
@@ -87,12 +90,34 @@ class Lab(unittest.TestCase):
             self.cmd("head long.md")
 
     def test_no_system_access(self):
-        for line in ("cat ../map.key", "cat ../2/other.txt", "cat /tmp/one.txt", "cat .hidden.txt",
-                     "cat x.cfg", "cat .", "cat map.key", "cat /proc/self/status", "cat other.txt",
-                     "ls;date", "ls && help", "ls | sh", "ls | | wc", "cat one.txt > x.txt",
-                     "ls $(pwd)", "ls | cat ../map.key", "ls | wc | wc | wc | wc | wc | wc",
-                     "cat a\\b.txt", "cat x.txt\ndate", "cat | wc", "pwd | sample", "run a.txt",
-                     "calc 2**999999", "sample 0", "sample 13", "cat " + "x"*760 + ".txt"):
+        for line in (
+            "cat ../map.key",
+            "cat ../2/other.txt",
+            "cat /tmp/one.txt",
+            "cat .hidden.txt",
+            "cat x.cfg",
+            "cat .",
+            "cat map.key",
+            "cat /proc/self/status",
+            "cat other.txt",
+            "ls;date",
+            "ls && help",
+            "ls | sh",
+            "ls | | wc",
+            "cat one.txt > x.txt",
+            "ls $(pwd)",
+            "ls | cat ../map.key",
+            "ls | wc | wc | wc | wc | wc | wc",
+            "cat a\\b.txt",
+            "cat x.txt\ndate",
+            "cat | wc",
+            "pwd | sample",
+            "run a.txt",
+            "calc 2**999999",
+            "sample 0",
+            "sample 13",
+            "cat " + "x" * 760 + ".txt",
+        ):
             with self.subTest(line=line), self.assertRaises((ValueError, FileNotFoundError)):
                 self.cmd(line)
         with self.assertRaises(tw.CommandError):
@@ -100,7 +125,7 @@ class Lab(unittest.TestCase):
 
     def test_hardlink(self):
         try:
-            os.link(Path("map.key"), self.ws/"alias.txt")
+            os.link(Path("map.key"), self.ws / "alias.txt")
         except OSError:
             self.skipTest("hard links not available")
         self.assertNotIn("alias.txt", self.cmd("ls"))
@@ -109,9 +134,9 @@ class Lab(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "Test dirfd and symlinks on the board")
     def test_posix_links(self):
-        (self.ws/"link.txt").symlink_to(Path("../../map.key"))
+        (self.ws / "link.txt").symlink_to(Path("../../map.key"))
         Path("files/3").symlink_to(Path("2"), target_is_directory=True)
-        os.mkfifo(self.ws/"pipe.txt")
+        os.mkfifo(self.ws / "pipe.txt")
         for cmd in ("cat link.txt", "cat pipe.txt"):
             with self.assertRaises(tw.CommandError):
                 self.cmd(cmd)
@@ -143,11 +168,21 @@ class Lab(unittest.TestCase):
             self.cmd("json bad.json")
 
     def test_restricted_script(self):
-        for code in ("import os", "print(open('map.key'))", "print(__import__('os'))",
-                     "print((1).__class__)", "print(9 ** 3000)", "while True: pass",
-                     "for i in range(1000000): pass", "print([x for x in range(10)])",
-                     "print('a' * 1000000)", "eval('1')", "print(globals())",
-                     "for x in range(7000): print(55)", "try:\n pass\nexcept:\n pass"):
+        for code in (
+            "import os",
+            "print(open('map.key'))",
+            "print(__import__('os'))",
+            "print((1).__class__)",
+            "print(9 ** 3000)",
+            "while True: pass",
+            "for i in range(1000000): pass",
+            "print([x for x in range(10)])",
+            "print('a' * 1000000)",
+            "eval('1')",
+            "print(globals())",
+            "for x in range(7000): print(55)",
+            "try:\n pass\nexcept:\n pass",
+        ):
             self.write("reject.py", code)
             with self.subTest(code=code), self.assertRaises(ValueError):
                 self.cmd("run reject.py")
@@ -156,8 +191,13 @@ class Lab(unittest.TestCase):
         self.assertFalse(Path("probe.txt").exists())
 
     def test_execute(self):
-        for cmd, state in (("run sum.py", "done"), ("calc 1/0", "failed"), ("ls ;", "failed"),
-                           ("cat missing.txt", "failed"), ("check", "done")):
+        for cmd, state in (
+            ("run sum.py", "done"),
+            ("calc 1/0", "failed"),
+            ("ls ;", "failed"),
+            ("cat missing.txt", "failed"),
+            ("check", "done"),
+        ):
             job = self.add_job(cmd)
             tw.execute(self.db, job)
             self.assertEqual(self.row(job["id"])["state"], state)
@@ -168,11 +208,16 @@ class Lab(unittest.TestCase):
 
     def test_progress_and_cancel(self):
         job = self.add_job("sample 4")
+
         def cancel(_):
             self.assertEqual(self.row(job["id"])["output"], "test sample")
             with self.db:
                 self.db.execute("UPDATE jobs SET state='cancelled' WHERE id=?", (job["id"],))
-        with patch.object(tw, "snapshot", return_value="test sample"), patch.object(tw.time, "sleep", cancel):
+
+        with (
+            patch.object(tw, "snapshot", return_value="test sample"),
+            patch.object(tw.time, "sleep", cancel),
+        ):
             tw.execute(self.db, job)
         self.assertEqual(self.row(job["id"])["state"], "cancelled")
         self.assertEqual(self.db.execute("SELECT count(*) FROM events").fetchone()[0], 0)
@@ -183,7 +228,7 @@ class Lab(unittest.TestCase):
             if args["op"] == "create":
                 self.write(args["name"], args["text"])
                 return {}
-            return {"files": [{"name":"sum.py","size":"51"}]}
+            return {"files": [{"name": "sum.py", "size": "51"}]}
         self.assertEqual(route, "tasks")
         if args["op"] == "add":
             self.assertEqual(args["kind"], "terminal")
@@ -191,7 +236,12 @@ class Lab(unittest.TestCase):
             tw.execute(self.db, job)
             return {"id": str(job["id"])}
         self.assertEqual(args["op"], "list")
-        return {"jobs": [{k: str(v) for k,v in dict(r).items()} for r in self.db.execute("SELECT * FROM jobs")]}
+        return {
+            "jobs": [
+                {k: str(v) for k, v in dict(r).items()}
+                for r in self.db.execute("SELECT * FROM jobs")
+            ]
+        }
 
     def test_ui(self):
         self.assertTrue(issubclass(Panel, TerminalUI))
@@ -199,26 +249,28 @@ class Lab(unittest.TestCase):
         ui.sid = "1"
         ui.input_text = "original"
         ui.goto("终端")
+
         def tap(x, y):
             self.assertEqual(ui.render().size, (640, 480))
             ui.tap(x, y)
-        tap(60, 443)       # quick commands
-        tap(304, 152)      # check
-        tap(289, 373)      # save
-        self.assertIn("通过", (self.ws/"terminal-1.log").read_text("utf8"))
+
+        tap(60, 443)  # quick commands
+        tap(304, 152)  # check
+        tap(289, 373)  # save
+        self.assertIn("通过", (self.ws / "terminal-1.log").read_text("utf8"))
         ui.banner = ""
-        tap(289, 444)      # pick a file
-        tap(51, 101)       # sum.py
-        tap(244, 343)      # run
+        tap(289, 444)  # pick a file
+        tap(51, 101)  # sum.py
+        tap(244, 343)  # run
         self.assertEqual(self.row(2)["output"], "sum 15")
-        tap(548, 449)      # keyboard
-        tap(567, 274)      # l
-        tap(130, 274)      # s
-        tap(530, 439)      # submit
+        tap(548, 449)  # keyboard
+        tap(567, 274)  # l
+        tap(130, 274)  # s
+        tap(530, 439)  # submit
         self.assertEqual(self.row(3)["text"], "ls")
         self.assertEqual(ui.input_text, "original")
-        tap(557, 94)       # history
-        tap(51, 262)       # first check command
+        tap(557, 94)  # history
+        tap(51, 262)  # first check command
         ui.render()
         self.assertEqual(ui.item["job"]["id"], "1")
         ui.goto("首页")

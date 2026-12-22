@@ -3,6 +3,7 @@
 Standalone, with no imports from the app or the staging project. Both --verify
 and --remove work after the build directory has been removed. No service restart.
 """
+
 from contextlib import contextmanager
 import hashlib
 import json
@@ -28,16 +29,26 @@ VOICE = "3b0f1fe23d83af7c61b18ab7a21e9f885660e90d2b88c3aa66ab84e343a93f7f"
 MANIFEST = "7ca56c46f185e4101d187e470f310b2465e56eba2760199662820a935376cd5c"
 # These pins are independent of the uploaded manifest, including for rollback.
 PINS = {
-    "harness": ("4abbcf90364386dfca4f7f17717b9426fcb6241b83a49380e195e0d79e388885",
-                "49114e6fff10f7037e010495c2337e56042d08f34cef190a8043b85ef7e45b7b"),
-    "live": ("ef3e9561b8797cfe96ba287317423d565dde8903628dfc8bbbb550620af7fa15",
-             "73765a94d39afd1d3d479197948bd684d3daa1540df5dd14b2be7052c85eaa83"),
-    "protocol": ("992c2e016eaaa32d54e9d21b67604c08e0aa45a2328d087cf00116ab93236bbd",
-                 "769dc663775029ef21d399428dd10beabbdb28baee7650a0e991ce24354d6205"),
-    "panel": ("7d693f1b1894d4f5c08b915fdbd9227bc80a6eebc8c420c0955c0f4e5f4a7108",
-              "149e84777b102cf2f7c48399cf18e7a44e8dc4b1ae62c77416535283582bf93d"),
-    "chat_ui": ("03d42839b7fe86dbd9eb1593e522686ea726550be50fef491b6d97b0765df343",
-                "d43b61250cf8605d4306679a3abeaa699e9d219d2ea16fbdd3bb86fee1d4adcc"),
+    "harness": (
+        "4abbcf90364386dfca4f7f17717b9426fcb6241b83a49380e195e0d79e388885",
+        "49114e6fff10f7037e010495c2337e56042d08f34cef190a8043b85ef7e45b7b",
+    ),
+    "live": (
+        "ef3e9561b8797cfe96ba287317423d565dde8903628dfc8bbbb550620af7fa15",
+        "73765a94d39afd1d3d479197948bd684d3daa1540df5dd14b2be7052c85eaa83",
+    ),
+    "protocol": (
+        "992c2e016eaaa32d54e9d21b67604c08e0aa45a2328d087cf00116ab93236bbd",
+        "769dc663775029ef21d399428dd10beabbdb28baee7650a0e991ce24354d6205",
+    ),
+    "panel": (
+        "7d693f1b1894d4f5c08b915fdbd9227bc80a6eebc8c420c0955c0f4e5f4a7108",
+        "149e84777b102cf2f7c48399cf18e7a44e8dc4b1ae62c77416535283582bf93d",
+    ),
+    "chat_ui": (
+        "03d42839b7fe86dbd9eb1593e522686ea726550be50fef491b6d97b0765df343",
+        "d43b61250cf8605d4306679a3abeaa699e9d219d2ea16fbdd3bb86fee1d4adcc",
+    ),
 }
 
 
@@ -72,8 +83,9 @@ def candidates():
     for n, (source, binary) in PINS.items():
         filename = n + EXT
         blobs[n] = pinned(BUILD / filename, binary)
-        expected.append(dict(name=n, file=filename, bytes=len(blobs[n]), sha256=binary,
-                             source_sha256=source))
+        expected.append(
+            dict(name=n, file=filename, bytes=len(blobs[n]), sha256=binary, source_sha256=source)
+        )
     assert json.loads(raw) == expected, "invalid extension manifest"
     return blobs
 
@@ -92,6 +104,7 @@ def installed():
 
 def home(fd, identity=None):
     import fcntl
+
     state = BOARD.read_text().strip()
     assert re.fullmatch(r"[1-9]\d* home", state), "desktop busy"
     proc = Path("/proc", state.split()[0])
@@ -108,9 +121,13 @@ def home(fd, identity=None):
 
 def tasks_idle():
     import pwd
+
     for unit in ("minicpm-go-talk", "minicpm-go-gesture"):
-        state = subprocess.check_output(["systemctl", "show", unit+".service",
-                                         "-p", "ActiveState", "--value"], text=True, timeout=6)
+        state = subprocess.check_output(
+            ["systemctl", "show", unit + ".service", "-p", "ActiveState", "--value"],
+            text=True,
+            timeout=6,
+        )
         assert state.strip() in ("inactive", "failed"), "background session active"
     user = pwd.getpwnam("minicpm-go")
     assert DATA.resolve(strict=True) == DATA and DATA.stat().st_uid == user.pw_uid
@@ -126,24 +143,34 @@ row = db.execute("SELECT 1 FROM jobs WHERE state='running' OR "
                  (int(time.time())+60,)).fetchone()
 db.close()
 raise SystemExit(int(row is not None))"""
-    rc = subprocess.run([sys.executable, "-IB", "-c", probe], cwd=DATA, timeout=6,
-                        user=user.pw_uid, group=user.pw_gid, extra_groups=[], umask=0o077,
-                        env={"PATH": "/usr/bin:/bin"}).returncode
+    rc = subprocess.run(
+        [sys.executable, "-IB", "-c", probe],
+        cwd=DATA,
+        timeout=6,
+        user=user.pw_uid,
+        group=user.pw_gid,
+        extra_groups=[],
+        umask=0o077,
+        env={"PATH": "/usr/bin:/bin"},
+    ).returncode
     assert rc == 0, "pending/active task or database unavailable"
 
 
 @contextmanager
 def idle_guard():
     import fcntl
+
     with open(TOUCH, "rb", buffering=0) as touch:
         fd = touch.fileno()
         assert fcntl.ioctl(fd, 0x80804506, bytes(128)).split(b"\0")[0] == b"hyn_ts"
         identity = home(fd)
+
         def guard():
             home(fd, identity)
+
         for _ in range(13):
             guard()
-            time.sleep(.07)
+            time.sleep(0.07)
         tasks_idle()
         guard()
         yield guard
@@ -172,9 +199,9 @@ def publish(src, dst):
     # A single same-filesystem rename. No window with two links after a crash.
     # Fail closed on a kernel/filesystem that lacks RENAME_NOREPLACE.
     import ctypes
+
     native = ctypes.CDLL(None, use_errno=True).renameat2
-    native.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p,
-                       ctypes.c_uint)
+    native.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
     if native(-100, os.fsencode(src), -100, os.fsencode(dst), 1):
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), str(dst))
@@ -244,13 +271,19 @@ def run(mode):
 
 def main(args):
     import fcntl
-    if not __debug__ or os.geteuid() or len(args)!=1 or args[0] not in (
-            "--check", "--install", "--verify", "--remove"):
+
+    if (
+        not __debug__
+        or os.geteuid()
+        or len(args) != 1
+        or args[0] not in ("--check", "--install", "--verify", "--remove")
+    ):
         raise SystemExit("requires root without -O: --check | --install | --verify | --remove")
     os.umask(0o077)
     # A first-time install does not need a deployed app or rollback directory.
-    if args[0] == "--remove" and (not os.path.lexists(APP) or
-            (not os.path.lexists(BACKUP) and not installed())):
+    if args[0] == "--remove" and (
+        not os.path.lexists(APP) or (not os.path.lexists(BACKUP) and not installed())
+    ):
         print("no extensions active")
         return
     secure(BACKUP)

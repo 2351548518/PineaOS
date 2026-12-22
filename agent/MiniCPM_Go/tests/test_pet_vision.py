@@ -1,4 +1,5 @@
 """Offline NPU contract tests. Uses synthetic joints, never a model or a camera."""
+
 import json
 import math
 import sys
@@ -18,25 +19,46 @@ class Image:
     def __init__(self, width=640, height=480, fmt=1):
         self._w, self._h, self._fmt = width, height, fmt
 
-    def width(self): return self._w
-    def height(self): return self._h
-    def format(self): return self._fmt
-    def to_format(self, fmt): return Image(self._w, self._h, fmt)
-    def draw_circle(self, *args): return self
-    def draw_line(self, *args): return self
+    def width(self):
+        return self._w
+
+    def height(self):
+        return self._h
+
+    def format(self):
+        return self._fmt
+
+    def to_format(self, fmt):
+        return Image(self._w, self._h, fmt)
+
+    def draw_circle(self, *args):
+        return self
+
+    def draw_line(self, *args):
+        return self
 
 
 class Board:
     """A record of the calls that would have gone to the MaixPy bindings."""
+
     def __init__(self):
         self.loads, self.live, self.calls = [], [], []
-        self.objs, self.face, self.happy = [], None, [(0, .92)]
-        self.time, self.no_crop = 0., False
-        nn = NS(**{name: self.make(name) for name in
-                 ("YOLOv8", "YOLO11", "HandLandmarks", "FaceLandmarks", "Classifier")})
-        self.maix = NS(nn=nn, image=NS(Format=NS(FMT_RGB888=1, FMT_GRAYSCALE=2),
-            from_bytes=lambda w, h, fmt, pixels, copy: Image(w, h, fmt),
-            Color=NS(from_rgb=lambda *rgb: rgb)))
+        self.objs, self.face, self.happy = [], None, [(0, 0.92)]
+        self.time, self.no_crop = 0.0, False
+        nn = NS(
+            **{
+                name: self.make(name)
+                for name in ("YOLOv8", "YOLO11", "HandLandmarks", "FaceLandmarks", "Classifier")
+            }
+        )
+        self.maix = NS(
+            nn=nn,
+            image=NS(
+                Format=NS(FMT_RGB888=1, FMT_GRAYSCALE=2),
+                from_bytes=lambda w, h, fmt, pixels, copy: Image(w, h, fmt),
+                Color=NS(from_rgb=lambda *rgb: rgb),
+            ),
+        )
 
     def make(self, name):
         board = self
@@ -61,8 +83,11 @@ class Board:
                 board.calls.append(("classify", img.format(), kw))
                 return board.happy
 
-            def input_width(self): return 48
-            def input_height(self): return 48
+            def input_width(self):
+                return 48
+
+            def input_height(self):
+                return 48
 
         return Model
 
@@ -83,7 +108,7 @@ def hand(kind, dx=0, mirror=False):
     packed = [0] * 8
     for x, (_, y) in zip(coords, p):
         packed.extend([x, y, -77])
-    return NS(points=packed, score=.93, class_id=int(mirror))
+    return NS(points=packed, score=0.93, class_id=int(mirror))
 
 
 def rocking_hand(degrees):
@@ -91,8 +116,8 @@ def rocking_hand(degrees):
     theta = math.radians(degrees)
     c, s = math.cos(theta), math.sin(theta)
     for i in range(8, len(obj.points), 3):
-        x, y = obj.points[i] - 300, obj.points[i+1] - 310
-        obj.points[i:i+2] = [round(300+c*x-s*y), round(310+s*x+c*y)]
+        x, y = obj.points[i] - 300, obj.points[i + 1] - 310
+        obj.points[i : i + 2] = [round(300 + c * x - s * y), round(310 + s * x + c * y)]
     return obj
 
 
@@ -108,20 +133,35 @@ def pose(kind, mirror=False):
         "neutral": [(239, 330), (410, 330)],
         "missing": [(-1, -1), (410, 106)],
     }[kind]
-    return NS(points=[v for x, y in p for v in (640 - x if mirror and x >= 0 else x, y)],
-              score=.95, x=110, y=50, w=410, h=448)
+    return NS(
+        points=[v for x, y in p for v in (640 - x if mirror and x >= 0 else x, y)],
+        score=0.95,
+        x=110,
+        y=50,
+        w=410,
+        h=448,
+    )
 
 
 def face(width=185, dx=0):
-    return NS(x=320 - width // 2 + dx, y=90, w=width, h=256, score=.93,
-              points=[270 + dx, 180, 370 + dx, 180, 320 + dx, 210, 290 + dx, 252, 350 + dx, 252])
+    return NS(
+        x=320 - width // 2 + dx,
+        y=90,
+        w=width,
+        h=256,
+        score=0.93,
+        points=[270 + dx, 180, 370 + dx, 180, 320 + dx, 210, 290 + dx, 252, 350 + dx, 252],
+    )
 
 
 def mesh(kind="neutral"):
     raw = [0] * (478 * 2)
-    def pair(i, x, y): raw[i*2:i*2+2] = [x, y]
+
+    def pair(i, x, y):
+        raw[i * 2 : i * 2 + 2] = [x, y]
+
     for i, x in ((0, 270), (6, 370)):
-        ids = pet._FACE_IDX[i:i + 6]
+        ids = pet._FACE_IDX[i : i + 6]
         h = 1 if kind == "closed" else 6
         y = 220 if kind == "tilt" and i else 180
         pair(ids[0], x - 20, y)
@@ -147,7 +187,7 @@ class VisionTests(unittest.TestCase):
         self.addCleanup(e.close)
         return e
 
-    def frame(self, e, dt=.16):
+    def frame(self, e, dt=0.16):
         self.board.time += dt
         out = e.step(Image())
         self.assertIn(out["score"], [0, 1])
@@ -169,25 +209,38 @@ class VisionTests(unittest.TestCase):
                 self.board.loads.clear()
                 e = self.engine(mode, model)
                 self.assertEqual(self.board.loads[0][1]["model"], "/root/models/" + model + ".mud")
-                self.assertEqual([key for key, _ in self.board.loads], {
-                    "hand": ["HandLandmarks"], "pose": ["YOLOv8" if "v8" in model else "YOLO11"],
-                    "face": ["YOLOv8" if "v8" in model else "YOLO11", "FaceLandmarks"],
-                    "smile": ["YOLOv8" if "v8" in model else "YOLO11", "FaceLandmarks", "Classifier"],
-                }[mode])
+                self.assertEqual(
+                    [key for key, _ in self.board.loads],
+                    {
+                        "hand": ["HandLandmarks"],
+                        "pose": ["YOLOv8" if "v8" in model else "YOLO11"],
+                        "face": ["YOLOv8" if "v8" in model else "YOLO11", "FaceLandmarks"],
+                        "smile": [
+                            "YOLOv8" if "v8" in model else "YOLO11",
+                            "FaceLandmarks",
+                            "Classifier",
+                        ],
+                    }[mode],
+                )
                 self.assertEqual(self.frame(e)["score"], 0)
                 e.close()
                 e.close()
                 self.assertTrue(all(ref() is None for ref in self.board.live))
-                with self.assertRaises(RuntimeError): e.step(Image())
+                with self.assertRaises(RuntimeError):
+                    e.step(Image())
 
     def test_bad_mode_model_or_input(self):
-        with self.assertRaises(ValueError): self.engine("identity")
-        with self.assertRaises(ValueError): self.engine("face", "../../bad")
-        with self.assertRaises(ValueError): self.engine("face", "yolo11n_pose")
+        with self.assertRaises(ValueError):
+            self.engine("identity")
+        with self.assertRaises(ValueError):
+            self.engine("face", "../../bad")
+        with self.assertRaises(ValueError):
+            self.engine("face", "yolo11n_pose")
         self.assertEqual(self.board.loads, [])
         e = self.engine("hand")
         for img in (Image(320, 240), Image(fmt=2)):
-            with self.assertRaises(ValueError): e.step(img)
+            with self.assertRaises(ValueError):
+                e.step(img)
         self.assertEqual(self.board.calls, [])
 
     def test_hands_mirror_and_frame_stability(self):
@@ -203,8 +256,14 @@ class VisionTests(unittest.TestCase):
                     for _ in range(8):
                         self.assertEqual(self.frame(e)["score"], 0)
                     e.close()
-        self.assertEqual(self.board.calls[0], ("HandLandmarks", (), dict(conf_th=.7, iou_th=.45,
-                                                                        conf_th2=.8, landmarks_rel=False)))
+        self.assertEqual(
+            self.board.calls[0],
+            (
+                "HandLandmarks",
+                (),
+                dict(conf_th=0.7, iou_th=0.45, conf_th2=0.8, landmarks_rel=False),
+            ),
+        )
 
     def test_wave_requires_reversal_and_continuity(self):
         e = self.engine("hand")
@@ -225,23 +284,25 @@ class VisionTests(unittest.TestCase):
         for responsive in (False, True):
             e = self.engine("hand", responsive=responsive)
             obj = hand("victory")
-            obj.score = .62
+            obj.score = 0.62
             self.board.objs = [obj]
-            self.assertEqual(self.frame(e, .09)["event"], "idle")
-            out = self.frame(e, .09)
+            self.assertEqual(self.frame(e, 0.09)["event"], "idle")
+            out = self.frame(e, 0.09)
             self.assertEqual(out["event"], "victory" if responsive else "idle")
             if responsive:
-                self.assertEqual(self.board.calls[-1][2], dict(conf_th=.48, iou_th=.45,
-                                                               conf_th2=.55, landmarks_rel=False))
+                self.assertEqual(
+                    self.board.calls[-1][2],
+                    dict(conf_th=0.48, iou_th=0.45, conf_th2=0.55, landmarks_rel=False),
+                )
                 self.assertEqual(len(out["points"]), 21)
-                obj.score = .45
+                obj.score = 0.45
                 self.assertNotIn("bbox", self.frame(e))
 
     def test_desktop_small_margin_and_strict_partial_results(self):
         e = self.engine("hand", responsive=True)
         self.board.objs = [hand("palm", dx=-230)]
-        self.frame(e, .1)
-        out = self.frame(e, .1)
+        self.frame(e, 0.1)
+        out = self.frame(e, 0.1)
         self.assertEqual(out["event"], "palm")
         self.assertEqual(out["points"][4][0], 0)
         for marker in ((-1, -1), (0, 0), (800, 145), (float("nan"), 64)):
@@ -258,7 +319,7 @@ class VisionTests(unittest.TestCase):
         self.board.objs = [h]
         self.assertTrue(self.frame(e)["partial"])
         for raw in ([], [0] * 71, [27] * 71):
-            self.board.objs = [NS(points=raw, score=.9)]
+            self.board.objs = [NS(points=raw, score=0.9)]
             out = self.frame(e)
             self.assertNotIn("partial", out)
             self.assertNotIn("bbox", out)
@@ -266,7 +327,7 @@ class VisionTests(unittest.TestCase):
     def test_desktop_partial_hand_does_not_mask_second(self):
         e = self.engine("hand", responsive=True)
         clipped = hand("palm", dx=-280)
-        clipped.score = .98
+        clipped.score = 0.98
         self.board.objs = [clipped]
         self.assertTrue(self.frame(e)["partial"])
         self.board.objs.append(hand("thumb"))
@@ -279,7 +340,7 @@ class VisionTests(unittest.TestCase):
             events, moving = [], []
             for degrees in (0, 10, 20, 10, 0, 0, 0):
                 self.board.objs = [rocking_hand(initial + degrees)]
-                out = self.frame(e, .1)
+                out = self.frame(e, 0.1)
                 moving.append(out["waving"])
                 events.append(out["event"])
             self.assertTrue(moving[2])
@@ -287,7 +348,7 @@ class VisionTests(unittest.TestCase):
             self.assertEqual(events.count("wave"), 1)
             self.assertEqual(events[-1], "palm")
 
-    def desktop_events(self, frames, dt=.05):
+    def desktop_events(self, frames, dt=0.05):
         e = self.engine("hand", responsive=True)
         events = []
         for obj in frames:
@@ -297,67 +358,73 @@ class VisionTests(unittest.TestCase):
         return events
 
     def test_desktop_three_frame_wave_across_rates_and_angles(self):
-        for dt in (.04, .05, .06, .10, .16):
+        for dt in (0.04, 0.05, 0.06, 0.10, 0.16):
             for sign in (-1, 1):
                 for angle in (-90, 0, 45, 90):
                     with self.subTest(dt=dt, angle=angle, direction=sign):
-                        seq = (rocking_hand(angle + x*sign) for x in (0, 18, 0))
+                        seq = (rocking_hand(angle + x * sign) for x in (0, 18, 0))
                         self.assertEqual(self.desktop_events(seq, dt)[-1], "wave")
                 for width in (43, 80, 135):
                     for mirror in (False, True):
                         with self.subTest(dt=dt, dx=width, mirror=mirror, direction=sign):
-                            seq = (hand("palm", x*sign, mirror) for x in (0, width, 0))
+                            seq = (hand("palm", x * sign, mirror) for x in (0, width, 0))
                             self.assertEqual(self.desktop_events(seq, dt)[-1], "wave")
 
     def test_desktop_wave_midstroke_entry_and_shape_flicker(self):
         palm = lambda x: hand("palm", x)
         self.assertEqual(self.desktop_events(map(palm, (0, 23, -23, 23)))[-1], "wave")
         for miss in (None, hand("fist", 43), hand("victory", 50), hand("palm", -280)):
-            for seq in ((palm(0), miss, palm(75), palm(0)),
-                        (palm(0), palm(75), miss, palm(0))):
+            for seq in ((palm(0), miss, palm(75), palm(0)), (palm(0), palm(75), miss, palm(0))):
                 events = self.desktop_events(seq)
                 self.assertEqual(events[-1], "wave")
                 self.assertEqual(events.count("wave"), 1)
         blurry = palm(72)
-        blurry.points[-12:] = hand("fist", 72).points[-12:]   # little finger curls at the turn
+        blurry.points[-12:] = hand("fist", 72).points[-12:]  # little finger curls at the turn
         self.assertEqual(self.desktop_events((palm(0), blurry, palm(0))), ["idle", "idle", "wave"])
 
     def test_desktop_fast_negative_sequences(self):
         palm = lambda x: hand("palm", x)
-        for dt in (.04, .05, .06, .10, .16):
-            for seq in ((0, 210, 0), (0, 35, 75, 100), (0, 90, 75, 78, 70),
-                        (0, 12, -12, 11, -12), (0, 30, 0, 30, 0)):
+        for dt in (0.04, 0.05, 0.06, 0.10, 0.16):
+            for seq in (
+                (0, 210, 0),
+                (0, 35, 75, 100),
+                (0, 90, 75, 78, 70),
+                (0, 12, -12, 11, -12),
+                (0, 30, 0, 30, 0),
+            ):
                 self.assertNotIn("wave", self.desktop_events(map(palm, seq), dt))
             for angles in ((0, 3, -3, 4, -4, 0), (0, 15, 30, 45)):
                 self.assertNotIn("wave", self.desktop_events(map(rocking_hand, angles), dt))
             for gesture in ("victory", "point", "fist", "thumb", "ok"):
                 seq = (hand(gesture, x) for x in (0, 75, 0, 75, 0))
                 self.assertNotIn("wave", self.desktop_events(seq, dt))
-        self.assertNotIn("wave", self.desktop_events(map(palm, (0, 65, 0)), .025))
-        self.assertNotIn("wave", self.desktop_events((palm(0), palm(80), *[None]*4, palm(0))))
-        self.assertNotIn("wave", self.desktop_events((palm(0), palm(80), *[hand("fist")]*4, palm(0))))
+        self.assertNotIn("wave", self.desktop_events(map(palm, (0, 65, 0)), 0.025))
+        self.assertNotIn("wave", self.desktop_events((palm(0), palm(80), *[None] * 4, palm(0))))
+        self.assertNotIn(
+            "wave", self.desktop_events((palm(0), palm(80), *[hand("fist")] * 4, palm(0)))
+        )
 
     def test_desktop_wave_bridges_one_short_gap_only(self):
-        for gap, expected in ((.1, True), (.5, False)):
+        for gap, expected in ((0.1, True), (0.5, False)):
             e = self.engine("hand", responsive=True)
             for dx in (0, 80):
                 self.board.objs = [hand("palm", dx)]
-                self.frame(e, .1)
+                self.frame(e, 0.1)
             self.board.objs = []
             self.assertEqual(self.frame(e, gap)["event"], "idle")
             self.board.objs = [hand("palm")]
-            self.assertEqual(self.frame(e, .1)["event"] == "wave", expected)
+            self.assertEqual(self.frame(e, 0.1)["event"] == "wave", expected)
 
     def test_desktop_no_wave_from_jitter_or_two_hands(self):
         for pattern in ("jitter", "alternate", "multiple", "one-way"):
             e = self.engine("hand", responsive=True)
             for i in range(10):
                 dx = 12 if pattern == "jitter" else 95
-                dx = i*10 if pattern == "one-way" else dx*(i%2)
-                self.board.objs = [hand("palm", dx, mirror=pattern == "alternate" and i%2 == 1)]
+                dx = i * 10 if pattern == "one-way" else dx * (i % 2)
+                self.board.objs = [hand("palm", dx, mirror=pattern == "alternate" and i % 2 == 1)]
                 if pattern == "multiple":
                     self.board.objs.append(hand("palm", dx=-120))
-                self.assertNotEqual(self.frame(e, .1)["event"], "wave")
+                self.assertNotEqual(self.frame(e, 0.1)["event"], "wave")
 
     def test_two_hands_and_swapping_sides_do_not_wave(self):
         e = self.engine("hand")
@@ -370,8 +437,12 @@ class VisionTests(unittest.TestCase):
     def test_missing_or_clipped_hand_is_rejected(self):
         e = self.engine("hand")
         clipped = hand("palm", dx=-280)
-        for obj in (clipped, NS(points=[0] * 70, score=.95), NS(points=[0] * 71, score=.95),
-                    NS(score=.4)):
+        for obj in (
+            clipped,
+            NS(points=[0] * 70, score=0.95),
+            NS(points=[0] * 71, score=0.95),
+            NS(score=0.4),
+        ):
             self.board.objs = [obj]
             self.assertNotIn("points", self.frame(e))
             self.assertEqual(self.frame(e)["score"], 0)
@@ -388,6 +459,7 @@ class VisionTests(unittest.TestCase):
         class Unavailable:
             def __init__(self, **kwargs):
                 raise RuntimeError("no model")
+
         self.board.maix.nn.FaceLandmarks = Unavailable
         with self.assertRaisesRegex(RuntimeError, "no model"):
             self.engine("face")
@@ -402,9 +474,9 @@ class VisionTests(unittest.TestCase):
         self.frame(e)
         self.assertEqual(self.frame(e)["score"], 0)
         self.board.objs = []
-        self.frame(e, .52)
+        self.frame(e, 0.52)
         self.board.objs = [hand("point")]
-        self.frame(e, .55)
+        self.frame(e, 0.55)
         self.assertEqual(self.frame(e)["score"], 1)
 
     def test_pose_challenge_full_loop(self):
@@ -419,11 +491,11 @@ class VisionTests(unittest.TestCase):
             self.assertEqual((out["event"], out["score"]), (shape, 1))
             self.assertIn("第%d招" % (1 + ((i + 1) % 5)), out["detail"])
             self.assertEqual(out["bbox"], [110, 50, 410, 430])
-        self.assertEqual(self.board.calls[0][2]["keypoint_th"], .5)
+        self.assertEqual(self.board.calls[0][2]["keypoint_th"], 0.5)
 
     def test_invisible_pose_and_low_confidence(self):
         e = self.engine("pose")
-        for obj in (pose("missing"), NS(score=.3), NS(score=.8, x=0, y=0, w=1, h=1)):
+        for obj in (pose("missing"), NS(score=0.3), NS(score=0.8, x=0, y=0, w=1, h=1)):
             self.board.objs = [obj]
             self.assertNotIn("points", self.frame(e))
         bad = pose("raise")
@@ -440,7 +512,7 @@ class VisionTests(unittest.TestCase):
             out = self.frame(e)
             self.assertEqual((out["event"], out["score"]), (kind, 1))
             self.assertEqual(len(out["points"]), 16)
-        self.assertIn(("FaceLandmarks", (.5, True, False), {}), self.board.calls)
+        self.assertIn(("FaceLandmarks", (0.5, True, False), {}), self.board.calls)
 
     def test_blink_requires_open_closed_open(self):
         e = self.engine("face")
@@ -458,7 +530,7 @@ class VisionTests(unittest.TestCase):
         for kind in ("lost", "jump", "long"):
             self.board.objs = [face()]
             self.board.face = mesh()
-            self.frame(e, 1.)
+            self.frame(e, 1.0)
             self.board.face = mesh("closed")
             self.frame(e)
             if kind == "lost":
@@ -468,13 +540,17 @@ class VisionTests(unittest.TestCase):
             elif kind == "jump":
                 self.board.objs = [face(dx=150)]
             self.board.face = mesh()
-            self.assertEqual(self.frame(e, .75 if kind == "long" else .16)["score"], 0)
+            self.assertEqual(self.frame(e, 0.75 if kind == "long" else 0.16)["score"], 0)
 
     def test_invalid_face_landmarks(self):
         e = self.engine("face")
         self.board.objs = [face()]
-        for value in (None, NS(valid=False), NS(valid=True, points=[]),
-                      NS(valid=True, points=[-1] * 956)):
+        for value in (
+            None,
+            NS(valid=False),
+            NS(valid=True, points=[]),
+            NS(valid=True, points=[-1] * 956),
+        ):
             self.board.face = value
             self.assertNotIn("points", self.frame(e))
         self.board.no_crop = True
@@ -484,16 +560,16 @@ class VisionTests(unittest.TestCase):
         e = self.engine("smile")
         self.board.objs = [face()]
         self.assertEqual(self.board.loads[1][1]["model"], "")
-        for result in ([], [(0, .62)], [(2, .98)], [(1, .90)]):
+        for result in ([], [(0, 0.62)], [(2, 0.98)], [(1, 0.90)]):
             self.board.happy = result
             out = self.frame(e)
             self.assertEqual(out["score"], 0)
             self.assertNotIn("sad", str(out))
-        self.board.happy = [(0, .90)]
+        self.board.happy = [(0, 0.90)]
         self.frame(e)
         self.assertEqual(self.frame(e)["score"], 1)
         self.assertIn(("classify", 2, {"softmax": True}), self.board.calls)
-        self.assertEqual(self.board.calls[1][1][-3:], (48, 48, .9))
+        self.assertEqual(self.board.calls[1][1][-3:], (48, 48, 0.9))
 
     def test_no_image_reference_kept(self):
         e = self.engine("face")

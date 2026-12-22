@@ -1,4 +1,5 @@
 """Repository contracts shared by the SDK, desktop, services and agent."""
+
 from pathlib import Path
 import re
 import subprocess
@@ -15,8 +16,9 @@ def read(name):
 
 
 def tracked():
-    return set(subprocess.check_output(
-        ["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")[:-1])
+    return set(
+        subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")[:-1]
+    )
 
 
 class Repository(unittest.TestCase):
@@ -28,8 +30,12 @@ class Repository(unittest.TestCase):
         folders = sorted(p.parent.name for p in (ROOT / "apps").glob("*/project.toml"))
         self.assertGreater(len(ids), 0)
         surfaces = ["go_desktop", "go_pet", "minicpm_go", "pinea_desk"]
-        self.assertEqual(ids, sorted(folders + surfaces), "Update Agent catalog and app metadata together")
-        self.assertEqual(folders, sorted(p.parent.name for p in (ROOT / "apps").glob("*/Cargo.toml")))
+        self.assertEqual(
+            ids, sorted(folders + surfaces), "Update Agent catalog and app metadata together"
+        )
+        self.assertEqual(
+            folders, sorted(p.parent.name for p in (ROOT / "apps").glob("*/Cargo.toml"))
+        )
         packages = {p["name"] for p in tomllib.loads(read("Cargo.lock"))["package"]}
         for name in folders:
             app = ROOT / "apps" / name
@@ -61,17 +67,36 @@ class Repository(unittest.TestCase):
         private = {s for s in read("assets/local.txt").splitlines() if s and not s.startswith("#")}
         files = tracked()
         self.assertFalse(private & files)
-        ignored = subprocess.check_output(["git", "check-ignore", "--no-index", "--stdin"],
-                                          input=("\n".join(sorted(private)) + "\n").encode(), cwd=ROOT).decode()
+        ignored = subprocess.check_output(
+            ["git", "check-ignore", "--no-index", "--stdin"],
+            input=("\n".join(sorted(private)) + "\n").encode(),
+            cwd=ROOT,
+        ).decode()
         self.assertEqual(private, set(ignored.splitlines()))
         self.assertEqual(len(files), len({f.casefold() for f in files}), "Windows name collision")
-        banned = {"local-only", "build", "output", "target", "node_modules", "_backups",
-                  "backups", "__pycache__", ".ssh", ".local", "reference"}
+        banned = {
+            "local-only",
+            "build",
+            "output",
+            "target",
+            "node_modules",
+            "_backups",
+            "backups",
+            "__pycache__",
+            ".ssh",
+            ".local",
+            "reference",
+        }
         for name in sorted(files):
             path = ROOT / name
-            self.assertFalse(banned.intersection(Path(name.removeprefix("tools/build/")).parts), name)
+            self.assertFalse(
+                banned.intersection(Path(name.removeprefix("tools/build/")).parts), name
+            )
             self.assertFalse(path.name.startswith(".env") and path.name != ".env.example", name)
-            self.assertNotRegex(name.lower(), r"\.(?:pem|key|db|sqlite|log|jsonl|tar|zip|rgbz|wav|weights|so|exe|dll|pcm|deb|img)$")
+            self.assertNotRegex(
+                name.lower(),
+                r"\.(?:pem|key|db|sqlite|log|jsonl|tar|zip|rgbz|wav|weights|so|exe|dll|pcm|deb|img)$",
+            )
             self.assertLess(path.stat().st_size, 2 * 1024 * 1024, name)
             with path.open("rb") as f:
                 self.assertFalse(f.read(4).startswith((b"\x7fELF", b"MZ", b"PK\x03\x04")), name)
@@ -82,7 +107,8 @@ class Repository(unittest.TestCase):
             rb"(?i)(?:[A-Z]:[\\/]+(?:Users|Hardware)[\\/]|"
             rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|"
             rb"(?:BOARD_PIN|HOST_KEY)\s*=\s*['\x22]SHA256:[a-z0-9+/]{30,}|"
-            rb"(?<![\w-])(?:gh[pousr]_|github_pat_|sk-)[a-z0-9_-]{24,})")
+            rb"(?<![\w-])(?:gh[pousr]_|github_pat_|sk-)[a-z0-9_-]{24,})"
+        )
         for name in sorted(tracked()):
             data = (ROOT / name).read_bytes()
             if b"\0" not in data:

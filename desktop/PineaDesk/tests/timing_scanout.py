@@ -1,4 +1,5 @@
 """Read-only scanout diagnostics. No Maix import, display access or camera access."""
+
 import argparse
 import ctypes
 import json
@@ -16,7 +17,7 @@ def synthetic():
     buffers = [(ctypes.c_uint8 * size)() for _ in range(3)]
     addresses = [ctypes.addressof(x) for x in buffers]
     for p in addresses:
-        ctypes.memset(p, 0xa5, size)
+        ctypes.memset(p, 0xA5, size)
     samples = []
     for i in range(99):
         p = addresses[i % len(addresses)]
@@ -27,10 +28,14 @@ def synthetic():
             samples.append(elapsed / 1000)
     if any(bytes(buf) != bytes(size) for buf in buffers):
         raise RuntimeError("synthetic clear mismatch")
-    return dict(mode="ordinary RAM clear only, no TDP or display",
-                machine=platform.machine(), samples=len(samples), payload_bytes=size,
-                clear_wall_us_median=round(statistics.median(samples), 2),
-                clear_wall_us_p95=round(sorted(samples)[91], 2))
+    return dict(
+        mode="ordinary RAM clear only, no TDP or display",
+        machine=platform.machine(),
+        samples=len(samples),
+        payload_bytes=size,
+        clear_wall_us_median=round(statistics.median(samples), 2),
+        clear_wall_us_p95=round(sorted(samples)[91], 2),
+    )
 
 
 def counts(text):
@@ -47,17 +52,22 @@ def counts(text):
             device = " ".join(values[n:]).lower()
             token = re.search(r"tdp|vpp|ivps|dpu|dsi|isp|npu|\bvo\b|ax[_-]?vo", device)
             if token:
-                totals[key.strip()+"-"+token[0]] = sum(map(int, values[:n]))
+                totals[key.strip() + "-" + token[0]] = sum(map(int, values[:n]))
     return totals
 
 
 def snapshot(pid):
     # Only counters. No argv, command line, frame data or process memory.
     proc = Path("/proc") / str(pid)
-    fields = (proc/"stat").read_text().rsplit(")", 1)[1].split()
+    fields = (proc / "stat").read_text().rsplit(")", 1)[1].split()
     irqs = counts(Path("/proc/interrupts").read_text())
-    return (time.monotonic(), int(fields[19]), int(fields[11])+int(fields[12]),
-            int(fields[21])*os.sysconf("SC_PAGE_SIZE")//1024, irqs)
+    return (
+        time.monotonic(),
+        int(fields[19]),
+        int(fields[11]) + int(fields[12]),
+        int(fields[21]) * os.sysconf("SC_PAGE_SIZE") // 1024,
+        irqs,
+    )
 
 
 def observe(pid, seconds):
@@ -66,11 +76,17 @@ def observe(pid, seconds):
     b, now, endticks, endrss, last = snapshot(pid)
     if generation != now or ticks > endticks:
         raise RuntimeError("process changed during sample")
-    elapsed = b-a
-    delta = {k: last[k]-v for k, v in first.items() if k in last and last[k] >= v}
-    return dict(mode="passive, system-wide IRQ deltas", pid=pid, wall_s=round(elapsed, 3),
-                cpu_one_core_pct=round((endticks-ticks)*100/os.sysconf("SC_CLK_TCK")/elapsed, 2),
-                rss_start_kib=rss, rss_end_kib=endrss, irq_delta=delta or None)
+    elapsed = b - a
+    delta = {k: last[k] - v for k, v in first.items() if k in last and last[k] >= v}
+    return dict(
+        mode="passive, system-wide IRQ deltas",
+        pid=pid,
+        wall_s=round(elapsed, 3),
+        cpu_one_core_pct=round((endticks - ticks) * 100 / os.sysconf("SC_CLK_TCK") / elapsed, 2),
+        rss_start_kib=rss,
+        rss_end_kib=endrss,
+        irq_delta=delta or None,
+    )
 
 
 if __name__ == "__main__":
@@ -82,5 +98,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.pid is not None and (args.pid <= 0 or not 0.5 <= args.seconds <= 300):
         parser.error("positive PID and 0.5 to 300 seconds required")
-    print(json.dumps(synthetic() if args.synthetic else observe(args.pid, args.seconds),
-                     sort_keys=True))
+    print(
+        json.dumps(
+            synthetic() if args.synthetic else observe(args.pid, args.seconds), sort_keys=True
+        )
+    )

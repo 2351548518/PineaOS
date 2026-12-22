@@ -1,5 +1,6 @@
 //! Standalone on-target tester. Input consists only of generated test labels.
-#[path = "../font.rs"] mod font;
+#[path = "../font.rs"]
+mod font;
 use std::io::{self, BufRead, Write};
 use std::time::Instant;
 
@@ -13,9 +14,9 @@ fn main() {
         let size = fields.next().unwrap().parse().unwrap();
         let label = fields.next().unwrap();
         let begin = Instant::now();
-        let (w,h,raw) = f.label(label,width,size).expect("unsupported test case");
+        let (w, h, raw) = f.label(label, width, size).expect("unsupported test case");
         let nanos = begin.elapsed().as_nanos() as u64;
-        assert_eq!(raw.len(),(w*h) as usize);
+        assert_eq!(raw.len(), (w * h) as usize);
         stream.write_all(&w.to_le_bytes()).unwrap();
         stream.write_all(&h.to_le_bytes()).unwrap();
         stream.write_all(&nanos.to_le_bytes()).unwrap();

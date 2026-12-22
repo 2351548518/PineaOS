@@ -1,9 +1,11 @@
 """Maix camera leases, two-channel capture and bounded preview conversion."""
+
 from pinea_hal import device
 
 
 class CameraOwner:
     """Hold one aggregate lease until all camera channels have been closed."""
+
     _lease = None
 
     def _acquire(self, *, npu=True):
@@ -40,6 +42,6 @@ def rgb(frame, image, w, h, zoom=False):
         fit = image.Fit.FIT_COVER if zoom else image.Fit.FIT_FILL
         frame = frame.resize(w, h, fit)
     raw = frame.to_bytes()
-    if len(raw) != w*h*3:
+    if len(raw) != w * h * 3:
         raise ValueError("Bad preview size")
     return w, h, raw if isinstance(raw, bytes) else bytes(raw)

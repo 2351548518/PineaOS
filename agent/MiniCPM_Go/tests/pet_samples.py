@@ -4,6 +4,7 @@ python3 -IBu tests/pet_samples.py fixture-dir [mode ...]
 Use astronaut.png, chelsea.png, coffee.png, motorcycle_left.png and optionally
 a synthetic qr.png. No captures, private files or decoded payloads are needed.
 """
+
 import json
 from pathlib import Path
 import subprocess
@@ -12,8 +13,20 @@ import time
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1] / "app"))
-MODES = ("world", "cat", "memory", "hunt", "count", "segment",
-         "face", "smile", "guess", "track", "qr", "qr_npu")
+MODES = (
+    "world",
+    "cat",
+    "memory",
+    "hunt",
+    "count",
+    "segment",
+    "face",
+    "smile",
+    "guess",
+    "track",
+    "qr",
+    "qr_npu",
+)
 
 
 def report(**fields):
@@ -31,8 +44,9 @@ def load(image, root, name):
 
 
 def canvas(image, white=False):
-    return image.from_bytes(640, 480, image.Format.FMT_RGB888,
-                            (b"\xff" if white else b"\x50") * 921600, copy=True)
+    return image.from_bytes(
+        640, 480, image.Format.FMT_RGB888, (b"\xff" if white else b"\x50") * 921600, copy=True
+    )
 
 
 def layout(image, src, copies=1, white=False):
@@ -112,7 +126,7 @@ def replay(engine, image, sequence):
         latency.append(time.monotonic() - start)
         if mode in ("face", "smile"):
             # Exercise the real debounce timer at plausible display cadence.
-            time.sleep(.14)
+            time.sleep(0.14)
         if row["score"] not in (0, 1):
             raise ValueError("reward out of range")
         scores += row["score"]
@@ -133,8 +147,15 @@ def replay(engine, image, sequence):
         title = row["title"][:40]
         if title not in seen:
             seen.append(title)
-    return dict(titles=seen, frames=len(latency), boxes=boxes, points=points, overlays=overlays,
-                rewards=scores, mean_ms=round(1000 * sum(latency) / len(latency), 2))
+    return dict(
+        titles=seen,
+        frames=len(latency),
+        boxes=boxes,
+        points=points,
+        overlays=overlays,
+        rewards=scores,
+        mean_ms=round(1000 * sum(latency) / len(latency), 2),
+    )
 
 
 def reached(mode, stage, result, engine):
@@ -159,11 +180,14 @@ def reached(mode, stage, result, engine):
 
 def worker(root, mode):
     import resource
+
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     from maix import image, key, comm
+
     comm.rm_default_comm_listener()
     key.rm_default_listener()
     import pet_vision, pet_world
+
     module = pet_vision if mode in pet_vision.MODES else pet_world
     engine = module.Engine(mode)
     try:
@@ -178,8 +202,12 @@ def worker(root, mode):
 def main(args):
     single = args[:1] == ["--single"]
     args = args[1:] if single else args
-    if (not args or not Path(args[0]).is_dir() or any(m not in MODES for m in args[1:])
-            or (single and len(args) != 2)):
+    if (
+        not args
+        or not Path(args[0]).is_dir()
+        or any(m not in MODES for m in args[1:])
+        or (single and len(args) != 2)
+    ):
         raise SystemExit("usage: pet_samples.py fixture-dir [mode ...]")
     root = Path(args[0]).resolve()
     if single:
@@ -196,8 +224,11 @@ def main(args):
             continue
         report(mode=mode, status="start")
         try:
-            proc = subprocess.run([sys.executable, "-IBu", str(HERE), "--single", str(root), mode],
-                                  stdin=subprocess.DEVNULL, timeout=45)
+            proc = subprocess.run(
+                [sys.executable, "-IBu", str(HERE), "--single", str(root), mode],
+                stdin=subprocess.DEVNULL,
+                timeout=45,
+            )
             if proc.returncode:
                 errors += 1
                 report(mode=mode, status="failed", returncode=proc.returncode)

@@ -2,7 +2,11 @@
 # Run from a private staging directory on the paired board, never the live app.
 set -eu
 cd "$(dirname "$0")"
-case "$(pwd -P)" in /maixapp/*) echo 'Use a staging directory' >&2; exit 2;; esac
+case "$(pwd -P)" in /maixapp/*)
+    echo 'Use a staging directory' >&2
+    exit 2
+    ;;
+esac
 test "$(uname -m)" = aarch64
 flags="-std=c++17 -mcpu=cortex-a53 -Wall -Werror -fPIC -fvisibility=hidden -I/usr/include/libdrm -O3"
 build=$(mktemp -d .gfx24.XXXXXX)

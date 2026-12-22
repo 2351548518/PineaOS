@@ -89,12 +89,16 @@ def package(profile, full):
     files.extend(BASE / (profile + "." + ext) for ext in ("raw", "log", "json"))
     if full:
         files.extend(paths)
-    output = BASE / ("kernel29-" + profile + ("-offline" if full else "-evidence") + "-NO-FLASH.zip")
+    output = BASE / (
+        "kernel29-" + profile + ("-offline" if full else "-evidence") + "-NO-FLASH.zip"
+    )
     with tempfile.TemporaryDirectory(dir=BASE) as tmp:
         archive = Path(tmp) / "pack.zip"
         fingerprint = manifest(paths)
         checksums = (
-            manifest(files) + hashlib.sha256(fingerprint).hexdigest().encode() + b"  INPUTS.sha256\n"
+            manifest(files)
+            + hashlib.sha256(fingerprint).hexdigest().encode()
+            + b"  INPUTS.sha256\n"
         )
         with zipfile.ZipFile(archive, "x") as z:
             for path in sorted(files):
@@ -104,7 +108,9 @@ def package(profile, full):
                     if path.suffix in (".nsis", ".deb", ".gz", ".xz", ".whl")
                     else zipfile.ZIP_DEFLATED
                 )
-                z.writestr(zipfile.ZipInfo(name), path.read_bytes(), compress_type=mode, compresslevel=2)
+                z.writestr(
+                    zipfile.ZipInfo(name), path.read_bytes(), compress_type=mode, compresslevel=2
+                )
             z.writestr(zipfile.ZipInfo("INPUTS.sha256"), fingerprint)
             z.writestr(zipfile.ZipInfo("SHA256SUMS"), checksums)
         verify_zip(archive)

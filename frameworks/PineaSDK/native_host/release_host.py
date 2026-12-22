@@ -1,4 +1,5 @@
 """Deploy exactly the tested v58 -> v59 pair on the board. No directories/configs copied."""
+
 import fcntl
 import json
 import os
@@ -15,19 +16,28 @@ r, v = release.r, release.v
 live = Path("/opt/pineacam/apps16").resolve(strict=True)
 archive = here / "backup59.zip"
 # Install dependencies first. Restore in reverse order.
-files = ("sdk/libpinea_host59.so", "settings/libapp.so", "settings/settings_adapter.py",
-         "client.py", "sdk/pinea_runtime.py")
+files = (
+    "sdk/libpinea_host59.so",
+    "settings/libapp.so",
+    "settings/settings_adapter.py",
+    "client.py",
+    "sdk/pinea_runtime.py",
+)
 modes = (0o755, 0o755, 0o644, 0o644, 0o644)
-old = (None,
-       "3d5f712ae1a528ecef9bf4dcd54b327825f93e5da1f9960270dfa3dabce4ad95",
-       "eb74c884e07c7cfbc1fe31d7c787ae74b34419dd36d778556e0e6e9529c07b94",
-       "d4d5447531d9d086c4760c62a5e201a22f8129334f0226b1b5e2df28bd9086c9",
-       "bfd4c901e700a33d220bfe30b121bbb958203aba53ddc5bf719caa23cf4c0362")
-new = ("61e1924696007add36b1cebc24902af8adc9d36599e3112ac90ad61c02137d0c",
-       "dfe827660a7b7d8f77fa4a321f1bdfa149de85333657820ef0d0f8b059d5604c",
-       "1a9db6f1ab89d9f6e572b41afad3007f161ab26e483fcff687e007031598836e",
-       "6d70259739d739c98056e6dd2f5d1636177b7628ae17a3ab65af05337ba0eb73",
-       "7f3c144c85680c68de965024f96684aed63d348d6f14bdfabae562c7738e4421")
+old = (
+    None,
+    "3d5f712ae1a528ecef9bf4dcd54b327825f93e5da1f9960270dfa3dabce4ad95",
+    "eb74c884e07c7cfbc1fe31d7c787ae74b34419dd36d778556e0e6e9529c07b94",
+    "d4d5447531d9d086c4760c62a5e201a22f8129334f0226b1b5e2df28bd9086c9",
+    "bfd4c901e700a33d220bfe30b121bbb958203aba53ddc5bf719caa23cf4c0362",
+)
+new = (
+    "61e1924696007add36b1cebc24902af8adc9d36599e3112ac90ad61c02137d0c",
+    "dfe827660a7b7d8f77fa4a321f1bdfa149de85333657820ef0d0f8b059d5604c",
+    "1a9db6f1ab89d9f6e572b41afad3007f161ab26e483fcff687e007031598836e",
+    "6d70259739d739c98056e6dd2f5d1636177b7628ae17a3ab65af05337ba0eb73",
+    "7f3c144c85680c68de965024f96684aed63d348d6f14bdfabae562c7738e4421",
+)
 
 
 def sha(data):
@@ -102,7 +112,9 @@ assert not page.handle and not page.window
 print('Rust host 59 loaded, rendered and closed')
 """
     subprocess.run([sys.executable, "-IB", "-c", probe, str(root)], check=True, timeout=15)
-    subprocess.run([sys.executable, "-IB", str(here / "check_menu.py"), str(root)], check=True, timeout=30)
+    subprocess.run(
+        [sys.executable, "-IB", str(here / "check_menu.py"), str(root)], check=True, timeout=30
+    )
 
 
 def replace(i, blob, guard=None):
@@ -120,6 +132,7 @@ def replace(i, blob, guard=None):
 
 def change(restore):
     from verify_buddy import maintenance
+
     original = read(live)
     before = sha(original)
     expected = old if restore else new
@@ -134,14 +147,16 @@ def change(restore):
     with maintenance():
         token = release.ready(restore, {v.sha(r.FRONT.read_bytes())})
         home = str(token[0]) + " home"
+
         def guard():
             release.quiet(home)
+
         assert sha(read(live)) == before
         touched = []
         restarted = False
         try:
             order = list(range(len(files)))
-            for i in (order[::-1] if restore else order):
+            for i in order[::-1] if restore else order:
                 if before[i] == expected[i]:
                     continue
                 guard()

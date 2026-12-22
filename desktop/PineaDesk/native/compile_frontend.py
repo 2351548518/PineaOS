@@ -3,6 +3,7 @@
 Host-only tools and target SDK files are isolated in native/.cross21.
 Run from the Windows computer with python -IB native/compile_frontend.py.
 """
+
 import argparse
 import ast
 import concurrent.futures
@@ -16,12 +17,22 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path.insert(0, str(ROOT/"tools"))
+sys.path.insert(0, str(ROOT / "tools"))
 from desk_sources import app_source, published_name, published_bytes
+
 TARGET = "/maixapp/apps/pinea_desk"
 PRODUCT = HERE / "frontend21"
-OPT = ("-target", "aarch64-linux-gnu.2.35", "-mcpu=cortex_a53", "-Os", "-DNDEBUG",
-       "-fPIC", "-fvisibility=hidden", "-fno-sanitize=all", "-Wno-unused-function")
+OPT = (
+    "-target",
+    "aarch64-linux-gnu.2.35",
+    "-mcpu=cortex_a53",
+    "-Os",
+    "-DNDEBUG",
+    "-fPIC",
+    "-fvisibility=hidden",
+    "-fno-sanitize=all",
+    "-Wno-unused-function",
+)
 
 
 def sha(data):
@@ -29,7 +40,9 @@ def sha(data):
 
 
 def inputs():
-    files = [app_source(p.name, ROOT) for p in sorted((ROOT / "app").glob("*.py"))] + [HERE / "native_blit.py"]
+    files = [app_source(p.name, ROOT) for p in sorted((ROOT / "app").glob("*.py"))] + [
+        HERE / "native_blit.py"
+    ]
     if any(p.is_symlink() or not p.stem.isidentifier() or not p.stem.isascii() for p in files):
         raise ValueError("Invalid source")
     if len({f.stem for f in files}) != len(files):
@@ -47,17 +60,23 @@ def prepare(name, data):
     # Cython 3.2.9 can trip an assertion when it tries to infer individual
     # indices during unpacking from a variable-offset slice. Materialising
     # only these tiny tuples preserves Python unpacking order and lengths.
-    for assignment in ("r, g, b, _ = run[i:i + 4]", "start,end=offsets[i:i+2]",
-                       "r,g,b = span[i:i+3]"):
+    for assignment in (
+        "r, g, b, _ = run[i:i + 4]",
+        "start,end=offsets[i:i+2]",
+        "r,g,b = span[i:i+3]",
+    ):
         lhs, rhs = assignment.split("=")
         text = text.replace(assignment, lhs + "=tuple(" + rhs + ")")
     # Cython interprets the varying-length tuple literals as incompatible
     # fixed-length C tuples. Only these constant iteration ranges need lists.
-    text = text.replace('((-1,1) if dance or pose=="joy" else (1,))',
-                        '([-1,1] if dance or pose=="joy" else [1])')
-    text = text.replace('((0,) if settings.get("quiet") is True or pose == "rest" else (0, 2))',
-                        '([0] if settings.get("quiet") is True or pose == "rest" else [0, 2])')
-    tree = ast.parse(text, name+".py")
+    text = text.replace(
+        '((-1,1) if dance or pose=="joy" else (1,))', '([-1,1] if dance or pose=="joy" else [1])'
+    )
+    text = text.replace(
+        '((0,) if settings.get("quiet") is True or pose == "rest" else (0, 2))',
+        '([0] if settings.get("quiet") is True or pose == "rest" else [0, 2])',
+    )
+    tree = ast.parse(text, name + ".py")
     line = 0
     for node in tree.body:
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and not line:
@@ -74,15 +93,24 @@ def prepare(name, data):
 
 
 def run(command, folder):
-    proc = subprocess.run(command, cwd=folder, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", env={**os.environ, "PYTHONNOUSERSITE":"1"})
+    proc = subprocess.run(
+        command,
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONNOUSERSITE": "1"},
+    )
     if proc.returncode:
-        raise RuntimeError(f"{Path(command[0]).name} returned {proc.returncode}\n"
-                           + (proc.stdout+proc.stderr)[-2800:])
+        raise RuntimeError(
+            f"{Path(command[0]).name} returned {proc.returncode}\n"
+            + (proc.stdout + proc.stderr)[-2800:]
+        )
 
 
 def write(path, data):
-    path.parent.mkdir(parents=True,exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(delete=False, dir=path.parent) as tmp:
         tmp.write(data)
         tmp.flush()
@@ -94,72 +122,118 @@ def write(path, data):
 
 def build(cache, jobs):
     cy = cache / "cython.py"
-    zig = cache / "ziglang" / ("zig.exe" if os.name=="nt" else "zig")
+    zig = cache / "ziglang" / ("zig.exe" if os.name == "nt" else "zig")
     py = cache / "python3.13"
     so = cache / "libpython3.13.so"
-    for path in (cy, zig, py/"Python.h", py/"pyconfig.h", so):
+    for path in (cy, zig, py / "Python.h", py / "pyconfig.h", so):
         if not path.is_file():
             raise FileNotFoundError(path)
-    abi=so.read_bytes()
+    abi = so.read_bytes()
     if abi[:6] != b"\x7fELF\x02\x01" or abi[18:20] != b"\xb7\x00":
         raise ValueError("Not an AArch64 libpython")
-    flags = [str(zig),"cc",*OPT,"-I",str(py)]
+    flags = [str(zig), "cc", *OPT, "-I", str(py)]
     digest = hashlib.sha256(Path(__file__).read_bytes())
-    for src in [zig,cache/"Cython"/"Compiler"/"Version.py", *sorted(py.rglob("*.h"))]:
+    for src in [zig, cache / "Cython" / "Compiler" / "Version.py", *sorted(py.rglob("*.h"))]:
         digest.update(src.read_bytes())
     objdir = cache / "obj"
-    objdir.mkdir(parents=True,exist_ok=True)
+    objdir.mkdir(parents=True, exist_ok=True)
     modules = inputs()
+
     def compile_one(src):
         name, data = src
-        body = prepare(name,data) if name else data.decode("utf8")
-        key = sha(digest.digest()+body.encode("utf8"))[:16]
+        body = prepare(name, data) if name else data.decode("utf8")
+        key = sha(digest.digest() + body.encode("utf8"))[:16]
         base = name or "launcher"
-        obj = objdir / (base+"-"+key+".o")
+        obj = objdir / (base + "-" + key + ".o")
         if obj.is_file():
             return obj
         with tempfile.TemporaryDirectory(dir=objdir) as td:
             folder = Path(td)
-            code = folder / (base+".c")
+            code = folder / (base + ".c")
             if name:
-                source = folder / (base+".py")
+                source = folder / (base + ".py")
                 source.write_bytes(body.encode("utf8"))
-                run([sys.executable,"-B",cy,"-3","-X","binding=True,annotation_typing=False,infer_types=False",
-                     "-o",code.name,source.name],folder)
+                run(
+                    [
+                        sys.executable,
+                        "-B",
+                        cy,
+                        "-3",
+                        "-X",
+                        "binding=True,annotation_typing=False,infer_types=False",
+                        "-o",
+                        code.name,
+                        source.name,
+                    ],
+                    folder,
+                )
                 if f"PyInit_{base}(".encode() not in code.read_bytes():
-                    raise RuntimeError("Cython did not export "+base)
+                    raise RuntimeError("Cython did not export " + base)
             else:
                 code.write_bytes(data)
-            run([*flags,"-c",code.name,"-o","part.o"],folder)
-            os.replace(folder/"part.o",obj)
-        print("compiled",base,flush=True)
+            run([*flags, "-c", code.name, "-o", "part.o"], folder)
+            os.replace(folder / "part.o", obj)
+        print("compiled", base, flush=True)
         return obj
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        objects=list(pool.map(compile_one,sorted(modules.items(),key=lambda item:-len(item[1]))))
+        objects = list(
+            pool.map(compile_one, sorted(modules.items(), key=lambda item: -len(item[1])))
+        )
     table = "\n".join(f"PINEA_MODULE({n})" for n in modules)
-    driver=(HERE/"frontend.c").read_text("utf8").replace("/*PINEA_MODULES*/",table)
-    driver=driver.replace('#include "event_loop.h"',(HERE/"event_loop.h").read_text("utf8"))
-    driver=driver.replace('#include "raster.h"',(HERE/"raster.h").read_text("utf8"))
-    main=compile_one(("",driver.encode()))
+    driver = (HERE / "frontend.c").read_text("utf8").replace("/*PINEA_MODULES*/", table)
+    driver = driver.replace('#include "event_loop.h"', (HERE / "event_loop.h").read_text("utf8"))
+    driver = driver.replace('#include "raster.h"', (HERE / "raster.h").read_text("utf8"))
+    main = compile_one(("", driver.encode()))
     with tempfile.TemporaryDirectory(dir=objdir) as td:
-        out=Path(td)/"frontend21"
-        run([*flags,main,*objects,"-L",cache,"-lpython3.13","-lm","-lpthread","-ldl","-lc",
-             "-Wl,-rpath,/usr/local/lib","-Wl,-z,relro","-Wl,-z,now","-s","-o",out.name],td)
-        data=out.read_bytes()
-        if (data[:6]!=b"\x7fELF\x02\x01" or data[18:20]!=b"\xb7\x00" or
-                b"/lib/ld-linux-aarch64.so.1\0" not in data or b"libpython3.13.so" not in data):
+        out = Path(td) / "frontend21"
+        run(
+            [
+                *flags,
+                main,
+                *objects,
+                "-L",
+                cache,
+                "-lpython3.13",
+                "-lm",
+                "-lpthread",
+                "-ldl",
+                "-lc",
+                "-Wl,-rpath,/usr/local/lib",
+                "-Wl,-z,relro",
+                "-Wl,-z,now",
+                "-s",
+                "-o",
+                out.name,
+            ],
+            td,
+        )
+        data = out.read_bytes()
+        if (
+            data[:6] != b"\x7fELF\x02\x01"
+            or data[18:20] != b"\xb7\x00"
+            or b"/lib/ld-linux-aarch64.so.1\0" not in data
+            or b"libpython3.13.so" not in data
+        ):
             raise RuntimeError("Unexpected ELF interpreter or ABI")
-        manifest=dict(elf=sha(data),libpython=sha(abi),modules={n+".py":sha(src) for n,src in modules.items()})
-        if inputs()!=modules:
+        manifest = dict(
+            elf=sha(data),
+            libpython=sha(abi),
+            modules={n + ".py": sha(src) for n, src in modules.items()},
+        )
+        if inputs() != modules:
             raise RuntimeError("Sources changed while building. Re-run to relink.")
-        write(PRODUCT,data)
-        write(PRODUCT.with_suffix(".json"),(json.dumps(manifest,sort_keys=True,indent=2)+"\n").encode())
-        print(f"AArch64 {len(modules)} modules {len(data)} bytes {manifest['elf']}",flush=True)
+        write(PRODUCT, data)
+        write(
+            PRODUCT.with_suffix(".json"),
+            (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode(),
+        )
+        print(f"AArch64 {len(modules)} modules {len(data)} bytes {manifest['elf']}", flush=True)
 
 
-if __name__=="__main__":
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--cache",type=Path,default=HERE/".cross21")
-    p.add_argument("--jobs",type=int,default=5,choices=range(1,13))
-    args=p.parse_args()
-    build(args.cache.resolve(),args.jobs)
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--cache", type=Path, default=HERE / ".cross21")
+    p.add_argument("--jobs", type=int, default=5, choices=range(1, 13))
+    args = p.parse_args()
+    build(args.cache.resolve(), args.jobs)

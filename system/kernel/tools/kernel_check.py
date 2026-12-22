@@ -70,7 +70,9 @@ def embedded(profile, parts):
         "CGROUP_SCHED": "cpu_cgrp_subsys",
     }
     observed = set(
-        re.findall(r"^[0-9A-Fa-f]+\s+\w\s+(\w+_cgrp_subsys)$", parts["System.map"].decode("ascii"), re.M)
+        re.findall(
+            r"^[0-9A-Fa-f]+\s+\w\s+(\w+_cgrp_subsys)$", parts["System.map"].decode("ascii"), re.M
+        )
     )
     expected = {symbol for key, symbol in symbols.items() if key in effective.PROFILES[profile]}
     if observed & set(symbols.values()) != expected:
@@ -86,10 +88,14 @@ def abi_comparison(parts):
         for profile in PROFILES:
             path = Path(tmp) / (profile + ".config")
             path.write_bytes(parts[profile + ".config"])
-            result = effective.compare(effective.read_config(stock), effective.read_config(path), profile)
+            result = effective.compare(
+                effective.read_config(stock), effective.read_config(path), profile
+            )
             if not result["pass"]:
                 raise ValueError("Config drift " + repr(result))
-            previous = read_probes((BUILD / "system27/kbuild" / (profile + "-abi.log")).read_bytes())
+            previous = read_probes(
+                (BUILD / "system27/kbuild" / (profile + "-abi.log")).read_bytes()
+            )
             if previous != probes[profile]:
                 raise ValueError("Cross vs native probe mismatch " + profile)
             if profile == "stock":
@@ -159,7 +165,9 @@ if __name__ == "__main__":
     parser.add_argument("target", choices=PROFILES)
     profile = parser.parse_args().target
     report_path = BASE / (profile + ".json")
-    if report_path.resolve() != report_path or (report_path.exists() and report_path.stat().st_nlink != 1):
+    if report_path.resolve() != report_path or (
+        report_path.exists() and report_path.stat().st_nlink != 1
+    ):
         raise ValueError("Unsafe output path")
     details = report(profile)
     report_path.write_text(json.dumps(details, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -169,5 +177,7 @@ if __name__ == "__main__":
     summary["symbol_counts"] = {k: v for k, v in details["symbol_check"].items() if k != "drivers"}
     print(json.dumps(summary, indent=2))
     result = details["symbol_check"]
-    if not result["resolution_pass"] or result["metadata_gaps"] != {"ax_mipi_switch": ["ax_proton"]}:
+    if not result["resolution_pass"] or result["metadata_gaps"] != {
+        "ax_mipi_switch": ["ax_proton"]
+    }:
         raise SystemExit(1)

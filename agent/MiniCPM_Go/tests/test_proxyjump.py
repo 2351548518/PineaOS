@@ -1,4 +1,5 @@
 """Two SSH handshakes over one loopback socket. No device or personal SSH material."""
+
 from contextlib import closing
 import logging
 import os
@@ -10,7 +11,7 @@ import tempfile
 import threading
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import hosts
 
 LOOP = "127.0.0.1"
@@ -22,8 +23,8 @@ REPLY = b"fixture: Linux, uptime 60, free 512 MiB, disk 2 GiB\n"
 class ProxyJump(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tools = Path(os.environ["SystemRoot"])/"System32"/"OpenSSH"
-        if not (cls.tools/"ssh.exe").is_file():
+        cls.tools = Path(os.environ["SystemRoot"]) / "System32" / "OpenSSH"
+        if not (cls.tools / "ssh.exe").is_file():
             raise unittest.SkipTest("Windows OpenSSH unavailable")
         try:
             import paramiko
@@ -48,13 +49,14 @@ class ProxyJump(unittest.TestCase):
         self.addCleanup(reserved.close)
         reserved.bind((LOOP, 0))
         dest_port = reserved.getsockname()[1]
-        keys = {name:ssh.ECDSAKey.generate() for name in ("hop", "dest", "wrong")}
+        keys = {name: ssh.ECDSAKey.generate() for name in ("hop", "dest", "wrong")}
         known = []
         for name in ("hop", "dest"):
             key = keys["wrong" if name == wrong else name]
             known.append(f"test-{name} {key.get_name()} {key.get_base64()}\n")
-        (root/"fixture_hosts").write_text("".join(known),encoding="ascii")
-        (root/"fixture.conf").write_text(f"""Host {TARGET}
+        (root / "fixture_hosts").write_text("".join(known), encoding="ascii")
+        (root / "fixture.conf").write_text(
+            f"""Host {TARGET}
     HostName {LOOP}
     HostKeyAlias test-dest
     Port {dest_port}
@@ -84,17 +86,19 @@ Host *
     VerifyHostKeyDNS no
     ControlPath none
     PermitLocalCommand no
-""",encoding="ascii")
+""",
+            encoding="ascii",
+        )
         events, errors = [], []
         requested = threading.Event()
         # OpenSSH can reset the test socket on expected rejection. Keep
         # fixture transport diagnostics separate from the assertion result.
         log = logging.getLogger("pineacam.fixture.proxyjump")
-        self.addCleanup(setattr,log,"propagate",log.propagate)
+        self.addCleanup(setattr, log, "propagate", log.propagate)
         log.propagate = False
         handler = logging.NullHandler()
         log.addHandler(handler)
-        self.addCleanup(log.removeHandler,handler)
+        self.addCleanup(log.removeHandler, handler)
 
         class Server(ssh.ServerInterface):
             def __init__(self, name):
@@ -103,7 +107,7 @@ Host *
             def check_auth_none(self, name):
                 if name != self.name:
                     return ssh.AUTH_FAILED
-                events.append("auth-"+name)
+                events.append("auth-" + name)
                 return ssh.AUTH_SUCCESSFUL
 
             def check_channel_direct_tcpip_request(self, chanid, origin, destination):
@@ -129,7 +133,7 @@ Host *
                 requested.set()
                 return True
 
-        def accept(stream,name):
+        def accept(stream, name):
             stream.settimeout(5)
             transport = ssh.Transport(stream)
             try:
@@ -143,11 +147,11 @@ Host *
 
         def serve():
             try:
-                with jump.accept()[0] as client, closing(accept(client,"hop")) as hop:
+                with jump.accept()[0] as client, closing(accept(client, "hop")) as hop:
                     tunnel = hop.accept(5)
                     if tunnel is None:
                         return
-                    with closing(tunnel), closing(accept(tunnel,"dest")) as dest:
+                    with closing(tunnel), closing(accept(tunnel, "dest")) as dest:
                         channel = dest.accept(5)
                         if channel is None:
                             return
@@ -165,31 +169,47 @@ Host *
         thread.start()
         alias = hosts.Host("测试主机", TARGET, alias=True)
         cmd = hosts.command(self.tools, alias, "status")
-        self.assertIn("StrictHostKeyChecking=yes",cmd)
-        self.assertEqual(cmd[-4:], ["-tt","--",TARGET,hosts.STATUS])
-        cmd[1:1] = ["-F","fixture.conf"]
+        self.assertIn("StrictHostKeyChecking=yes", cmd)
+        self.assertEqual(cmd[-4:], ["-tt", "--", TARGET, hosts.STATUS])
+        cmd[1:1] = ["-F", "fixture.conf"]
         # ProxyJump launches its own ssh.exe. Limit the search path to Windows.
-        env = {k:os.environ[k] for k in ("SystemRoot","WINDIR","COMSPEC","ProgramData","SYSTEMDRIVE") if k in os.environ}
-        env.update(PATH=f"{self.tools};{self.tools.parent}", USERPROFILE=str(root), HOME=str(root),
-                   TEMP=str(root), TMP=str(root))
+        env = {
+            k: os.environ[k]
+            for k in ("SystemRoot", "WINDIR", "COMSPEC", "ProgramData", "SYSTEMDRIVE")
+            if k in os.environ
+        }
+        env.update(
+            PATH=f"{self.tools};{self.tools.parent}",
+            USERPROFILE=str(root),
+            HOME=str(root),
+            TEMP=str(root),
+            TMP=str(root),
+        )
         try:
-            result = subprocess.run(cmd, cwd=root, env=env, capture_output=True,
-                                    stdin=subprocess.DEVNULL, timeout=10, shell=False)
+            result = subprocess.run(
+                cmd,
+                cwd=root,
+                env=env,
+                capture_output=True,
+                stdin=subprocess.DEVNULL,
+                timeout=10,
+                shell=False,
+            )
         finally:
             jump.close()
             thread.join(6)
         self.assertFalse(thread.is_alive())
-        detail = (events,errors,result.stderr.decode(errors="replace")[:550])
+        detail = (events, errors, result.stderr.decode(errors="replace")[:550])
         if wrong:
-            self.assertNotEqual(result.returncode,0,detail)
-            self.assertIn(b"Host key verification failed",result.stderr,detail)
-            self.assertFalse(result.stdout,detail)
-            self.assertEqual(events,[] if wrong=="hop" else ["auth-hop","forward"],detail)
+            self.assertNotEqual(result.returncode, 0, detail)
+            self.assertIn(b"Host key verification failed", result.stderr, detail)
+            self.assertFalse(result.stdout, detail)
+            self.assertEqual(events, [] if wrong == "hop" else ["auth-hop", "forward"], detail)
         else:
-            self.assertEqual(result.returncode,0,detail)
-            self.assertEqual(result.stdout.replace(b"\r\n",b"\n"),REPLY,detail)
-            self.assertEqual(events,["auth-hop","forward","auth-dest","tty","status"],detail)
-            self.assertFalse(errors,detail)
+            self.assertEqual(result.returncode, 0, detail)
+            self.assertEqual(result.stdout.replace(b"\r\n", b"\n"), REPLY, detail)
+            self.assertEqual(events, ["auth-hop", "forward", "auth-dest", "tty", "status"], detail)
+            self.assertFalse(errors, detail)
 
     def test_status_via_proxyjump(self):
         self.fixture()

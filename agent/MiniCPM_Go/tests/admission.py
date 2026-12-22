@@ -3,6 +3,7 @@
 python3 -IBu tests/admission.py native/minicpm-go
 No signals or rlimit changes are directed to an existing service or process group.
 """
+
 import json
 import os
 from pathlib import Path
@@ -27,10 +28,20 @@ def run(exe, work):
     voice_token = voice.read_text().strip()
     assert voice_token != token and len(voice_token) == 64
     assert not (work / "map.key").exists()
-    child = subprocess.Popen([str(exe), str(port)], cwd=work, env={"PATH": "/usr/bin:/bin"},
-                             user=user.pw_uid, group=user.pw_gid, extra_groups=[], umask=0o077,
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, preexec_fn=qa.limits, start_new_session=True)
+    child = subprocess.Popen(
+        [str(exe), str(port)],
+        cwd=work,
+        env={"PATH": "/usr/bin:/bin"},
+        user=user.pw_uid,
+        group=user.pw_gid,
+        extra_groups=[],
+        umask=0o077,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        preexec_fn=qa.limits,
+        start_new_session=True,
+    )
     proc = Path("/proc", str(child.pid))
 
     def verify_child():
@@ -60,7 +71,7 @@ def run(exe, work):
                 break
             except ConnectionRefusedError:
                 assert qa.CLOCK() < deadline, "startup timed out"
-                time.sleep(.05)
+                time.sleep(0.05)
         assert not rows()
         set_soft(10, 2)
         workers = [str(tasks(op="add", kind="terminal", text="calc 6*7")["id"]) for _ in range(6)]
@@ -73,7 +84,7 @@ def run(exe, work):
             assert all(current[j]["state"] == "queued" for j in workers), "worker escaped admission"
             if latency is None and current[reminder]["state"] == "done":
                 latency = round((qa.CLOCK() - begin) * 1000, 1)
-            time.sleep(.08)
+            time.sleep(0.08)
         assert latency is not None and latency < 1300, ("reminder starved", latency)
         start = qa.CLOCK()
         assert qa.post(port, voice_token, "tasks", op="get", id=reminder)["state"] == "done"
@@ -87,12 +98,16 @@ def run(exe, work):
             if all(current[j]["state"] == "done" for j in workers):
                 break
             assert qa.CLOCK() - start < 18, "did not resume"
-            time.sleep(.12)
+            time.sleep(0.12)
         assert all(current[j]["output"].strip() == "42" for j in workers)
         verify_child()
-        return {"queued_during_pressure": len(workers), "reminder_ms": latency,
-                "voice_api_ms": voice_ms, "completed_after_release": len(workers),
-                "resume_all_ms": round((qa.CLOCK() - start) * 1000, 1)}
+        return {
+            "queued_during_pressure": len(workers),
+            "reminder_ms": latency,
+            "voice_api_ms": voice_ms,
+            "completed_after_release": len(workers),
+            "resume_all_ms": round((qa.CLOCK() - start) * 1000, 1),
+        }
     finally:
         if child.poll() is None:
             child.terminate()

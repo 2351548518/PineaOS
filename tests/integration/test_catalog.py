@@ -1,4 +1,5 @@
 """Catalog changes must be safe for both the SDK and the flat agent package."""
+
 from pathlib import Path
 import runpy
 import re
@@ -33,8 +34,12 @@ class Catalog(unittest.TestCase):
     def test_invalid_entries(self):
         path = self.folder / "configs/gesture.toml"
         before = path.read_text("utf8")
-        for key, value in [("test", "../a.mud"), ("test", "/model.mud"),
-                           ("test", "test.txt"), ("yolo11s_face", "other.mud")]:
+        for key, value in [
+            ("test", "../a.mud"),
+            ("test", "/model.mud"),
+            ("test", "test.txt"),
+            ("yolo11s_face", "other.mud"),
+        ]:
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                 path.write_text(before + f'\n{key} = "{value}"\n', encoding="utf8")
                 build["catalog"](self.folder)
@@ -42,9 +47,11 @@ class Catalog(unittest.TestCase):
     def test_no_missing_schedules(self):
         path = self.folder / "manifest.toml"
         text = path.read_text("utf8")
-        for change in [re.sub(r"hand_ms = \d+", "hand_ms = 0", text),
-                       re.sub(r"hand_ms = \d+", "other_ms = 25", text),
-                       text.replace('"hand_landmarks"', '"missing"')]:
+        for change in [
+            re.sub(r"hand_ms = \d+", "hand_ms = 0", text),
+            re.sub(r"hand_ms = \d+", "other_ms = 25", text),
+            text.replace('"hand_landmarks"', '"missing"'),
+        ]:
             path.write_text(change, encoding="utf8")
             with self.assertRaises(ValueError):
                 build["catalog"](self.folder)

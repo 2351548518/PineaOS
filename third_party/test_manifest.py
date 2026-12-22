@@ -1,4 +1,5 @@
 """Mutation tests for the offline component index."""
+
 from pathlib import Path
 import runpy
 import tomllib

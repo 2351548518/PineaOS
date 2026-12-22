@@ -7,125 +7,157 @@ using namespace native_agent::runtime64;
 
 namespace {
 struct Sample {
-    Json log=own(cJSON_CreateArray());
-    Sample(){message(log.get(),"user","请按顺序核对页面");}
-    void addStep(const string& name,const string& args,const string& page,const char* extra="{}"){
-        auto assistant=obj(),fn=obj(),call=obj(),response=obj(),body=parse(extra);
-        // Different generations may use the same id. Adjacency is essential.
-        add(assistant,"role","assistant");add(assistant,"content","imagined");
-        add(fn,"name",name);add(fn,"arguments",args);
-        add(call,"id","same");add(call,"function",move(fn));
-        cJSON_AddItemToArray(cJSON_AddArrayToObject(assistant.get(),"tool_calls"),call.release());
-        cJSON_AddItemToArray(log.get(),assistant.release());
-        if(!cJSON_GetObjectItemCaseSensitive(body.get(),"state"))add(body,"state","done");
-        if(!page.empty())add(body,"text",page);
-        add(response,"role","tool");add(response,"tool_call_id","same");add(response,"content",pack(body));
-        cJSON_AddItemToArray(log.get(),response.release());
+    Json log = own(cJSON_CreateArray());
+    Sample() {
+        message(log.get(), "user", "请按顺序核对页面");
     }
-    string recapText(){
+    void addStep(const string &name, const string &args, const string &page, const char *extra = "{}") {
+        auto assistant = obj(), fn = obj(), call = obj(), response = obj(), body = parse(extra);
+        // Different generations may use the same id. Adjacency is essential.
+        add(assistant, "role", "assistant");
+        add(assistant, "content", "imagined");
+        add(fn, "name", name);
+        add(fn, "arguments", args);
+        add(call, "id", "same");
+        add(call, "function", move(fn));
+        cJSON_AddItemToArray(cJSON_AddArrayToObject(assistant.get(), "tool_calls"), call.release());
+        cJSON_AddItemToArray(log.get(), assistant.release());
+        if (!cJSON_GetObjectItemCaseSensitive(body.get(), "state"))
+            add(body, "state", "done");
+        if (!page.empty())
+            add(body, "text", page);
+        add(response, "role", "tool");
+        add(response, "tool_call_id", "same");
+        add(response, "content", pack(body));
+        cJSON_AddItemToArray(log.get(), response.release());
+    }
+    string recapText() {
         string target;
-        auto result=recap(log.get(),target);
-        assert(result.find("imagined")==string::npos&&result.find("private")==string::npos);
+        auto result = recap(log.get(), target);
+        assert(result.find("imagined") == string::npos && result.find("private") == string::npos);
         return result;
     }
 };
 
-Json line(const string& recap,int number){
-    size_t from=0;
-    for(int k=1;k<number;k++){
-        const auto to=recap.find('\n',from);
-        assert(to!=string::npos);from=to+1;
+Json line(const string &recap, int number) {
+    size_t from = 0;
+    for (int k = 1; k < number; k++) {
+        const auto to = recap.find('\n', from);
+        assert(to != string::npos);
+        from = to + 1;
     }
-    return parse(recap.substr(from,recap.find('\n',from)-from));
+    return parse(recap.substr(from, recap.find('\n', from) - from));
 }
-const cJSON* key(const cJSON* item,const char* name){return cJSON_GetObjectItemCaseSensitive(item,name);}
-int num(const cJSON* item,const char* name){
-    auto v=key(item,name);assert(cJSON_IsNumber(v));return v->valueint;
+const cJSON *key(const cJSON *item, const char *name) {
+    return cJSON_GetObjectItemCaseSensitive(item, name);
 }
-const char* app=R"({"app":"demo"})";
-const char* open=R"({"app":"demo","title":"入口","rev":1,"buttons":["浏览"],"local":"private"})";
-const char* menu=R"({"app":"demo","title":"浏览","rev":2,"selected":["中"],"buttons":["尾","中","首"],"controls":[["尾",35,90,1],["中",35,50,0],["首",1,50,1]],"image":"private"})";
+int num(const cJSON *item, const char *name) {
+    auto v = key(item, name);
+    assert(cJSON_IsNumber(v));
+    return v->valueint;
+}
+const char *app = R"({"app":"demo"})";
+const char *open = R"({"app":"demo","title":"入口","rev":1,"buttons":["浏览"],"local":"private"})";
+const char *menu =
+    R"({"app":"demo","title":"浏览","rev":2,"selected":["中"],"buttons":["尾","中","首"],"controls":[["尾",35,90,1],["中",35,50,0],["首",1,50,1]],"image":"private"})";
 
-void rows(){
+void rows() {
     Sample s;
-    s.addStep("go_ask",R"({"question":"private"})","",R"({"answer":"倒数第二个"})");
-    s.addStep("open_app",app,open);
-    s.addStep("tap_control",R"({"label":"浏览"})",menu);
-    s.addStep("return_home","{}","home");
-    s.addStep("open_app",app,open);
-    s.addStep("tap_control",R"({"label":"浏览"})",menu);
-    s.addStep("tap_control",R"({"label":"#3"})",R"({"app":"demo","title":"入口","rev":3,"buttons":["关闭"],"mode":"首"})");
-    auto records=s.recapText();
-    assert(str(line(records,1).get(),"answer")=="倒数第二个");
-    for(int step:{3,6}){
-        auto item=line(records,step);
-        assert(num(item.get(),"step")==step&&num(item.get(),"visit")==step/3&&num(item.get(),"tap")==1);
-        assert(str(item.get(),"pressed")=="浏览");
-        auto after=key(item.get(),"after");
-        assert(!key(after,"appeared")&&str(after,"selected")=="中"&&num(after,"option_count")==3);
-        auto rows=key(after,"rows");
-        assert(cJSON_GetArraySize(rows)==3);
-        const string expected[]={"首","中","尾"};
-        for(int i=0;i<3;++i){
-            const auto row=cJSON_GetArrayItem(rows,i);
-            assert(num(row,"正")==i+1&&num(row,"倒")==3-i&&str(row,"名称")==expected[i]);
+    s.addStep("go_ask", R"({"question":"private"})", "", R"({"answer":"倒数第二个"})");
+    s.addStep("open_app", app, open);
+    s.addStep("tap_control", R"({"label":"浏览"})", menu);
+    s.addStep("return_home", "{}", "home");
+    s.addStep("open_app", app, open);
+    s.addStep("tap_control", R"({"label":"浏览"})", menu);
+    s.addStep("tap_control", R"({"label":"#3"})",
+              R"({"app":"demo","title":"入口","rev":3,"buttons":["关闭"],"mode":"首"})");
+    auto records = s.recapText();
+    assert(str(line(records, 1).get(), "answer") == "倒数第二个");
+    for (int step : {3, 6}) {
+        auto item = line(records, step);
+        assert(num(item.get(), "step") == step && num(item.get(), "visit") == step / 3 &&
+               num(item.get(), "tap") == 1);
+        assert(str(item.get(), "pressed") == "浏览");
+        auto after = key(item.get(), "after");
+        assert(!key(after, "appeared") && str(after, "selected") == "中" &&
+               num(after, "option_count") == 3);
+        auto rows = key(after, "rows");
+        assert(cJSON_GetArraySize(rows) == 3);
+        const string expected[] = {"首", "中", "尾"};
+        for (int i = 0; i < 3; ++i) {
+            const auto row = cJSON_GetArrayItem(rows, i);
+            assert(num(row, "正") == i + 1 && num(row, "倒") == 3 - i &&
+                   str(row, "名称") == expected[i]);
         }
     }
-    auto choice=line(records,7);
-    assert(num(choice.get(),"tap")==2&&num(choice.get(),"visit")==2);
-    assert(str(choice.get(),"pressed")=="首"&&str(key(choice.get(),"before"),"selected")=="中");
-    auto after=key(choice.get(),"after");
-    assert(str(after,"appeared")=="关闭"&&str(after,"mode")=="首");
-    assert(!key(after,"rows")&&!key(after,"selected"));
-    auto compact=conciseRecap(records,records.size()-1);
-    assert(compact.size()<records.size()&&compact.find("省略")==string::npos);
-    assert(key(key(line(compact,3).get(),"after"),"rows"));
-    for(size_t cap:{1,48,160,512,910}){
-        auto text=conciseRecap(records,cap);
-        assert(text.size()<=cap);
-        if(text.empty())continue;
-        assert(text.find("省略")!=string::npos);
-        for(size_t p=0;p<text.size();){
-            auto e=text.find('\n',p);assert(e!=string::npos);
-            if(text[p]=='{')assert(cJSON_IsObject(parse(text.substr(p,e-p)).get()));
-            p=e+1;
+    auto choice = line(records, 7);
+    assert(num(choice.get(), "tap") == 2 && num(choice.get(), "visit") == 2);
+    assert(str(choice.get(), "pressed") == "首" &&
+           str(key(choice.get(), "before"), "selected") == "中");
+    auto after = key(choice.get(), "after");
+    assert(str(after, "appeared") == "关闭" && str(after, "mode") == "首");
+    assert(!key(after, "rows") && !key(after, "selected"));
+    auto compact = conciseRecap(records, records.size() - 1);
+    assert(compact.size() < records.size() && compact.find("省略") == string::npos);
+    assert(key(key(line(compact, 3).get(), "after"), "rows"));
+    for (size_t cap : {1, 48, 160, 512, 910}) {
+        auto text = conciseRecap(records, cap);
+        assert(text.size() <= cap);
+        if (text.empty())
+            continue;
+        assert(text.find("省略") != string::npos);
+        for (size_t p = 0; p < text.size();) {
+            auto e = text.find('\n', p);
+            assert(e != string::npos);
+            if (text[p] == '{')
+                assert(cJSON_IsObject(parse(text.substr(p, e - p)).get()));
+            p = e + 1;
         }
     }
 }
 
-void fresh(){
+void fresh() {
     Sample s;
-    s.addStep("open_app",app,open);
-    s.addStep("read_screen","{}",R"({"app":"demo","title":"刷新后","rev":2,"buttons":["停止"],"paused":false})");
-    s.addStep("tap_control",R"({"label":"停止"})",R"({"app":"demo","title":"视窗","rev":3,"buttons":["浏览"],"paused":true})");
-    auto t=line(s.recapText(),3);
-    auto before=key(t.get(),"before"),after=key(t.get(),"after");
-    assert(str(before,"title")=="刷新后"&&cJSON_IsFalse(key(before,"paused")));
-    assert(str(t.get(),"pressed")=="停止"&&str(after,"appeared")=="浏览"&&cJSON_IsTrue(key(after,"paused")));
-    assert(!key(before,"pressed")&&!key(before,"appeared"));
+    s.addStep("open_app", app, open);
+    s.addStep("read_screen", "{}",
+              R"({"app":"demo","title":"刷新后","rev":2,"buttons":["停止"],"paused":false})");
+    s.addStep("tap_control", R"({"label":"停止"})",
+              R"({"app":"demo","title":"视窗","rev":3,"buttons":["浏览"],"paused":true})");
+    auto t = line(s.recapText(), 3);
+    auto before = key(t.get(), "before"), after = key(t.get(), "after");
+    assert(str(before, "title") == "刷新后" && cJSON_IsFalse(key(before, "paused")));
+    assert(str(t.get(), "pressed") == "停止" && str(after, "appeared") == "浏览" &&
+           cJSON_IsTrue(key(after, "paused")));
+    assert(!key(before, "pressed") && !key(before, "appeared"));
 }
 
-void reject(){
-    for(auto bad:{R"({"truncated":true})",R"({"dispatched":false})",R"({"ok":false})",R"({"state":"failed","error":"invalid"})"}){
+void reject() {
+    for (auto bad : {R"({"truncated":true})", R"({"dispatched":false})", R"({"ok":false})",
+                     R"({"state":"failed","error":"invalid"})"}) {
         Sample s;
-        s.addStep("open_app",app,open,bad);
-        s.addStep("tap_control",R"({"label":"浏览"})",menu);
-        auto text=s.recapText();
-        assert(text.find("pressed")==string::npos&&text.find("after")==string::npos);
+        s.addStep("open_app", app, open, bad);
+        s.addStep("tap_control", R"({"label":"浏览"})", menu);
+        auto text = s.recapText();
+        assert(text.find("pressed") == string::npos && text.find("after") == string::npos);
     }
     Sample wrong;
-    wrong.addStep("open_app",app,open);
-    wrong.addStep("read_screen","{}",R"({"app":"other","title":"错窗","rev":2,"buttons":["浏览"]})");
-    wrong.addStep("tap_control",R"({"label":"浏览"})",menu);
-    assert(wrong.recapText().find("pressed")==string::npos);
-    for(auto ambiguous:{
-        R"({"app":"demo","title":"无位置","rev":1,"buttons":["首","尾"],"selected":["尾"]})",
-        R"({"app":"demo","title":"多选","rev":1,"buttons":["首","尾"],"selected":["首","尾"]})",
-        R"({"app":"demo","title":"冲突","rev":1,"buttons":["首","尾"],"selected":["尾"],"controls":[["首",2,2,1],["尾",2,2,0]]})"}){
+    wrong.addStep("open_app", app, open);
+    wrong.addStep("read_screen", "{}", R"({"app":"other","title":"错窗","rev":2,"buttons":["浏览"]})");
+    wrong.addStep("tap_control", R"({"label":"浏览"})", menu);
+    assert(wrong.recapText().find("pressed") == string::npos);
+    for (
+        auto ambiguous :
+        {R"({"app":"demo","title":"无位置","rev":1,"buttons":["首","尾"],"selected":["尾"]})",
+         R"({"app":"demo","title":"多选","rev":1,"buttons":["首","尾"],"selected":["首","尾"]})",
+         R"({"app":"demo","title":"冲突","rev":1,"buttons":["首","尾"],"selected":["尾"],"controls":[["首",2,2,1],["尾",2,2,0]]})"}) {
         Sample s;
-        s.addStep("open_app",app,ambiguous);
-        assert(s.recapText().find("\"rows\"")==string::npos);
+        s.addStep("open_app", app, ambiguous);
+        assert(s.recapText().find("\"rows\"") == string::npos);
     }
 }
+} // namespace
+int main() {
+    rows();
+    fresh();
+    reject();
 }
-int main(){rows();fresh();reject();}

@@ -1,4 +1,5 @@
 """Offline broker contract for the native pet settings page and legacy rows."""
+
 import pytest
 
 import background
@@ -14,8 +15,9 @@ def visit(tmp_path, monkeypatch):
         return {"session": {"id": 7}}
 
     def request(op="pet.settings", arg="", text="", confirmed=False):
-        return bridge54.handle(dict(sid="7", op=op, arg=arg, text=text,
-                                    confirmed=confirmed, photo=""), service)
+        return bridge54.handle(
+            dict(sid="7", op=op, arg=arg, text=text, confirmed=confirmed, photo=""), service
+        )
 
     return request
 
@@ -45,7 +47,9 @@ def test_settings_snapshot_and_legacy_rows(visit, tmp_path):
     assert profile.read_bytes() == before
 
 
-@pytest.mark.parametrize("index,options", [(1, ("随时间", "日间", "夜间")), (4, ("小", "标准", "大"))])
+@pytest.mark.parametrize(
+    "index,options", [(1, ("随时间", "日间", "夜间")), (4, ("小", "标准", "大"))]
+)
 def test_picker_selects_or_cycles(visit, tmp_path, index, options):
     row = visit()["rows"][index]
     op = row["op"]

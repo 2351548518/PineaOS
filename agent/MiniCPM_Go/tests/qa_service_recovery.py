@@ -6,6 +6,7 @@ This test owns a fresh 0700 directory. A test-only SQLite trigger records
 requeues and defers the next claim. A second trigger forbids launching any
 worker. No MAP credential, installed server, agent or user files are used.
 """
+
 from contextlib import contextmanager, closing
 from http.client import HTTPConnection
 import json
@@ -38,11 +39,16 @@ def running(binary, root, admin, crash=False):
         reserve.bind(("127.0.0.1", 0))
         port = reserve.getsockname()[1]
     require(port > 1024 and port != 18766, "unsafe test port")
-    proc = subprocess.Popen([str(binary), str(port)], cwd=str(root), close_fds=True,
-                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, start_new_session=True,
-                            env={"PATH": "/usr/bin:/bin", "HOME": str(root),
-                                 "TMPDIR": str(root), "LANG": "C.UTF-8"})
+    proc = subprocess.Popen(
+        [str(binary), str(port)],
+        cwd=str(root),
+        close_fds=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(root), "TMPDIR": str(root), "LANG": "C.UTF-8"},
+    )
     try:
         deadline = time.monotonic() + 8
         while True:
@@ -50,15 +56,21 @@ def running(binary, root, admin, crash=False):
             require(time.monotonic() < deadline, "test service startup timeout")
             try:
                 with closing(HTTPConnection("127.0.0.1", port, timeout=2)) as conn:
-                    conn.request("POST", "/v1/background", b"{}",
-                                 {"X-Go-Token": admin, "Content-Type": "application/json"})
+                    conn.request(
+                        "POST",
+                        "/v1/background",
+                        b"{}",
+                        {"X-Go-Token": admin, "Content-Type": "application/json"},
+                    )
                     reply = conn.getresponse()
                     require(reply.status == 200, "test server not authenticated")
-                    require(int(json.loads(reply.read(262144))["pid"]) == proc.pid,
-                            "unexpected test process")
+                    require(
+                        int(json.loads(reply.read(262144))["pid"]) == proc.pid,
+                        "unexpected test process",
+                    )
                 break
             except ConnectionRefusedError:
-                time.sleep(.02)
+                time.sleep(0.02)
         yield
         require(proc.poll() is None, "test server stopped unexpectedly")
         proc.send_signal(signal.SIGKILL if crash else signal.SIGTERM)
@@ -87,23 +99,61 @@ def install_guards(db):
     """)
 
 
-def seed(db, jid, *, cp="v51", phase="running", receipt="done", rounds=0,
-         sid=1, cursor=1, pending=False, future=False, legacy=False, partial=False):
+def seed(
+    db,
+    jid,
+    *,
+    cp="v51",
+    phase="running",
+    receipt="done",
+    rounds=0,
+    sid=1,
+    cursor=1,
+    pending=False,
+    future=False,
+    legacy=False,
+    partial=False,
+):
     text = "合成任务" if legacy else "agent-goal 合成检查点"
-    db.execute("INSERT INTO jobs(id,sid,kind,text,model,state,due,period,ts,verify)"
-               " VALUES(?,1,'chat',?,'Local',?,0,0,0,4)", (jid, text, phase))
+    db.execute(
+        "INSERT INTO jobs(id,sid,kind,text,model,state,due,period,ts,verify)"
+        " VALUES(?,1,'chat',?,'Local',?,0,0,0,4)",
+        (jid, text, phase),
+    )
     tool = "go_ask" if pending else "go_files"
     call = {"id": "demo", "type": "function", "function": {"name": tool, "arguments": "{}"}}
     question = "输入" if pending else ""
-    messages = [{"role": "system", "content": "fixture"},
-                {"role": "user", "content": "合成检查点"},
-                {"role": "assistant", "content": "", "tool_calls": [call]},
-                {"role": "tool", "tool_call_id": "demo", "content": dump({"state": receipt})}]
-    saved = dump({"cp": cp, "job": str(jid), "sid": str(sid), "step": "1", "call": "demo",
-                  "messages": messages, "workspace": {}, "trace": "", "created": [], "used": [],
-                  "pending": "0", "ran": "0"}) if cp else ""
-    db.execute("INSERT INTO agent_resume(job,sid,cursor,question,answer,context,rounds)"
-               " VALUES(?,?,?,?,'',?,?)", (jid, sid, cursor, question, saved, rounds))
+    messages = [
+        {"role": "system", "content": "fixture"},
+        {"role": "user", "content": "合成检查点"},
+        {"role": "assistant", "content": "", "tool_calls": [call]},
+        {"role": "tool", "tool_call_id": "demo", "content": dump({"state": receipt})},
+    ]
+    saved = (
+        dump(
+            {
+                "cp": cp,
+                "job": str(jid),
+                "sid": str(sid),
+                "step": "1",
+                "call": "demo",
+                "messages": messages,
+                "workspace": {},
+                "trace": "",
+                "created": [],
+                "used": [],
+                "pending": "0",
+                "ran": "0",
+            }
+        )
+        if cp
+        else ""
+    )
+    db.execute(
+        "INSERT INTO agent_resume(job,sid,cursor,question,answer,context,rounds)"
+        " VALUES(?,?,?,?,'',?,?)",
+        (jid, sid, cursor, question, saved, rounds),
+    )
     db.execute("INSERT INTO agent_steps VALUES(?,1,1,1,?,?,7,1)", (jid, tool, receipt))
     if future:
         db.execute("INSERT INTO agent_steps VALUES(?,1,2,1,'bash','running',0,2)", (jid,))
@@ -122,7 +172,9 @@ def verify(db, expected, resumed, receipts):
     require(set(submitted) == set(resumed), "wrong requeue set")
     require(all(0 < due < 4102444800 for due in submitted.values()), "invalid continuation due")
     for jid in resumed:
-        row = db.execute("SELECT cursor,rounds,context FROM agent_resume WHERE job=?", (jid,)).fetchone()
+        row = db.execute(
+            "SELECT cursor,rounds,context FROM agent_resume WHERE job=?", (jid,)
+        ).fetchone()
         require(row[:2] == (1, 1) and json.loads(row[2])["job"] == str(jid), "lost cursor")
     require(journal(db) == receipts, "receipt modified or duplicated on recovery")
     require(db.execute("PRAGMA quick_check").fetchone() == ("ok",), "test DB integrity")
@@ -175,8 +227,11 @@ def run(binary, root):
                 seed(db, 17)
                 seed(db, 18, future=True)
             receipts = journal(db)
-        require(dict(db.execute("SELECT id,state FROM jobs WHERE id>16")) ==
-                {17: "running", 18: "running"}, "SIGKILL was handled as a clean stop")
+        require(
+            dict(db.execute("SELECT id,state FROM jobs WHERE id>16"))
+            == {17: "running", 18: "running"},
+            "SIGKILL was handled as a clean stop",
+        )
         expected.update({17: "queued", 18: "failed"})
         # A second clean boot must leave the same three continuations and
         # must not replay a single existing action or double-charge rounds.
@@ -186,18 +241,34 @@ def run(binary, root):
         verify(db, expected, {1, 16, 17}, receipts)
     require(probe.read_bytes() == b"already-committed\n", "synthetic file changed")
     require(not (root / "desktop.request").exists(), "unexpected foreground request")
-    print(dump({"ok": True, "boots": 5, "synthetic_jobs": len(expected), "queued_once": [1, 16, 17],
-                "unchanged_receipts": len(receipts), "sigterm": True, "sigkill": True,
-                "workers_allowed": False, "external_requests": 0}))
+    print(
+        dump(
+            {
+                "ok": True,
+                "boots": 5,
+                "synthetic_jobs": len(expected),
+                "queued_once": [1, 16, 17],
+                "unchanged_receipts": len(receipts),
+                "sigterm": True,
+                "sigkill": True,
+                "workers_allowed": False,
+                "external_requests": 0,
+            }
+        )
+    )
 
 
 if __name__ == "__main__":
     require(len(sys.argv) == 2, "usage: qa_service_recovery.py /absolute/path/to/service51")
-    require(os.geteuid() != 0 and pwd.getpwuid(os.geteuid()).pw_name == "minicpm-go",
-            "run as minicpm-go")
+    require(
+        os.geteuid() != 0 and pwd.getpwuid(os.geteuid()).pw_name == "minicpm-go",
+        "run as minicpm-go",
+    )
     executable = Path(sys.argv[1])
-    require(executable.is_absolute() and executable.is_file() and os.access(executable, os.X_OK),
-            "expected an absolute path to the native service")
+    require(
+        executable.is_absolute() and executable.is_file() and os.access(executable, os.X_OK),
+        "expected an absolute path to the native service",
+    )
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="qa51-recovery-", dir="/tmp") as directory:
         run(executable.resolve(strict=True), Path(directory).resolve(strict=True))

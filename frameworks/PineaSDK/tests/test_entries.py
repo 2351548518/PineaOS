@@ -1,4 +1,5 @@
 """Exercise the actual board transaction on temporary, fabricated files only."""
+
 import base64
 import contextlib
 import hashlib
@@ -58,14 +59,15 @@ class EntryTransactionTests(unittest.TestCase):
     def prepare(self, name, size=None):
         native = name in entries.NATIVE_MODES
         primary = name if native else "main.py"
-        files = {rel: (name + "/" + rel).encode()
-                 for rel in [primary, *entries.EXTRAS.get(name, [])]}
+        files = {
+            rel: (name + "/" + rel).encode() for rel in [primary, *entries.EXTRAS.get(name, [])]
+        }
         if native:
             if size:
                 files[name] = bytes(size)
-            if name=="classifier":
+            if name == "classifier":
                 for rel in entries.EXTRAS[name]:
-                    files[rel]=files[name]
+                    files[rel] = files[name]
             self.native[name] = sha(files[name])
             self.modes[self.apps / name / name] = entries.NATIVE_MODES[name]
         expected = {}
@@ -76,8 +78,10 @@ class EntryTransactionTests(unittest.TestCase):
             expected[rel] = sha(rel.encode())
         self.files[name] = files
         self.records[name] = {
-            "files": {rel: {"raw": data, "sha": sha(data), "mode": entries.NATIVE_MODES.get(name, 0o644)}
-                      for rel, data in files.items()},
+            "files": {
+                rel: {"raw": data, "sha": sha(data), "mode": entries.NATIVE_MODES.get(name, 0o644)}
+                for rel, data in files.items()
+            },
             "expected": expected,
             "entry": encoded(EXEC if native else ENTRY),
         }
@@ -91,9 +95,11 @@ class EntryTransactionTests(unittest.TestCase):
             self.after_install(path, data)
 
     def ready(self, name):
-        return ((self.sdk / name / "libapp.so").is_file()
-                and (self.sdk / "sdk/pinea_runtime.py").is_file()
-                and not (self.sdk / name / "disabled").exists())
+        return (
+            (self.sdk / name / "libapp.so").is_file()
+            and (self.sdk / "sdk/pinea_runtime.py").is_file()
+            and not (self.sdk / name / "disabled").exists()
+        )
 
     def verified(self, name):
         self.assertNotIn(name, self.native)
@@ -107,12 +113,14 @@ class EntryTransactionTests(unittest.TestCase):
     def verified_port(self, name):
         path = self.apps / name / name
         actual = sha(path.read_bytes())
-        return (actual == self.native[name] or
-                (actual == sha(EXEC) and self.modes[path] == 0o755 and self.ready(name)))
+        return actual == self.native[name] or (
+            actual == sha(EXEC) and self.modes[path] == 0o755 and self.ready(name)
+        )
 
     def run_transaction(self, mode, *names):
         # Simulate the board's root-owned modes on Windows or unprivileged CI.
         original_stat = Path.stat
+
         def board_stat(path, *args, **kwargs):
             st = original_stat(path, *args, **kwargs)
             if path != self.root and self.root not in path.parents:
@@ -124,22 +132,36 @@ class EntryTransactionTests(unittest.TestCase):
             if path in self.modes:
                 parts[0] = (parts[0] & ~0o7777) | self.modes[path]
             return os.stat_result(parts)
+
         ns = types.SimpleNamespace
         modules = {
             "verify_buddy": ns(maintenance=contextlib.nullcontext),
             "activate": ns(idle=lambda: (12, "idle")),
             "install": ns(install=self.install, APP=self.desk, SRC=self.src),
-            "session": ns(SDK_ENTRY=sha(ENTRY), SDK_ROOT=self.sdk, SDK_REPLACED=set(self.records),
-                          APPS=self.apps, sdk_ready=self.ready, verified=self.verified,
-                          SDK_NATIVE=self.native, SDK_EXEC=sha(EXEC), verified_port=self.verified_port),
+            "session": ns(
+                SDK_ENTRY=sha(ENTRY),
+                SDK_ROOT=self.sdk,
+                SDK_REPLACED=set(self.records),
+                APPS=self.apps,
+                sdk_ready=self.ready,
+                verified=self.verified,
+                SDK_NATIVE=self.native,
+                SDK_EXEC=sha(EXEC),
+                verified_port=self.verified_port,
+            ),
         }
         records = {name: self.records[name] for name in names or (FIRST,)}
         if mode == "restore":
             records = {k: dict(files=v["files"], expected={}) for k, v in records.items()}
         wire = b"".join(entries.frames(mode, records))
-        with patch.dict(sys.modules, modules), patch.object(sys, "path", sys.path.copy()), \
-                patch.object(sys, "stdin", ns(buffer=io.BytesIO(wire))), patch.object(sys, "excepthook"), \
-                patch.object(Path, "stat", board_stat), contextlib.redirect_stdout(io.StringIO()):
+        with (
+            patch.dict(sys.modules, modules),
+            patch.object(sys, "path", sys.path.copy()),
+            patch.object(sys, "stdin", ns(buffer=io.BytesIO(wire))),
+            patch.object(sys, "excepthook"),
+            patch.object(Path, "stat", board_stat),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             exec(compile(entries.RECEIVER + entries.REMOTE, "<isolated transaction>", "exec"), {})
 
     def check_original(self, name=FIRST):
@@ -187,9 +209,11 @@ class EntryTransactionTests(unittest.TestCase):
     def test_rollback_new_helpers_and_marker_after_install_failure(self):
         self.run_transaction("replace")
         (self.apps / FIRST / "__pycache__").rmdir()
+
         def after(path, data):
             if path.name == "disabled":
                 raise OSError("simulated interrupted fsync")
+
         self.after_install = after
         with self.assertRaises(OSError):
             self.run_transaction("restore")
@@ -212,6 +236,7 @@ class EntryTransactionTests(unittest.TestCase):
         def after(path, data):
             if path == self.apps / SECOND / "main.py" and data == ENTRY:
                 raise OSError("second app failed")
+
         self.after_install = after
         with self.assertRaises(OSError):
             self.run_transaction("replace", FIRST, SECOND)
@@ -226,10 +251,12 @@ class EntryTransactionTests(unittest.TestCase):
             self.run_transaction("restore")
         self.assertEqual(helper.read_bytes(), b"external")
         helper.unlink()
+
         def after(path, data):
             if path.name == "disabled":
                 helper.write_bytes(b"during transaction")
                 raise OSError("simulated error")
+
         self.after_install = after
         with self.assertRaisesRegex(RuntimeError, "preserved conflicting"):
             self.run_transaction("restore")
@@ -269,9 +296,15 @@ class EntryTransactionTests(unittest.TestCase):
                 info.size = len(data)
                 ar.addfile(info, io.BytesIO(data))
                 hashes[path] = sha(data)
-        with patch.multiple(entries.backup_apps, DEST=self.root, NAME=archive.name,
-                            verify=lambda a, m: {"files": hashes}), \
-                patch.multiple(entries, ROOT=self.root / "absent-source", PIN=sha(manifest)):
+        with (
+            patch.multiple(
+                entries.backup_apps,
+                DEST=self.root,
+                NAME=archive.name,
+                verify=lambda a, m: {"files": hashes},
+            ),
+            patch.multiple(entries, ROOT=self.root / "absent-source", PIN=sha(manifest)),
+        ):
             result = entries.pack([FIRST], restore=True)[FIRST]
             self.assertNotIn("entry", result)
             self.assertEqual(result["expected"], {})
@@ -320,9 +353,11 @@ class EntryTransactionTests(unittest.TestCase):
     def test_native_rollback_preserves_exact_executable_mode(self):
         self.prepare("settings")
         self.prepare("find_blobs")
+
         def interrupt(path, data):
             if path.name == "find_blobs" and data == EXEC:
                 raise OSError("synthetic interruption")
+
         self.after_install = interrupt
         with self.assertRaises(OSError):
             self.run_transaction("replace", "settings", "find_blobs")
@@ -343,8 +378,13 @@ class EntryTransactionTests(unittest.TestCase):
         self.prepare(name)
         self.assertEqual(len(entries.EXTRAS[name]), 14)
         base = self.apps / name
-        others = ["app.yaml", "assets/logo.png", "benchmarks/result.txt",
-                  "benchmarks/personal.py", "benchmarks/__pycache__/new.pyc"]
+        others = [
+            "app.yaml",
+            "assets/logo.png",
+            "benchmarks/result.txt",
+            "benchmarks/personal.py",
+            "benchmarks/__pycache__/new.pyc",
+        ]
         for rel in others:
             self.write(base / rel, b"user")
         for rel in ("benchmarks/widgets.py", "benchmarks/__pycache__/widgets.cpython-313.pyc"):
@@ -402,10 +442,13 @@ class EntryTransactionTests(unittest.TestCase):
         self.assertNotIn(secret, b"".join(entries.frames("replace", rows)))
 
     def test_reject_truncated_trailing_or_large_data(self):
-        wire = b"".join(entries.frames("restore", {FIRST:self.records[FIRST]}))
-        for damaged in (wire[:-1], wire+b"x", (entries.MAX_HEADER+1).to_bytes(4, "big")):
-            with patch.object(sys, "stdin", types.SimpleNamespace(buffer=io.BytesIO(damaged))), \
-                    patch.object(sys, "excepthook"), self.assertRaises((ValueError, EOFError)):
+        wire = b"".join(entries.frames("restore", {FIRST: self.records[FIRST]}))
+        for damaged in (wire[:-1], wire + b"x", (entries.MAX_HEADER + 1).to_bytes(4, "big")):
+            with (
+                patch.object(sys, "stdin", types.SimpleNamespace(buffer=io.BytesIO(damaged))),
+                patch.object(sys, "excepthook"),
+                self.assertRaises((ValueError, EOFError)),
+            ):
                 exec(compile(entries.RECEIVER, "<bounded input>", "exec"), {})
         with patch.object(entries, "MAX_TOTAL", 3), self.assertRaises(ValueError):
             list(entries.frames("restore", self.records))

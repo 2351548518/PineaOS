@@ -4,6 +4,7 @@ No live mode. No real device media, application launch or model requests.
 --frames may point to an existing output folder; only named test PNGs are
 replaced. All route assertions run with or without frame export.
 """
+
 import argparse
 from collections import deque
 import hashlib
@@ -91,13 +92,13 @@ STEPS = (
     ("attached2", BACK, "attached"),
     ("removed", tap(585, 341), "home"),
     ("tools", tap(520, 34)),
-    ("pets", tap(113,409)),
-    ("baby", tap(577,104)),
-    ("flowers", tap(289,236)),
-    ("salary", tap(469,110)),
+    ("pets", tap(113, 409)),
+    ("baby", tap(577, 104)),
+    ("flowers", tap(289, 236)),
+    ("salary", tap(469, 110)),
     ("tools-pet", BACK, "tools"),
     ("camera", tap(115, 190)),
-    ("camera-deep", tap(421,181)),
+    ("camera-deep", tap(421, 181)),
     ("frozen", tap(160, 424)),
     ("question", tap(271, 424)),
     ("frozen2", BACK, "frozen"),
@@ -127,16 +128,18 @@ STEPS = (
 
 def write_png(path, data):
     def chunk(kind, raw):
-        return (struct.pack(">I", len(raw)) + kind + raw +
-                struct.pack(">I", zlib.crc32(kind + raw)))
+        return struct.pack(">I", len(raw)) + kind + raw + struct.pack(">I", zlib.crc32(kind + raw))
 
-    rows = b"".join(b"\0"+data[i:i+1920] for i in range(0, len(data), 1920))
+    rows = b"".join(b"\0" + data[i : i + 1920] for i in range(0, len(data), 1920))
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as fp:
         tmp = Path(fp.name)
         try:
-            fp.write(b"\x89PNG\r\n\x1a\n" +
-                     chunk(b"IHDR", struct.pack(">2I5B", 640, 480, 8, 2, 0, 0, 0)) +
-                     chunk(b"IDAT", zlib.compress(rows, 2)) + chunk(b"IEND", b""))
+            fp.write(
+                b"\x89PNG\r\n\x1a\n"
+                + chunk(b"IHDR", struct.pack(">2I5B", 640, 480, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows, 2))
+                + chunk(b"IEND", b"")
+            )
             fp.close()
             os.replace(tmp, path)
         finally:
@@ -147,10 +150,15 @@ def check(args, frame, link, child):
     binary = args.binary.resolve(strict=True)
     cmd = [binary, str(frame), str(child.fileno()), "--demo"]
     begin = time.monotonic()
-    with subprocess.Popen(cmd, cwd=binary.parent, pass_fds=(frame, child.fileno()),
-                          env=dict(os.environ, GO54_NO_CAPTURE="1"),
-                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL) as proc:
+    with subprocess.Popen(
+        cmd,
+        cwd=binary.parent,
+        pass_fds=(frame, child.fileno()),
+        env=dict(os.environ, GO54_NO_CAPTURE="1"),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ) as proc:
         child.close()
         link.settimeout(5)
         batch = deque()
@@ -165,7 +173,7 @@ def check(args, frame, link, child):
         previous = None
         exited = False
         try:
-            while time.monotonic()-begin < 38:
+            while time.monotonic() - begin < 38:
                 op = link.recv(512)
                 if op == b"I":
                     response = b"K"
@@ -175,39 +183,50 @@ def check(args, frame, link, child):
                     frames += 1
                     last = time.monotonic()
                     if first is None:
-                        first = last-begin
+                        first = last - begin
                     pending = False
                     response = b"K"
                 elif op in (b"J", b"T"):
-                    if not batch and not pending and frames >= 2 and time.monotonic()-last > .115:
+                    if (
+                        not batch
+                        and not pending
+                        and frames >= 2
+                        and time.monotonic() - last > 0.115
+                    ):
                         root = Path("/proc", str(proc.pid))
-                        assert (root/"exe").resolve() == binary, current
-                        maps = (root/"maps").read_text()
+                        assert (root / "exe").resolve() == binary, current
+                        maps = (root / "maps").read_text()
                         assert "libpython" not in maps and "_imaging." not in maps, current
                         assert "libfreetype" in maps and "libcjson" in maps, current
-                        for task in (root/"task").iterdir():
+                        for task in (root / "task").iterdir():
                             try:
-                                assert not (task/"children").read_bytes().strip(), current
+                                assert not (task / "children").read_bytes().strip(), current
                             except FileNotFoundError:
                                 pass
-                        rss = max(rss, int((root/"status").read_text().split("VmRSS:")[1].split()[0]))
+                        rss = max(
+                            rss, int((root / "status").read_text().split("VmRSS:")[1].split()[0])
+                        )
                         raw = os.pread(frame, SIZE, 0)
                         assert len(raw) == SIZE
                         digest = hashlib.sha256(raw).digest()
                         if args.frames:
-                            write_png(args.frames/(current+".png"), raw)
+                            write_png(args.frames / (current + ".png"), raw)
                         assert digest != previous, ("unchanged frame", current)
                         if expected is not None:
-                            assert digest == pages[expected], ("wrong back destination", current, expected)
+                            assert digest == pages[expected], (
+                                "wrong back destination",
+                                current,
+                                expected,
+                            )
                         pages[current] = previous = digest
                         current, touches, *reference = next(steps)
                         expected = reference[0] if reference else None
                         batch.extend(touches)
                         pending = True
                         last = time.monotonic()
-                    if not batch and time.monotonic()-last > 4:
+                    if not batch and time.monotonic() - last > 4:
                         raise AssertionError(("no stable frame", current, frames))
-                    time.sleep(.008)
+                    time.sleep(0.008)
                     response = struct.pack("!HHB", *(batch.popleft() if batch else (0, 0, 0)))
                 elif op == b"H":
                     assert current == "exit"
@@ -216,23 +235,51 @@ def check(args, frame, link, child):
                 elif op == b"E":
                     break
                 else:
-                    raise AssertionError(("unexpected operation", op[:30], frames, current, proc.poll()))
+                    raise AssertionError(
+                        ("unexpected operation", op[:30], frames, current, proc.poll())
+                    )
                 link.send(response)
             else:
                 raise AssertionError(("timeout", current, frames))
             assert proc.wait(2) == 0 and exited
             assert current == "exit" and len(pages) == len(STEPS) and rss
-            for group in (("home", "sessions", "tasks", "job", "log"),
-                          ("tools", "workspace", "extensions", "camera", "terminal", "files", "consent"),
-                          ("edit", "modified", "approve"),
-                          ("ai", "keyboard", "alphabet", "english", "symbols"),
-                          ("keyboard", "nine9", "nine96", "word9"),
-                          ("alphabet", "letter-w", "letters-wo", "word26")):
-                assert len({pages[name] for name in group}) == len(group), ("duplicate pages", group)
-            checks=("home","pet-home-updated","badge","pet-settings","pet-theme","pet-size","pet-exclusive","pet-question")
-            assert len({pages[name] for name in checks})==len(checks)
-            print("PASS synthetic", len(pages), "screens", len(set(pages.values())), "distinct",
-                  frames, "frames", "first_ms", round(first*1000, 1), "rss_KiB", rss, flush=True)
+            for group in (
+                ("home", "sessions", "tasks", "job", "log"),
+                ("tools", "workspace", "extensions", "camera", "terminal", "files", "consent"),
+                ("edit", "modified", "approve"),
+                ("ai", "keyboard", "alphabet", "english", "symbols"),
+                ("keyboard", "nine9", "nine96", "word9"),
+                ("alphabet", "letter-w", "letters-wo", "word26"),
+            ):
+                assert len({pages[name] for name in group}) == len(group), (
+                    "duplicate pages",
+                    group,
+                )
+            checks = (
+                "home",
+                "pet-home-updated",
+                "badge",
+                "pet-settings",
+                "pet-theme",
+                "pet-size",
+                "pet-exclusive",
+                "pet-question",
+            )
+            assert len({pages[name] for name in checks}) == len(checks)
+            print(
+                "PASS synthetic",
+                len(pages),
+                "screens",
+                len(set(pages.values())),
+                "distinct",
+                frames,
+                "frames",
+                "first_ms",
+                round(first * 1000, 1),
+                "rss_KiB",
+                rss,
+                flush=True,
+            )
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -251,7 +298,7 @@ def main():
     a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     fd = os.memfd_create("ui55-test")
     try:
-        os.ftruncate(fd, 640*480*4)
+        os.ftruncate(fd, 640 * 480 * 4)
         with a, b:
             check(args, fd, a, b)
     finally:

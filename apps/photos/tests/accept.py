@@ -3,6 +3,7 @@
 By default PCM goes only to in-memory fake devices and, if installed, a
 private ALSA null device. --low-audio is a separate, explicit one-shot test.
 """
+
 import argparse
 import array
 import os
@@ -48,10 +49,29 @@ class MonitoredSink:
             config.write_text("pcm.null { type null }\n", encoding="ascii")
             env = dict(os.environ, ALSA_CONFIG_PATH=str(config))
             self.process = subprocess.Popen(
-                ["/usr/bin/aplay", "-q", "-D", "null", "-t", "raw", "-f", "S16_LE",
-                 "-c", "1", "-r", str(RATE), "--period-size=480", "--buffer-size=2400",
-                 "--start-delay=20000"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, env=env, bufsize=0)
+                [
+                    "/usr/bin/aplay",
+                    "-q",
+                    "-D",
+                    "null",
+                    "-t",
+                    "raw",
+                    "-f",
+                    "S16_LE",
+                    "-c",
+                    "1",
+                    "-r",
+                    str(RATE),
+                    "--period-size=480",
+                    "--buffer-size=2400",
+                    "--start-delay=20000",
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                bufsize=0,
+            )
             os.set_blocking(self.process.stdin.fileno(), False)
 
     def write(self, raw):
@@ -95,10 +115,13 @@ def sound_case(folder, low=False):
             item = driver.read()
             if item == ("video_state", "ended"):
                 break
-            if item in (("video_audio", "unavailable"), ("video_state", "error"),
-                        ("video_state", "unsupported")):
+            if item in (
+                ("video_audio", "unavailable"),
+                ("video_state", "error"),
+                ("video_state", "unsupported"),
+            ):
                 raise RuntimeError("synthetic playback failed")
-            time.sleep(.01)
+            time.sleep(0.01)
         else:
             raise RuntimeError("synthetic playback timed out")
         require(len(outputs) == 1 and outputs[0].frames == 30, "missing PCM frames")
@@ -107,15 +130,22 @@ def sound_case(folder, low=False):
     finally:
         driver.close()
     require(not driver._worker.is_alive(), "decoder not released")
-    print("PASS", "single low-level speaker test" if low else "private ALSA null",
-          "30 frames, peak limited to 150/32768", flush=True)
+    print(
+        "PASS",
+        "single low-level speaker test" if low else "private ALSA null",
+        "30 frames, peak limited to 150/32768",
+        flush=True,
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rust-tests", type=Path, help="ARM64 executable built by build.py --test")
-    parser.add_argument("--low-audio", action="store_true",
-                        help="also play one synthetic 240 ms marker at <= 0.46%% amplitude")
+    parser.add_argument(
+        "--low-audio",
+        action="store_true",
+        help="also play one synthetic 240 ms marker at <= 0.46%% amplitude",
+    )
     parser.add_argument("--audio-only", action="store_true", help="skip the full regression suite")
     args = parser.parse_args()
     can_play = sys.platform == "linux" and Path("/usr/bin/aplay").is_file()
@@ -125,13 +155,22 @@ def main():
         base = Path(temp).resolve()
         if not args.audio_only:
             result = unittest.TextTestRunner(verbosity=1).run(
-                unittest.defaultTestLoader.loadTestsFromModule(fixtures))
+                unittest.defaultTestLoader.loadTestsFromModule(fixtures)
+            )
             require(result.wasSuccessful(), "media regression failed")
             tests = args.rust_tests or ROOT / "build/tests"
-            if args.rust_tests or (sys.platform == "linux" and
-                                   platform.machine() in ("aarch64", "arm64") and tests.is_file()):
-                subprocess.run([str(tests.resolve(strict=True)), "--test-threads=1"],
-                               env=dict(os.environ, TMPDIR=str(base)), cwd=base, timeout=60, check=True)
+            if args.rust_tests or (
+                sys.platform == "linux"
+                and platform.machine() in ("aarch64", "arm64")
+                and tests.is_file()
+            ):
+                subprocess.run(
+                    [str(tests.resolve(strict=True)), "--test-threads=1"],
+                    env=dict(os.environ, TMPDIR=str(base)),
+                    cwd=base,
+                    timeout=60,
+                    check=True,
+                )
             else:
                 print("SKIP ARM64 Photos test executable unavailable", flush=True)
         if can_play:

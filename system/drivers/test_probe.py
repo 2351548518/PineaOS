@@ -1,4 +1,5 @@
 """Run the compiled probe only against synthetic local directories."""
+
 from pathlib import Path
 import os
 import subprocess

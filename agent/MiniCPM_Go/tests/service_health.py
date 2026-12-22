@@ -7,6 +7,7 @@ Uses a new private directory and fresh synthetic credentials. Never opens a
 production database or starts a model job. Fault injection touches the test
 schema only. No cameras, microphones or external network access.
 """
+
 from contextlib import closing, contextmanager
 from pathlib import Path
 import http.client
@@ -36,8 +37,13 @@ def exercise(exe, root):
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     args = (str(exe), str(port))
-    opts = dict(cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, env={"PATH": "/usr/bin:/bin"})
+    opts = dict(
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env={"PATH": "/usr/bin:/bin"},
+    )
 
     def post(path, **params):
         with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=2)) as client:
@@ -56,7 +62,7 @@ def exercise(exe, root):
                     assert post("home")["key"] == "no"
                     break
                 except ConnectionRefusedError:
-                    time.sleep(.05)
+                    time.sleep(0.05)
             else:
                 raise AssertionError("isolated daemon failed to start")
             yield proc
@@ -72,9 +78,11 @@ def exercise(exe, root):
 
     def seed(db, idx, model="MiniCPM-OCR-1.0", state="running"):
         # No scheduled task can become due during this test.
-        db.execute("INSERT INTO jobs(id,sid,kind,text,model,state,due,period,ts) "
-                   "VALUES(?,1,'chat','test',?,?,?,0,0)",
-                   (idx, model, state, int(time.time()) + 86400))
+        db.execute(
+            "INSERT INTO jobs(id,sid,kind,text,model,state,due,period,ts) "
+            "VALUES(?,1,'chat','test',?,?,?,0,0)",
+            (idx, model, state, int(time.time()) + 86400),
+        )
 
     def status(db, idx):
         return db.execute("SELECT state FROM jobs WHERE id=?", (idx,)).fetchone()[0]
@@ -94,8 +102,17 @@ def exercise(exe, root):
             seed(db, 17, state="paused")
             seed(db, 18, state="queued")
             seed(db, 19, state="queued")
-        for name in ("image-10", "audio-11.part", "audio-12.wav", "image-13", "sentinel",
-                     "image-16", "image-17", "image-18", "image-20"):
+        for name in (
+            "image-10",
+            "audio-11.part",
+            "audio-12.wav",
+            "image-13",
+            "sentinel",
+            "image-16",
+            "image-17",
+            "image-18",
+            "image-20",
+        ):
             (root / name).write_text("synthetic")
         (root / "image-14").symlink_to("sentinel")
         os.link(root / "sentinel", root / "image-15")
@@ -104,34 +121,62 @@ def exercise(exe, root):
             check("running jobs fail on recovery", all(status(db, i) == "failed" for i in (10, 11)))
             check("interrupted visual input removed", not (root / "image-10").exists())
             check("interrupted TTS temporary removed", not (root / "audio-11.part").exists())
-            check("completed results and unrelated files retained",
-                  all((root / name).read_text() == "synthetic" for name in
-                      ("audio-12.wav", "image-13", "image-14", "image-15", "sentinel",
-                       "image-16", "image-17", "image-20")))
-            check("interruption visible in correct session",
-                  db.execute("SELECT count(*) FROM events WHERE sid=1 AND kind='error' "
-                             "AND text LIKE '#10 %'").fetchone()[0] == 1)
+            check(
+                "completed results and unrelated files retained",
+                all(
+                    (root / name).read_text() == "synthetic"
+                    for name in (
+                        "audio-12.wav",
+                        "image-13",
+                        "image-14",
+                        "image-15",
+                        "sentinel",
+                        "image-16",
+                        "image-17",
+                        "image-20",
+                    )
+                ),
+            )
+            check(
+                "interruption visible in correct session",
+                db.execute(
+                    "SELECT count(*) FROM events WHERE sid=1 AND kind='error' AND text LIKE '#10 %'"
+                ).fetchone()[0]
+                == 1,
+            )
             post("tasks", op="cancel", id=18)
             post("tasks", op="cancel", id=19)
-            check("cancel cleans only private regular input",
-                  not (root / "image-18").exists() and (root / "image-19").is_symlink()
-                  and status(db, 18) == "cancelled" and status(db, 19) == "cancelled")
+            check(
+                "cancel cleans only private regular input",
+                not (root / "image-18").exists()
+                and (root / "image-19").is_symlink()
+                and status(db, 18) == "cancelled"
+                and status(db, 19) == "cancelled",
+            )
             with db:
                 seed(db, 21, "VoxCPM2")
             duplicate = subprocess.run(args, **opts, timeout=6)
-            check("second instance rejected before touching live state",
-                  duplicate.returncode != 0 and status(db, 21) == "running")
+            check(
+                "second instance rejected before touching live state",
+                duplicate.returncode != 0 and status(db, 21) == "running",
+            )
             proc.send_signal(signal.SIGINT)
-            check("normal SIGINT joins and closes interrupted jobs",
-                  proc.wait(5) == 0 and status(db, 21) == "failed")
+            check(
+                "normal SIGINT joins and closes interrupted jobs",
+                proc.wait(5) == 0 and status(db, 21) == "failed",
+            )
         with launched() as proc:
-            check("local reminder still works",
-                  bool(post("tasks", op="add", kind="reminder", text="health test", delay=0)["id"]))
+            check(
+                "local reminder still works",
+                bool(post("tasks", op="add", kind="reminder", text="health test", delay=0)["id"]),
+            )
             until = time.monotonic() + 4
-            while not db.execute("SELECT 1 FROM jobs WHERE kind='reminder' AND state='done'").fetchone():
+            while not db.execute(
+                "SELECT 1 FROM jobs WHERE kind='reminder' AND state='done'"
+            ).fetchone():
                 if time.monotonic() > until:
                     raise AssertionError("reminder did not run")
-                time.sleep(.05)
+                time.sleep(0.05)
             with db:
                 db.execute("ALTER TABLE jobs RENAME TO simulated_unavailable_jobs")
             check("scheduler failure reaches systemd as nonzero exit", proc.wait(5) == 1)

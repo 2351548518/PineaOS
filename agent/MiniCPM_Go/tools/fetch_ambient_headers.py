@@ -1,9 +1,10 @@
 """Prepare pinned header dependencies on the build PC, outside the application."""
+
 import argparse, hashlib, shutil, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
 
-BASE="https://raw.githubusercontent.com/sipeed/MaixCDK/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/"
-HEADERS="""7db6f427541228ec36244405a3e88074fc98e7e3a16de7f4baad532fc8fcc753 components/vision/include/maix_camera.hpp
+BASE = "https://raw.githubusercontent.com/sipeed/MaixCDK/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/"
+HEADERS = """7db6f427541228ec36244405a3e88074fc98e7e3a16de7f4baad532fc8fcc753 components/vision/include/maix_camera.hpp
 ce2e6ef3cda5b7a8d13415c83a2da6754a6a13a9c9beef35f95bef766a5f0ad7 components/basic/include/maix_err.hpp
 410790ec8fae49796120fd9389d3b7953626c2ffa6af8aa4e2160040f52aa627 components/basic/include/maix_fs.hpp
 83e5933902c87d639bb4ef05fdcc268a9035334218b4cdad31d75be723f5ef91 components/vision/include/maix_image.hpp
@@ -26,25 +27,41 @@ d605af1f278fc9e66cf452b19062744e25b2fe39f11b99b753853c60d8183b86 components/3rd_
 105dc72193675b6b95db25ec18441454136763b6e0877c364452edf7073680a0 components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_sensor_struct.h
 7f8537110dab2f840c561db361217e9d11be976ac123cd1f7b87bc63f6dc30bc components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_sys_api.h"""
 
+
 def populate(dst):
     if dst.exists() and (dst.is_symlink() or any(dst.iterdir())):
         raise SystemExit("Please specify an empty build directory")
-    dst.mkdir(parents=True,exist_ok=True)
+    dst.mkdir(parents=True, exist_ok=True)
     for item in HEADERS.splitlines():
-        digest,path=item.split()
-        with urllib.request.urlopen(BASE+path,timeout=30) as stream:
-            payload=stream.read(2**20)
-        if hashlib.sha256(payload).hexdigest()!=digest:
-            raise ValueError("Header changed: "+path)
-        (dst/Path(path).name).write_bytes(payload)
+        digest, path = item.split()
+        with urllib.request.urlopen(BASE + path, timeout=30) as stream:
+            payload = stream.read(2**20)
+        if hashlib.sha256(payload).hexdigest() != digest:
+            raise ValueError("Header changed: " + path)
+        (dst / Path(path).name).write_bytes(payload)
     # No component in this header closure needs firmware Kconfig options.
-    (dst/"global_config.h").write_text("#pragma once\n",encoding="ascii")
+    (dst / "global_config.h").write_text("#pragma once\n", encoding="ascii")
     with tempfile.TemporaryDirectory() as folder:
-        subprocess.run([sys.executable,"-I","-m","pip","install","--no-deps",
-                        "--only-binary=:all:","--target",folder,"pybind11==2.13.6"],check=True)
-        shutil.copytree(Path(folder)/"pybind11"/"include"/"pybind11",dst/"pybind11")
-    print("Headers ready in",dst)
-if __name__=="__main__":
-    ap=argparse.ArgumentParser()
-    ap.add_argument("destination",type=Path)
+        subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-m",
+                "pip",
+                "install",
+                "--no-deps",
+                "--only-binary=:all:",
+                "--target",
+                folder,
+                "pybind11==2.13.6",
+            ],
+            check=True,
+        )
+        shutil.copytree(Path(folder) / "pybind11" / "include" / "pybind11", dst / "pybind11")
+    print("Headers ready in", dst)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("destination", type=Path)
     populate(ap.parse_args().destination)

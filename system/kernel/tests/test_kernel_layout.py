@@ -1,4 +1,5 @@
 """Public source layout and cgroup fragments. No private firmware or toolchain."""
+
 from pathlib import Path
 import sys
 import unittest
@@ -13,7 +14,9 @@ class Layout(unittest.TestCase):
     def test_fragments_are_the_reviewed_configuration(self):
         for name, cpu in (("base", False), ("cpu", True)):
             config = ROOT / "config/linux-4.19.125" / f"cgroup-{name}.config"
-            self.assertEqual(config.read_text("ascii").splitlines(), kernel_audit.fragment(cpu).splitlines())
+            self.assertEqual(
+                config.read_text("ascii").splitlines(), kernel_audit.fragment(cpu).splitlines()
+            )
 
     def test_kernel_bundle_is_self_contained(self):
         self.assertEqual(kernel_bundle.PROJECT, ROOT)

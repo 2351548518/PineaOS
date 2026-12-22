@@ -8,6 +8,7 @@ python3 -IBu tests/isp_focus.py --idle-camera base noaf cpu0 cpu1 base
 af=1 means AF statistics are enabled. An ISP CPU mask of 3 allows both
 cores, 1 only CPU0, 2 only CPU1. No scheduling class/priority/IRQ changes.
 """
+
 from pathlib import Path
 import ctypes as ct
 import os

@@ -1,4 +1,5 @@
 """Map checkout sources to the flat module names of the display client."""
+
 from io import BytesIO
 from pathlib import Path
 import tokenize
@@ -50,6 +51,7 @@ def app_source(name, root=ROOT):
         raise ValueError(f"Unsafe app source: {name}")
     return path
 
+
 # Old board-side builders copy individual files under native/ to a temporary tree.
 # Export those entry points explicitly, without copying the checkout or SDK caches.
 NATIVE = {
@@ -71,7 +73,11 @@ NATIVE = {
 def native_source(name, root=ROOT):
     directory = NATIVE[name]
     stub = root / "native" / name
-    group = root.parents[1] / "hardware/display" if directory == "../../hardware/display" else root / directory
+    group = (
+        root.parents[1] / "hardware/display"
+        if directory == "../../hardware/display"
+        else root / directory
+    )
     source = group / name
     for path in (stub, source):
         if path.resolve(strict=True) != path or not path.is_file():
@@ -100,6 +106,11 @@ def export_overlay(destination, root=ROOT):
 
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser(description="Export the legacy flat layout of the moved modules")
-    parser.add_argument("--output", type=Path, required=True, help="New directory for the source overlay")
+
+    parser = argparse.ArgumentParser(
+        description="Export the legacy flat layout of the moved modules"
+    )
+    parser.add_argument(
+        "--output", type=Path, required=True, help="New directory for the source overlay"
+    )
     export_overlay(parser.parse_args().output)

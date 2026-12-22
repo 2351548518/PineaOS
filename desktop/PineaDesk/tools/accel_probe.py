@@ -7,6 +7,7 @@ run --tdp resize --rounds 1 first, checking /proc/ax_proc/ivps separately.
 TDP shares silicon and memory bandwidth with the desktop. No benchmark can
 guarantee zero scheduling jitter. No pixels are read from or sent to users.
 """
+
 import argparse
 import ctypes as ct
 import hashlib
@@ -140,19 +141,39 @@ def build(headers, folder):
         raise RuntimeError("Use a clean loader environment for this probe")
     for root, entries in ((headers, HEADERS), (Path("/opt/lib"), LIBS)):
         for name, digest in entries.items():
-            data = (root/name).read_bytes()
+            data = (root / name).read_bytes()
             if hashlib.sha256(data).hexdigest() != digest:
-                raise RuntimeError("Unexpected file digest: "+name)
+                raise RuntimeError("Unexpected file digest: " + name)
             if name in HEADERS:
-                (folder/name).write_bytes(data)
-    path = folder/"probe.so"
-    subprocess.run(["/usr/bin/gcc", "-std=gnu11", "-O2", "-shared", "-fPIC",
-                    "-Wall", "-Werror=implicit-function-declaration",
-                    "-I", str(folder), "-x", "c", "-", "-L/opt/lib",
-                    "-Wl,-rpath,/opt/lib,-rpath-link,/opt/lib,-z,defs",
-                    "-lax_ivps", "-lax_sys", "-o", str(path)],
-                   env={"PATH": "/usr/bin:/bin", "TMPDIR": str(folder)},
-                   input=SOURCE.encode(), check=True, timeout=25, cwd=folder)
+                (folder / name).write_bytes(data)
+    path = folder / "probe.so"
+    subprocess.run(
+        [
+            "/usr/bin/gcc",
+            "-std=gnu11",
+            "-O2",
+            "-shared",
+            "-fPIC",
+            "-Wall",
+            "-Werror=implicit-function-declaration",
+            "-I",
+            str(folder),
+            "-x",
+            "c",
+            "-",
+            "-L/opt/lib",
+            "-Wl,-rpath,/opt/lib,-rpath-link,/opt/lib,-z,defs",
+            "-lax_ivps",
+            "-lax_sys",
+            "-o",
+            str(path),
+        ],
+        env={"PATH": "/usr/bin:/bin", "TMPDIR": str(folder)},
+        input=SOURCE.encode(),
+        check=True,
+        timeout=25,
+        cwd=folder,
+    )
     print("Verified AX V3.0.0_20250319114413, compiled probe", flush=True)
     return path
 
@@ -161,8 +182,8 @@ def synthetic():
     img = Image.new("RGB", (640, 480))
     draw = ImageDraw.Draw(img)
     for n, color in enumerate(("#d21712", "#0fb732", "#0431e5", "#f0d110")):
-        x, y = n%2*320, n//2*240
-        draw.rectangle((x, y, x+319, y+239), fill=color)
+        x, y = n % 2 * 320, n // 2 * 240
+        draw.rectangle((x, y, x + 319, y + 239), fill=color)
     draw.line((0, 0, 639, 0), fill="white", width=4)
     return img, Image.new("RGB", img.size, "#174e90")
 
@@ -171,57 +192,66 @@ def validate(im, reference):
     if im.size != reference.size or im.mode != "RGB":
         raise RuntimeError("Wrong size or format")
     w, h = im.size
-    for x in (w//4, w//2-11, w*3//4, w-5):
-        for y in (h//4, 3*h//4, h-5):
-            a, b = im.getpixel((x,y)), reference.getpixel((x,y))
-            if max(abs(i-j) for i,j in zip(a,b)) > 4:
-                raise RuntimeError(f"Bad test patch at {(x,y)}: {a} vs {b}")
+    for x in (w // 4, w // 2 - 11, w * 3 // 4, w - 5):
+        for y in (h // 4, 3 * h // 4, h - 5):
+            a, b = im.getpixel((x, y)), reference.getpixel((x, y))
+            if max(abs(i - j) for i, j in zip(a, b)) > 4:
+                raise RuntimeError(f"Bad test patch at {(x, y)}: {a} vs {b}")
 
 
 def bench(label, op, rounds):
     times, cpus = [], []
     for _ in range(rounds):
-        time.sleep(.015)
+        time.sleep(0.015)
         c = time.process_time_ns()
         t = time.perf_counter_ns()
         result = op()
-        times.append((time.perf_counter_ns()-t)/1e6)
-        cpus.append((time.process_time_ns()-c)/1e6)
-    print(f"{label}: wall p50 {statistics.median(times):.3f} ms "
-          f"max {max(times):.3f} ms cpu p50 {statistics.median(cpus):.3f} ms"
-          f" n={rounds}", flush=True)
+        times.append((time.perf_counter_ns() - t) / 1e6)
+        cpus.append((time.process_time_ns() - c) / 1e6)
+    print(
+        f"{label}: wall p50 {statistics.median(times):.3f} ms "
+        f"max {max(times):.3f} ms cpu p50 {statistics.median(cpus):.3f} ms"
+        f" n={rounds}",
+        flush=True,
+    )
     return result
 
 
 def maix_test(src, size, expected, rounds):
     from maix import comm, key, image
+
     comm.rm_default_comm_listener()
     key.rm_default_listener()
     fmt = image.Format.FMT_RGB888
+
     def scale(frame):
         return frame.resize(*size, image.Fit.FIT_FILL, image.ResizeMethod.NEAREST)
+
     def full():
         raw = src.tobytes()
-        frame = image.from_bytes(640,480,fmt,raw,copy=False)
-        return Image.frombytes("RGB",size,bytes(scale(frame).to_bytes()))
-    validate(full(),expected)
+        frame = image.from_bytes(640, 480, fmt, raw, copy=False)
+        return Image.frombytes("RGB", size, bytes(scale(frame).to_bytes()))
+
+    validate(full(), expected)
     raw = src.tobytes()
-    frame = image.from_bytes(640,480,fmt,raw,copy=False)
-    bench("MaixPy resize only", lambda:scale(frame), rounds)
-    validate(bench("Pillow -> MaixPy -> Pillow",full,rounds),expected)
+    frame = image.from_bytes(640, 480, fmt, raw, copy=False)
+    bench("MaixPy resize only", lambda: scale(frame), rounds)
+    validate(bench("Pillow -> MaixPy -> Pillow", full, rounds), expected)
 
 
 def tdp_test(path, opts, src, over, expected):
     so = ct.CDLL(str(path))
+
     def check(rc, func, args):
         if rc:
-            raise RuntimeError(f"{func.__name__} failed: 0x{rc & 0xffffffff:08x}")
+            raise RuntimeError(f"{func.__name__} failed: 0x{rc & 0xFFFFFFFF:08x}")
         return rc
+
     for fn, params in (
-        (so.probe_open, (ct.c_int,ct.c_int,ct.c_int,ct.c_int)),
-        (so.probe_upload, (ct.c_int,ct.c_char_p,ct.c_int)),
+        (so.probe_open, (ct.c_int, ct.c_int, ct.c_int, ct.c_int)),
+        (so.probe_upload, (ct.c_int, ct.c_char_p, ct.c_int)),
         (so.probe_sync, ()),
-        (so.probe_download, (ct.c_void_p,ct.c_int)),
+        (so.probe_download, (ct.c_void_p, ct.c_int)),
         (so.probe_close, ()),
     ):
         fn.argtypes = params
@@ -231,57 +261,62 @@ def tdp_test(path, opts, src, over, expected):
     engine = "VPP" if opts.vpp else "TDP"
     label = f"{engine} {opts.tdp or 'resize'} {opts.pixels}"
     nv12 = opts.pixels == "nv12"
-    count = expected.width*expected.height
-    output = ct.create_string_buffer(count*3//2 if nv12 else count*3)
+    count = expected.width * expected.height
+    output = ct.create_string_buffer(count * 3 // 2 if nv12 else count * 3)
     if nv12:
         # Off-screen NV12 diagnostics only. Never claim these timings for RGB.
         # Distinct constant chroma values let us verify both planes.
-        src = src.convert("L").tobytes() + bytes((74,183))*(640*480//4)
+        src = src.convert("L").tobytes() + bytes((74, 183)) * (640 * 480 // 4)
         expected = expected.convert("L").convert("RGB")
+
     def checked(result):
         raw = result if nv12 else result.tobytes()
-        if raw.count(167)==len(raw):
+        if raw.count(167) == len(raw):
             raise RuntimeError(f"{engine} left every byte at the destination sentinel 0xa7")
         if nv12:
-            y = Image.frombytes("L",expected.size,raw[:count]).convert("RGB")
-            validate(y,expected)
-            for i in (count+66,count+expected.width*8,count+count//4):
-                u,v = raw[i:i+2]
-                if abs(u-74)>4 or abs(v-183)>4:
-                    raise RuntimeError(f"Incorrect NV12 chroma {(u,v)}")
+            y = Image.frombytes("L", expected.size, raw[:count]).convert("RGB")
+            validate(y, expected)
+            for i in (count + 66, count + expected.width * 8, count + count // 4):
+                u, v = raw[i : i + 2]
+                if abs(u - 74) > 4 or abs(v - 183) > 4:
+                    raise RuntimeError(f"Incorrect NV12 chroma {(u, v)}")
         else:
-            validate(result,expected)
+            validate(result, expected)
+
     def upload(im, which):
         raw = im if nv12 else im.tobytes()
         so.probe_upload(which, raw, len(raw))
+
     def download():
         so.probe_download(output, len(output))
-        return output.raw if nv12 else Image.frombytes("RGB",expected.size,output.raw)
+        return output.raw if nv12 else Image.frombytes("RGB", expected.size, output.raw)
+
     def full(trace=False):
-        upload(src,0)
+        upload(src, 0)
         if blend:
-            upload(over,1)
+            upload(over, 1)
         if trace:
             start = time.perf_counter_ns()
         so.probe_sync()
         if trace:
-            first_sync.append((time.perf_counter_ns()-start)/1e6)
+            first_sync.append((time.perf_counter_ns() - start) / 1e6)
         return download()
+
     try:
         t = time.perf_counter_ns()
         mode = 2 if opts.vpp else int(blend)
-        pixels = ("bgr888","rgb888","nv12").index(opts.pixels)
-        so.probe_open(mode,opts.width,not opts.uncached,pixels)
-        print(f"{label} setup {(time.perf_counter_ns()-t)/1e6:.3f} ms", flush=True)
+        pixels = ("bgr888", "rgb888", "nv12").index(opts.pixels)
+        so.probe_open(mode, opts.width, not opts.uncached, pixels)
+        print(f"{label} setup {(time.perf_counter_ns() - t) / 1e6:.3f} ms", flush=True)
         first_sync = []
-        first = bench(f"{label} first round trip",lambda:full(True),1)
-        print(f"{label} first sync call {first_sync[0]:.3f} ms",flush=True)
+        first = bench(f"{label} first round trip", lambda: full(True), 1)
+        print(f"{label} first sync call {first_sync[0]:.3f} ms", flush=True)
         checked(first)
         if opts.rounds > 1:
-            bench(f"{label} resident buffers",so.probe_sync,opts.rounds)
+            bench(f"{label} resident buffers", so.probe_sync, opts.rounds)
             checked(download())
             boundary = "NV12 bytes" if nv12 else "Pillow"
-            checked(bench(f"{boundary} -> {engine} -> {boundary}",full,opts.rounds))
+            checked(bench(f"{boundary} -> {engine} -> {boundary}", full, opts.rounds))
     finally:
         so.probe_close()
     print(f"{engine} output patches checked, private buffers released", flush=True)
@@ -290,40 +325,51 @@ def tdp_test(path, opts, src, over, expected):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--maix",action="store_true")
-    group.add_argument("--tdp",choices=("compile","resize","blend"))
-    group.add_argument("--vpp",action="store_true",help="Use AX_IVPS_CropResizeVpp")
-    parser.add_argument("--pixels",choices=("bgr888","rgb888","nv12"),default="bgr888",
-                        help="AX format. RGB and BGR probes preserve the byte sequence")
-    parser.add_argument("--include",type=Path,default=Path("include"))
-    parser.add_argument("--uncached",action="store_true",help="Use uncached private TDP buffers")
-    parser.add_argument("--width",type=int,choices=(320,512),default=320)
-    parser.add_argument("--rounds",type=int,choices=range(1,31),default=5)
+    group.add_argument("--maix", action="store_true")
+    group.add_argument("--tdp", choices=("compile", "resize", "blend"))
+    group.add_argument("--vpp", action="store_true", help="Use AX_IVPS_CropResizeVpp")
+    parser.add_argument(
+        "--pixels",
+        choices=("bgr888", "rgb888", "nv12"),
+        default="bgr888",
+        help="AX format. RGB and BGR probes preserve the byte sequence",
+    )
+    parser.add_argument("--include", type=Path, default=Path("include"))
+    parser.add_argument("--uncached", action="store_true", help="Use uncached private TDP buffers")
+    parser.add_argument("--width", type=int, choices=(320, 512), default=320)
+    parser.add_argument("--rounds", type=int, choices=range(1, 31), default=5)
     opts = parser.parse_args()
-    if opts.pixels=="nv12" and not (opts.vpp or opts.tdp=="resize"):
+    if opts.pixels == "nv12" and not (opts.vpp or opts.tdp == "resize"):
         parser.error("NV12 is for --tdp resize or --vpp only")
-    if hasattr(os,"nice"):
+    if hasattr(os, "nice"):
         os.nice(10)
-    size = (opts.width,opts.width*3//4)
+    size = (opts.width, opts.width * 3 // 4)
     src, over = synthetic()
     if opts.tdp != "compile":
+
         def scale():
-            return src.resize(size,Image.Resampling.NEAREST)
+            return src.resize(size, Image.Resampling.NEAREST)
+
         def blend():
-            return Image.blend(src,over,128/255)
-        if opts.tdp=="blend":
-            expected=bench("Pillow blend",blend,opts.rounds)
+            return Image.blend(src, over, 128 / 255)
+
+        if opts.tdp == "blend":
+            expected = bench("Pillow blend", blend, opts.rounds)
         else:
-            expected=bench(f"Pillow nearest {size}",scale,opts.rounds)
-            bench(f"Pillow bilinear {size}",lambda:src.resize(size,Image.Resampling.BILINEAR),opts.rounds)
+            expected = bench(f"Pillow nearest {size}", scale, opts.rounds)
+            bench(
+                f"Pillow bilinear {size}",
+                lambda: src.resize(size, Image.Resampling.BILINEAR),
+                opts.rounds,
+            )
     if opts.maix:
-        maix_test(src,size,expected,opts.rounds)
+        maix_test(src, size, expected, opts.rounds)
     if opts.tdp or opts.vpp:
-        with tempfile.TemporaryDirectory(prefix="desk-probe-",dir="/tmp") as d:
-            path=build(opts.include,Path(d))
-            if opts.tdp!="compile":
-                tdp_test(path,opts,src,over,expected)
+        with tempfile.TemporaryDirectory(prefix="desk-probe-", dir="/tmp") as d:
+            path = build(opts.include, Path(d))
+            if opts.tdp != "compile":
+                tdp_test(path, opts, src, over, expected)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     main()

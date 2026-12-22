@@ -1,4 +1,5 @@
 """Local SSH configuration shared by the workbench, installer and host manager."""
+
 import os
 import re
 

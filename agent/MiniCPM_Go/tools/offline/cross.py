@@ -1,4 +1,5 @@
 """Cross-compile the agent and its offline ARM64 tests with a local Zig toolchain."""
+
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
@@ -12,14 +13,38 @@ DESK = ROOT.parents[1] / "desktop/PineaDesk"
 CACHE = ROOT / "build/env70"
 LIB = CACHE / "sys"
 ZIG = Path(os.getenv("PINEA_ZIG", DESK / "native/.cross21/ziglang/zig.exe")).resolve()
-LIBS = ("libcurl.so.4", "libcrypto.so.3", "libcjson.so.1", "libsqlite3.so.0",
-        "libstdc++.so.6", "libgcc_s.so.1")
+LIBS = (
+    "libcurl.so.4",
+    "libcrypto.so.3",
+    "libcjson.so.1",
+    "libsqlite3.so.0",
+    "libstdc++.so.6",
+    "libgcc_s.so.1",
+)
 SUITE = (
-    "native_replay", "environment", "board_catalog", "summary", "native_integration",
-    "receipts", "window_receipts", "predicate", "native_safety", "runtime_artifacts", "loop",
-    "native_binding", "native_scratch", "native_program", "program", "window_handoff",
-    "provenance", "evidence", "discovery", "native_recovery", "operands",
-    "list_condition", "context_layers",
+    "native_replay",
+    "environment",
+    "board_catalog",
+    "summary",
+    "native_integration",
+    "receipts",
+    "window_receipts",
+    "predicate",
+    "native_safety",
+    "runtime_artifacts",
+    "loop",
+    "native_binding",
+    "native_scratch",
+    "native_program",
+    "program",
+    "window_handoff",
+    "provenance",
+    "evidence",
+    "discovery",
+    "native_recovery",
+    "operands",
+    "list_condition",
+    "context_layers",
 )
 WORKER = "worker53"
 SERVICE = "native_service"
@@ -34,15 +59,44 @@ def compile_one(name):
     elif not (ROOT / source).is_file():
         source = Path("tests") / (name + ".cpp")
     flags = [
-        ZIG, "cc", "-target", "aarch64-linux-gnu.2.35", "-std=c++17", "-fexceptions",
-        "-fcxx-exceptions", "-nostdinc++", "-I", LIB/"c++/11", "-I", LIB/"aarch64-linux-gnu/c++/11",
-        "-I", LIB/"c++/11/backward", "-I", LIB, "-I", LIB/"aarch64-linux-gnu", "-I", "native/agent",
-        "-Os", "-D_FORTIFY_SOURCE=2", "-fstack-protector-strong", "-fPIE", "-pie",
-        "-Wl,-z,now", "-Wl,-z,relro", "-pthread", "-s", *(LIB/k for k in LIBS), "-lm", "-lc",
-        "-Wno-unqualified-std-cast-call", "-Wall", "-Wextra",
+        ZIG,
+        "cc",
+        "-target",
+        "aarch64-linux-gnu.2.35",
+        "-std=c++17",
+        "-fexceptions",
+        "-fcxx-exceptions",
+        "-nostdinc++",
+        "-I",
+        LIB / "c++/11",
+        "-I",
+        LIB / "aarch64-linux-gnu/c++/11",
+        "-I",
+        LIB / "c++/11/backward",
+        "-I",
+        LIB,
+        "-I",
+        LIB / "aarch64-linux-gnu",
+        "-I",
+        "native/agent",
+        "-Os",
+        "-D_FORTIFY_SOURCE=2",
+        "-fstack-protector-strong",
+        "-fPIE",
+        "-pie",
+        "-Wl,-z,now",
+        "-Wl,-z,relro",
+        "-pthread",
+        "-s",
+        *(LIB / k for k in LIBS),
+        "-lm",
+        "-lc",
+        "-Wno-unqualified-std-cast-call",
+        "-Wall",
+        "-Wextra",
     ]
     if name == SERVICE:
-        flags += [ROOT/"build/libruntime.a","-ldl"]
+        flags += [ROOT / "build/libruntime.a", "-ldl"]
     elif name != WORKER:
         flags += ["-O0", "-U_FORTIFY_SOURCE"]
     log = CACHE / (name + ".compile")
@@ -64,7 +118,9 @@ def compile_one(name):
 def main(names):
     names = names or (WORKER, *SUITE)
     if len(names) != len(set(names)) or not set(names) <= {*SUITE, WORKER, SERVICE}:
-        raise SystemExit("Use distinct offline test names, native_service, worker53, or no arguments for all.")
+        raise SystemExit(
+            "Use distinct offline test names, native_service, worker53, or no arguments for all."
+        )
     if not ZIG.is_file() or not all((LIB / file).is_file() for file in (*LIBS, "sqlite3.h")):
         raise SystemExit("Missing Zig or local C++ SDK. See tools/offline/README.md.")
     with ThreadPoolExecutor(max_workers=3) as pool:

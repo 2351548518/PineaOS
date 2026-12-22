@@ -5,6 +5,7 @@ receipts, never the user's sessions, answers, attachments or an API key.
 Missing per-job receipts produce posts=null and cumulative bounds. Timings
 cover only measured cases. A partial summary does not imply full coverage.
 """
+
 import argparse
 import json
 import math
@@ -49,9 +50,13 @@ def _ledgers(path, sid, needed):
         for record in records:
             require(isinstance(record, dict), "invalid ledger entry")
             j = record.get("job")
-            require(type(j) is int and j in needed and (job is None or job == j), "unmatched ledger job")
-            require(str(record.get("sid", sid)) == sid and record.get("batch", path.stem) == path.stem,
-                    "ledger session/batch mismatch")
+            require(
+                type(j) is int and j in needed and (job is None or job == j), "unmatched ledger job"
+            )
+            require(
+                str(record.get("sid", sid)) == sid and record.get("batch", path.stem) == path.stem,
+                "ledger session/batch mismatch",
+            )
             require(j not in result or result[j] == record, "conflicting ledger entries")
             result[j] = record
     return result
@@ -74,27 +79,45 @@ def _audit(path):
     pending = 0
     for row in rows:
         if "attempted" in row:
-            require(all(type(row[k]) is int for k in ("attempted", "posts", "passed", "cap"))
-                    and row["cap"] > 0 and "case" not in row and "job" not in row, "summary fields")
+            require(
+                all(type(row[k]) is int for k in ("attempted", "posts", "passed", "cap"))
+                and row["cap"] > 0
+                and "case" not in row
+                and "job" not in row,
+                "summary fields",
+            )
             passed = sum(r["outcome"] == "ok" for r in pairs.values())
-            require(row["batch"] == path.stem and row["attempted"] == len(pairs)
-                    and row["passed"] == passed and row.get("held", n-len(pairs)) == n-len(pairs)
-                    and row.get("unverified", len(pairs)-passed) == len(pairs)-passed
-                    and total <= row["posts"] <= total+pending and row["posts"] <= row["cap"],
-                    "summary mismatch")
+            require(
+                row["batch"] == path.stem
+                and row["attempted"] == len(pairs)
+                and row["passed"] == passed
+                and row.get("held", n - len(pairs)) == n - len(pairs)
+                and row.get("unverified", len(pairs) - passed) == len(pairs) - passed
+                and total <= row["posts"] <= total + pending
+                and row["posts"] <= row["cap"],
+                "summary mismatch",
+            )
             total, pending = row["posts"], 0
             continue
         i, j = row["case"], row["job"]
-        require(type(i) is int and i in range(1, n + 1) and i not in pairs, "duplicate or invalid case")
-        require(type(j) is int and j > 0 and j not in jobs and row["batch"] == path.stem, "job/batch mismatch")
+        require(
+            type(i) is int and i in range(1, n + 1) and i not in pairs, "duplicate or invalid case"
+        )
+        require(
+            type(j) is int and j > 0 and j not in jobs and row["batch"] == path.stem,
+            "job/batch mismatch",
+        )
         require(isinstance(row.get("outcome"), str) and row["outcome"], "missing outcome")
         limit = 10 if i in TEN_POST_CASES[n] else 8
         if "posts" not in row:
             require(row["outcome"] != "ok", "invalid stopped case")
             if j in extras:
                 extra = extras[j]
-                require(extra.get("case", i) == i and row.get("state", extra["state"]) == extra["state"],
-                        "stopped case mismatch")
+                require(
+                    extra.get("case", i) == i
+                    and row.get("state", extra["state"]) == extra["state"],
+                    "stopped case mismatch",
+                )
                 row.update(state=extra["state"], posts=extra["posts"])
             else:
                 # Interrupted without a sidecar. The post count is unknown,
@@ -112,21 +135,33 @@ def _audit(path):
             if j in extras and not pending:
                 row.setdefault("total", total)
         if "total" in row:
-            require(type(row["total"]) is int and total <= row["total"] <= total+pending,
-                    "non-contiguous ledger")
+            require(
+                type(row["total"]) is int and total <= row["total"] <= total + pending,
+                "non-contiguous ledger",
+            )
             total, pending = row["total"], 0
         require(isinstance(row.get("state"), str) and row["state"], "missing job state")
         if row.get("elapsed") is not None:
             duration = row["elapsed"]
-            require(type(duration) in (int, float) and math.isfinite(duration) and duration >= 0, "duration")
-        require(row["outcome"] != "ok" or (row["state"] == "done" and row["posts"] > 0),
-                "unconfirmed completion")
+            require(
+                type(duration) in (int, float) and math.isfinite(duration) and duration >= 0,
+                "duration",
+            )
+        require(
+            row["outcome"] != "ok" or (row["state"] == "done" and row["posts"] > 0),
+            "unconfirmed completion",
+        )
         pairs[i] = row
         jobs.add(j)
-    flags = dict(final_summary=bool(rows and "attempted" in rows[-1]),
-                 missing_cases=sorted(set(range(1, n+1))-pairs.keys()),
-                 missing_ledger=unknown, zero_posts=zero, supplemented=len(extras),
-                 posts_lower=total, posts_upper=total+pending)
+    flags = dict(
+        final_summary=bool(rows and "attempted" in rows[-1]),
+        missing_cases=sorted(set(range(1, n + 1)) - pairs.keys()),
+        missing_ledger=unknown,
+        zero_posts=zero,
+        supplemented=len(extras),
+        posts_lower=total,
+        posts_upper=total + pending,
+    )
     return meta, pairs, jobs, None if unknown else total, flags
 
 
@@ -162,17 +197,32 @@ def compare(paths):
         counts = Counter(classify(rows.get(i)) for i in range(1, n + 1))
         reasons = Counter(r["outcome"] for r in rows.values() if r["outcome"] != "ok")
         elapsed = [r["elapsed"] for r in rows.values() if r.get("elapsed") is not None]
-        successful = [r["elapsed"] for r in rows.values() if r.get("elapsed") is not None and r["outcome"] == "ok"]
-        summary.append(dict(batch=path.stem, size=n, **counts, reasons=reasons, posts=posts,
-                            median_s=round(statistics.median(elapsed), 2) if elapsed else None,
-                            timed=len(elapsed), missing_elapsed=len(rows)-len(elapsed),
-                            passed_timed=len(successful),
-                            passed_median_s=round(statistics.median(successful), 2) if successful else None,
-                            **flags))
+        successful = [
+            r["elapsed"]
+            for r in rows.values()
+            if r.get("elapsed") is not None and r["outcome"] == "ok"
+        ]
+        summary.append(
+            dict(
+                batch=path.stem,
+                size=n,
+                **counts,
+                reasons=reasons,
+                posts=posts,
+                median_s=round(statistics.median(elapsed), 2) if elapsed else None,
+                timed=len(elapsed),
+                missing_elapsed=len(rows) - len(elapsed),
+                passed_timed=len(successful),
+                passed_median_s=round(statistics.median(successful), 2) if successful else None,
+                **flags,
+            )
+        )
         tables.append(rows)
     require(tables, "no batches")
-    outcomes = [[t[i]["outcome"] if i in t else "missing" for t in tables]
-                for i in range(1, SUITES[suite] + 1)]
+    outcomes = [
+        [t[i]["outcome"] if i in t else "missing" for t in tables]
+        for i in range(1, SUITES[suite] + 1)
+    ]
     return dict(suite=suite, batches=summary, outcomes=outcomes)
 
 

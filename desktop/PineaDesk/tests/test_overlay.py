@@ -1,4 +1,5 @@
 """Synthetic frames and simulated physical contacts. Never start a service or a request."""
+
 from pathlib import Path
 import json
 import sys
@@ -24,8 +25,9 @@ class PetOverlay(unittest.TestCase):
         self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
-        self.pet = overlay.Overlay({"skin": 0}, self.dir / "overlay-position.json",
-                                   clock=lambda: self.now)
+        self.pet = overlay.Overlay(
+            {"skin": 0}, self.dir / "overlay-position.json", clock=lambda: self.now
+        )
         self.pet.enter(overlay.DESKTOP)
         pref = patch.object(lens, "PREF", self.dir / "not-set.json")
         pref.start()
@@ -39,7 +41,7 @@ class PetOverlay(unittest.TestCase):
 
     def hold(self, op=b"R", data=RAW):
         self.assertEqual(self.touch(self.pet.x, self.pet.y, 1, op, data), UP)
-        self.now += .76
+        self.now += 0.76
         self.assertEqual(self.touch(self.pet.x, self.pet.y, 1, op, data), UP)
         self.assertFalse(self.pet.active)
         self.assertEqual(self.touch(0, 0, 0, op, data), UP)
@@ -56,8 +58,15 @@ class PetOverlay(unittest.TestCase):
     def test_default_off_and_chat_setting_is_separate(self):
         self.assertIsNone(overlay.load(self.dir))
         path = self.dir / "pet.json"
-        for value in ("{}", "null", "{", '{"overlay": 1}', '{"overlay":"yes"}',
-                      '{"overlay":false}', '{"overlay":true}' + " " * 4100):
+        for value in (
+            "{}",
+            "null",
+            "{",
+            '{"overlay": 1}',
+            '{"overlay":"yes"}',
+            '{"overlay":false}',
+            '{"overlay":true}' + " " * 4100,
+        ):
             path.write_text(value, encoding="utf8")
             self.assertIsNone(overlay.load(self.dir))
         path.write_text('{"visible":false,"overlay":true,"size":7,"skin":-1}', encoding="utf8")
@@ -119,7 +128,7 @@ class PetOverlay(unittest.TestCase):
         for event in ((92, 156, 1), (self.pet.x, self.pet.y, 1), (630, 320, 0)):
             self.assertEqual(self.touch(*event), event)
         self.assertEqual(self.touch(self.pet.x, self.pet.y, 1), UP)
-        self.now += .1
+        self.now += 0.1
         self.assertEqual(self.touch(*UP), UP)
         self.assertEqual(self.pet.reaction, "joy")
         self.assertIsNone(self.pet.lens)
@@ -148,7 +157,7 @@ class PetOverlay(unittest.TestCase):
         gate.enabled, gate.blocked, gate.intercept = True, False, host.overlay_touch
         with patch.object(main.time, "monotonic", side_effect=lambda: self.now):
             gate.pump()
-            self.now += .71
+            self.now += 0.71
             gate.pump()
             host.overlay_tick()
         self.assertTrue(self.pet.active)
@@ -190,12 +199,19 @@ class PetOverlay(unittest.TestCase):
         host = self.host()
         self.pet.enter("benchmark")
         touch = Mock()
-        touch.read.side_effect = [(self.pet.x, self.pet.y, 1), UP,
-                                  (230, 228, 1), UP, (543, 319, 1), UP, UP]
+        touch.read.side_effect = [
+            (self.pet.x, self.pet.y, 1),
+            UP,
+            (230, 228, 1),
+            UP,
+            (543, 319, 1),
+            UP,
+            UP,
+        ]
         gate = main.Gate(touch)
         gate.enabled, gate.blocked, gate.intercept = True, False, host.overlay_touch
         self.assertEqual(gate.read(), UP)
-        self.now += .72
+        self.now += 0.72
         self.assertEqual(gate.read(), UP)
         host.overlay_tick()
         self.assertEqual(self.pet.lens.mode, "preview")
@@ -231,10 +247,12 @@ class PetOverlay(unittest.TestCase):
         host.ui = Mock(settings=False)
         host.released = Mock(side_effect=lambda *args: setattr(host, "ending", True))
         events = iter([(230, 228, 1), UP, (543, 319, 1), UP, UP])
+
         def sample():
             if self.pet.lens.mode == "dispatch":
                 self.pet.lens.lift = 0
             return next(events)
+
         host.touch.read.side_effect = sample
         with patch.object(main.pacing, "wait_input"):
             host.run()

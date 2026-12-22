@@ -3,6 +3,7 @@
 No camera, network, or input injection here. The original client frame stays in
 Host.buffer. A lens may inspect that frame after a deliberate long press.
 """
+
 from functools import lru_cache
 import json
 import os
@@ -13,7 +14,7 @@ import time
 UI = Path("/var/lib/minicpm-go-ui")
 DESKTOP = "pineadesk"
 BLOCKED = {"minicpm_go", "settings", "@stock", None, ""}
-HOLD = .65
+HOLD = 0.65
 NEUTRAL = (0, 0, 0)
 
 
@@ -40,13 +41,15 @@ def load(directory=UI):
     # "visible" controls the independent chat-page badge in MiniCPM Go.
     if state.get("overlay") is not True:
         return None
-    from buddy_cat import get_skin,NAMES
-    state["skin"]=get_skin(directory/"pet-skin.json",_number(state,"skin",0,len(NAMES)-1))
+    from buddy_cat import get_skin, NAMES
+
+    state["skin"] = get_skin(directory / "pet-skin.json", _number(state, "skin", 0, len(NAMES) - 1))
     return Overlay(state, directory / "overlay-position.json")
 
 
 def _lens():
     from lens import Lens
+
     return Lens()
 
 
@@ -54,16 +57,19 @@ def _lens():
 def _sprite(skin, size, crowned, face_left, pose, frame, channels):
     """Generate only opaque horizontal spans. No user pixels enter this cache."""
     from PIL import Image, ImageDraw
-    if skin>=3:
+
+    if skin >= 3:
         from buddy_cat import companion
-        expression={"hold":"tilt","error":"surprise","joy":"wave"}.get(pose,pose)
-        pic=companion(skin,expression,frame,5 if crowned else 1,(size,size))
-        if not face_left:pic=pic.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+
+        expression = {"hold": "tilt", "error": "surprise", "joy": "wave"}.get(pose, pose)
+        pic = companion(skin, expression, frame, 5 if crowned else 1, (size, size))
+        if not face_left:
+            pic = pic.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         # The hardware plane accepts opaque run spans only. Do not touch
         # transparent pixels or change the shared cached sprite.
-        pic=pic.copy()
-        pic.putalpha(pic.getchannel("A").point([0]*128+[255]*128))
-        return _spans(pic,size,channels)
+        pic = pic.copy()
+        pic.putalpha(pic.getchannel("A").point([0] * 128 + [255] * 128))
+        return _spans(pic, size, channels)
     # Match the squirrel, rabbit and cat colourways in MiniCPM Go. Keep the
     # small sprite self-contained so the host never imports a client program.
     light, coat, accent = (
@@ -92,8 +98,9 @@ def _sprite(skin, size, crowned, face_left, pose, frame, channels):
     for sign in (-1, 1):
         a = x + sign * 6
         if skin == 2:
-            d.polygon([(a - sign * 4, y - 8), (a + sign * 2, y - 13),
-                       (a + sign * 3, y - 4)], coat, ink)
+            d.polygon(
+                [(a - sign * 4, y - 8), (a + sign * 2, y - 13), (a + sign * 3, y - 4)], coat, ink
+            )
         else:
             tip = y - (15 if skin == 1 else 11)
             d.rounded_rectangle((a - 3, tip, a + 3, y - 4), 3, coat, ink)
@@ -115,8 +122,19 @@ def _sprite(skin, size, crowned, face_left, pose, frame, channels):
     d.line((8, y + 5, 19, y + 5), accent, 2)
     d.line((17, y + 5, 18, y + 8), accent, 2)
     if crowned:
-        d.polygon([(10, y - 8), (9, y - 12), (12, y - 11), (13, y - 14),
-                   (15, y - 11), (17, y - 12), (16, y - 8)], "#FFD551", "#874A24")
+        d.polygon(
+            [
+                (10, y - 8),
+                (9, y - 12),
+                (12, y - 11),
+                (13, y - 14),
+                (15, y - 11),
+                (17, y - 12),
+                (16, y - 8),
+            ],
+            "#FFD551",
+            "#874A24",
+        )
     if joy:
         d.polygon([(26, 8), (22, 4), (24, 2), (26, 3), (28, 2), (30, 4)], "#FF6388", ink)
     elif pose == "rest":
@@ -132,10 +150,10 @@ def _sprite(skin, size, crowned, face_left, pose, frame, channels):
     if not face_left:
         pic = pic.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     pic = pic.resize((size, size), Image.Resampling.NEAREST)
-    return _spans(pic,size,channels)
+    return _spans(pic, size, channels)
 
 
-def _spans(pic,size,channels):
+def _spans(pic, size, channels):
     mask = pic.getchannel("A").tobytes()
     raw = pic.convert("RGB").tobytes() if channels == 3 else pic.tobytes()
     spans = []
@@ -149,14 +167,16 @@ def _spans(pic,size,channels):
             if stop < 0:
                 stop = end
             offset = (row * 640 + start % size) * channels
-            spans.append((offset, raw[start * channels:stop * channels]))
+            spans.append((offset, raw[start * channels : stop * channels]))
             start = stop
     return tuple(spans)
 
 
 class Overlay:
     """One owner for a contact from first down to lift, even across the dock."""
+
     desktop = None
+
     def __init__(self, state, position=None, *, clock=time.monotonic, lens_factory=_lens):
         self.clock = clock
         self.factory = lens_factory
@@ -164,7 +184,8 @@ class Overlay:
         self.position = position
         self.size = (34, 42, 48)[_number(state, "size", 1, 2)]
         from buddy_cat import NAMES
-        self.skin = _number(state, "skin", 0, len(NAMES)-1)
+
+        self.skin = _number(state, "skin", 0, len(NAMES) - 1)
         self.quiet = state.get("quiet") is True
         self.crowned = _number(state, "xp", 0, 10**11) >= 150
         self.rest = _number(state, "rest", 0, 10**11)
@@ -193,8 +214,10 @@ class Overlay:
         path = None
         try:
             import tempfile
-            with tempfile.NamedTemporaryFile(mode="w", dir=self.position.parent,
-                                             prefix=".pet-", delete=False) as stream:
+
+            with tempfile.NamedTemporaryFile(
+                mode="w", dir=self.position.parent, prefix=".pet-", delete=False
+            ) as stream:
                 path = Path(stream.name)
                 json.dump({"side": "right" if right else "left", "y": self.y}, stream)
             os.replace(path, self.position)
@@ -244,7 +267,7 @@ class Overlay:
         if self.quiet:
             return "idle", 0
         tick = now % 4.8
-        return "idle", 2 if tick < .18 else int(.65 <= tick < 1.3)
+        return "idle", 2 if tick < 0.18 else int(0.65 <= tick < 1.3)
 
     def _hidden(self):
         if self.until and self.until <= time.time():
@@ -275,16 +298,19 @@ class Overlay:
             return op, data, None
         self.last_pose = self._pose()
         self.dirty = False
-        spans = _sprite(self.skin, self.size, self.crowned, self.x >= 320,
-                        *self.last_pose, channels)
+        spans = _sprite(
+            self.skin, self.size, self.crowned, self.x >= 320, *self.last_pose, channels
+        )
         start = ((self.y - self.size // 2) * 640 + self.x - self.size // 2) * channels
         return op, data, (start, spans)
 
     def present(self, op, data):
         """Single-layer compatibility API for callers without a desktop host."""
         op, data, pet = self.layers(op, data)
-        if pet is None:return op, data
+        if pet is None:
+            return op, data
         from system_bar import compose
+
         return op, compose(op, data, pet=pet)
 
     def _press(self, op, data):
@@ -322,7 +348,7 @@ class Overlay:
         if not self.contact:
             if not down:
                 return x, y, down
-            if (x - self.x)**2 + (y - self.y)**2 > (self.size // 2 + 2)**2:
+            if (x - self.x) ** 2 + (y - self.y) ** 2 > (self.size // 2 + 2) ** 2:
                 self.pass_through = True
                 return x, y, down
             self.contact = x, y, self.x, self.y, now
@@ -346,6 +372,6 @@ class Overlay:
         elif now - start >= HOLD:
             self._press(op, data)
         elif not self.quiet:
-            self.reaction, self.react_until = "joy", now + .95
+            self.reaction, self.react_until = "joy", now + 0.95
         self.dragging = False
         return NEUTRAL

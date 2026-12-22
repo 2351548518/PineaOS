@@ -1,10 +1,11 @@
 """Board IPC. A lease holds no frames, only a connected local socket."""
+
 import errno
 import socket
 import sys
 
 _SOCKET_DIR = "/run"
-_ENDPOINT = {"camera":"camera","npu":"camera","microphone":"audio","speaker":"audio"}
+_ENDPOINT = {"camera": "camera", "npu": "camera", "microphone": "audio", "speaker": "audio"}
 
 
 def release(leases):
@@ -13,7 +14,7 @@ def release(leases):
         # to avoid racing a resolution change or immediate app-to-app handoff.
         try:
             stream.shutdown(socket.SHUT_WR)
-            stream.settimeout(.1)
+            stream.settimeout(0.1)
             stream.recv(1)
         except OSError:
             pass
@@ -33,7 +34,7 @@ def acquire(*resources):
             kinds = sorted({name for name in resources if _ENDPOINT[name] == endpoint})
             stream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             held.append(stream)
-            stream.settimeout(.4)
+            stream.settimeout(0.4)
             try:
                 stream.connect(_SOCKET_DIR + "/pinea-" + endpoint + ".sock")
             except FileNotFoundError:

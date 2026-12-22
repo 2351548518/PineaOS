@@ -1,4 +1,5 @@
 """Test the source allowlist and a standalone kit using a temporary manifest."""
+
 from pathlib import Path
 import runpy
 import sys
@@ -16,8 +17,12 @@ class Layout(unittest.TestCase):
         files = package_recovery.sources()
         self.assertEqual(restore_kernel.FW, ROOT.parent / "kernel/build/system27/firmware")
         self.assertEqual(package_recovery.OUT / "firmware", restore_kernel.FW)
-        self.assertEqual(files["tools/kernel_audit.py"], ROOT.parent / "kernel/tools/kernel_audit.py")
-        self.assertEqual(files["native/event_loop.h"], ROOT.parents[1] / "desktop/PineaDesk/native/event_loop.h")
+        self.assertEqual(
+            files["tools/kernel_audit.py"], ROOT.parent / "kernel/tools/kernel_audit.py"
+        )
+        self.assertEqual(
+            files["native/event_loop.h"], ROOT.parents[1] / "desktop/PineaDesk/native/event_loop.h"
+        )
         with tempfile.TemporaryDirectory() as folder:
             kit = Path(folder).resolve()
             for name, source in files.items():

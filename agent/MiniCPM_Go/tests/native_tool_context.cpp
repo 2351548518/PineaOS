@@ -17,10 +17,12 @@ const string token(32, 'a');
 const string request = command + "\n#skill:" + token;
 
 void require(bool ok, const string &label) {
-    if (!ok) throw std::runtime_error(label);
+    if (!ok)
+        throw std::runtime_error(label);
 }
 void sys(bool ok, const string &op) {
-    if (!ok) throw std::runtime_error(op + ": " + std::strerror(errno));
+    if (!ok)
+        throw std::runtime_error(op + ": " + std::strerror(errno));
 }
 
 // The outer 0700 directory is never accessible to another unprivileged
@@ -35,10 +37,12 @@ struct Fixture {
         dirs.emplace_back(tmp);
         root = string(tmp) + "/root";
     }
-    Fixture(const Fixture&) = delete;
+    Fixture(const Fixture &) = delete;
     ~Fixture() {
-        for (const auto &p : paths) ::unlink(p.c_str());
-        for (auto it = dirs.rbegin(); it != dirs.rend(); ++it) ::rmdir(it->c_str());
+        for (const auto &p : paths)
+            ::unlink(p.c_str());
+        for (auto it = dirs.rbegin(); it != dirs.rend(); ++it)
+            ::rmdir(it->c_str());
     }
     void mkdir(const string &p, mode_t mode = 0755) {
         auto path = root + p;
@@ -55,11 +59,13 @@ struct Fixture {
         size_t written = 0;
         while (written < data.size()) {
             auto n = ::write(fd, data.data() + written, data.size() - written);
-            if (n < 0 && errno == EINTR) continue;
+            if (n < 0 && errno == EINTR)
+                continue;
             sys(n > 0, "fixture write");
             written += static_cast<size_t>(n);
         }
-        sys(!::fchown(fd, owner, group_id) && !::fchmod(fd, mode) && !::close(fd), "fixture permissions");
+        sys(!::fchown(fd, owner, group_id) && !::fchmod(fd, mode) && !::close(fd),
+            "fixture permissions");
     }
     void prepare() {
         mkdir("");
@@ -75,7 +81,8 @@ struct Fixture {
                  "---\nname: " + name + "\ndescription: synthetic\n---\nbody " + name + "\n", 0644);
         }
 
-        const string mem = R"({"enabled":true,"items":{"10":"last","2":"old","1":"oldest","3":"三","4":"四","5":"五","6":"六","7":"七","8":"八","9":"九"}})";
+        const string mem =
+            R"({"enabled":true,"items":{"10":"last","2":"old","1":"oldest","3":"三","4":"四","5":"五","6":"六","7":"七","8":"八","9":"九"}})";
         file("/work/memory-shared-1.json", mem);
         file("/work/memory-shared-2.json", R"({"enabled":false,"items":{"5":"hidden"}})");
         file("/work/memory-shared-3.json", mem, 0644);
@@ -89,14 +96,16 @@ struct Fixture {
         paths.push_back(other);
 
         string body;
-        for (int i = 0; i < 2199; ++i) body += "喵";
+        for (int i = 0; i < 2199; ++i)
+            body += "喵";
         file("/work/skills-shared-1.json",
              R"({"enabled":true,"items":{"demo":["synthetic",")" + body + R"(😄末页"]}})");
         file("/work/skills-shared-2.json", R"({"enabled":false,"items":{"demo":["hidden","hidden"]}})");
-        for (string sid : {"1","2","3","4","5","6","7"}) {
+        for (string sid : {"1", "2", "3", "4", "5", "6", "7"}) {
             auto expires = std::time(nullptr) + (sid == "3" ? -30 : 150);
             file("/work/.guide-" + sid + "-" + token + ".json",
-                 R"({"command":"/demo hello","guide":"synthetic guide","expires":)" + std::to_string(expires) + "}",
+                 R"({"command":"/demo hello","guide":"synthetic guide","expires":)" +
+                     std::to_string(expires) + "}",
                  sid == "5" ? 0644 : 0640, sid == "6" ? worker : 0);
         }
     }
@@ -119,14 +128,19 @@ string text(const cJSON *v) {
     return v->valuestring;
 }
 bool blocked(const string &sid, const string &req = request) {
-    try { (void)goctx::consume(sid, req); }
-    catch (const std::invalid_argument &) { return true; }
+    try {
+        (void)goctx::consume(sid, req);
+    } catch (const std::invalid_argument &) {
+        return true;
+    }
     return false;
 }
 int wait_status(pid_t pid) {
     int status = 0;
     pid_t result;
-    do { result = ::waitpid(pid, &status, 0); } while (result < 0 && errno == EINTR);
+    do {
+        result = ::waitpid(pid, &status, 0);
+    } while (result < 0 && errno == EINTR);
     sys(result == pid, "waitpid");
     require(WIFEXITED(status), "child terminated by signal");
     return WEXITSTATUS(status);
@@ -136,51 +150,57 @@ void checks() {
     const string prompt = goctx::memory("1");
     const auto nl = prompt.find('\n');
     require(nl != string::npos &&
-            prompt.substr(nl + 1) == R"(["三","四","五","六","七","八","九","last"])",
+                prompt.substr(nl + 1) == R"(["三","四","五","六","七","八","九","last"])",
             "latest eight memories in numeric order");
     auto list = invoke("1", "go_memory", R"({"op":"list"})");
-    require(cJSON_GetArraySize(field(list,"memories")) == 10, "memory list");
+    require(cJSON_GetArraySize(field(list, "memories")) == 10, "memory list");
     auto memory = invoke("1", "go_memory", R"({"op":"get","id":3})");
-    require(text(field(memory,"text")) == "三", "shared memory by id");
-    for (string sid : {"2","3","4","5","6","7","8","../1"}) {
+    require(text(field(memory, "text")) == "三", "shared memory by id");
+    for (string sid : {"2", "3", "4", "5", "6", "7", "8", "../1"}) {
         require(goctx::memory(sid).empty(), "memory ACL " + sid);
-        require(field(invoke(sid, "go_memory", R"({"op":"get","id":5})"),"error"), "memory lookup ACL " + sid);
+        require(field(invoke(sid, "go_memory", R"({"op":"get","id":5})"), "error"),
+                "memory lookup ACL " + sid);
     }
     auto skills = invoke("1", "go_skill", R"({"op":"list"})");
-    require(cJSON_GetArraySize(field(skills,"skills")) == 4, "skill list");
-    for (string name : {"board-status","workspace","screen"}) {
+    require(cJSON_GetArraySize(field(skills, "skills")) == 4, "skill list");
+    for (string name : {"board-status", "workspace", "screen"}) {
         auto page = invoke("1", "go_skill", R"({"op":"load","name":")" + name + R"("})");
-        require(text(field(page,"text")) == "body " + name, "bundled skill " + name);
+        require(text(field(page, "text")) == "body " + name, "bundled skill " + name);
     }
     string expected;
-    for (int i = 0; i < 2199; ++i) expected += "喵";
+    for (int i = 0; i < 2199; ++i)
+        expected += "喵";
     auto page = invoke("1", "go_skill", R"({"op":"load","name":"demo"})");
     auto next = field(page, "next_offset");
-    require(text(field(page,"text")) == expected + "😄" && cJSON_IsNumber(next) && next->valueint == 2200,
+    require(text(field(page, "text")) == expected + "😄" && cJSON_IsNumber(next) &&
+                next->valueint == 2200,
             "UTF-8 first page");
     page = invoke("1", "go_skill", R"({"op":"load","name":"demo","offset":2200})");
-    require(text(field(page,"text")) == "末页" && !field(page,"next_offset"), "UTF-8 final page");
-    for (string offset : {"2202","-1","true","0.5"}) {
+    require(text(field(page, "text")) == "末页" && !field(page, "next_offset"), "UTF-8 final page");
+    for (string offset : {"2202", "-1", "true", "0.5"}) {
         auto bad = invoke("1", "go_skill", R"({"op":"load","name":"demo","offset":)" + offset + "}");
-        require(field(bad,"error"), "invalid offset " + offset);
+        require(field(bad, "error"), "invalid offset " + offset);
     }
     auto hidden = invoke("2", "go_skill", R"({"op":"list"})");
-    require(cJSON_GetArraySize(field(hidden,"skills")) == 0, "disabled skills");
-    require(field(invoke("2", "go_skill", R"({"op":"load","name":"screen"})"),"error"), "disabled builtin");
-    require(blocked("1", request + "0") && blocked("1", request.substr(0, request.size()-1) + "/"),
+    require(cJSON_GetArraySize(field(hidden, "skills")) == 0, "disabled skills");
+    require(field(invoke("2", "go_skill", R"({"op":"load","name":"screen"})"), "error"),
+            "disabled builtin");
+    require(blocked("1", request + "0") && blocked("1", request.substr(0, request.size() - 1) + "/"),
             "invalid token format");
     auto body = parse(goctx::consume("1", request));
-    require(text(field(body,"user")) == command && text(field(body,"guide")) == "synthetic guide",
+    require(text(field(body, "user")) == command && text(field(body, "guide")) == "synthetic guide",
             "guide content");
     require(::access((".guide-1-" + token + ".json").c_str(), F_OK) < 0 && errno == ENOENT &&
-            blocked("1"), "guide removed and replay rejected");
+                blocked("1"),
+            "guide removed and replay rejected");
     require(blocked("2") && blocked("3"), "disabled or expired guide");
     require(blocked("4", "/demo other\n#skill:" + token) && blocked("4"), "guide command mismatch");
     require(blocked("5") && blocked("6"), "guide ACL");
     // Two processes must never both receive the same manual guide.
     pid_t other = ::fork();
     sys(other >= 0, "fork consumer");
-    if (!other) ::_exit(blocked("7") ? 0 : 1);
+    if (!other)
+        ::_exit(blocked("7") ? 0 : 1);
     int wins = blocked("7") ? 0 : 1;
     int second = wait_status(other);
     require(wins + second == 1 && blocked("7"), "single winner across processes");
@@ -206,8 +226,10 @@ int main() {
                 ::_exit(2);
             }
         }
-        if (wait_status(pid) != 0) return 1;
-        std::puts("OK context48: memory ACL, 3 bundled skills, UTF-8 pages, one-use guide, duplicate consumers");
+        if (wait_status(pid) != 0)
+            return 1;
+        std::puts(
+            "OK context48: memory ACL, 3 bundled skills, UTF-8 pages, one-use guide, duplicate consumers");
         return 0;
     } catch (const std::exception &e) {
         std::fprintf(stderr, "context48: %s\n", e.what());

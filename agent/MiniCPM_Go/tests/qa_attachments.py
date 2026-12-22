@@ -3,6 +3,7 @@
 No API requests unless explicitly invoked with --paid-synthetic. That mode sends
 only the three fixtures below in stand-alone requests, without user history.
 """
+
 import argparse
 import base64
 from hashlib import sha256
@@ -27,47 +28,51 @@ QUESTIONS = {
 
 def prepare(mod, root):
     from PIL import Image
-    mod.PICTURES, mod.VIDEOS, mod.FILES = root/"pictures", root/"video", root/"files"
-    pic = mod.PICTURES/"day"
-    files = mod.FILES/"27"
+
+    mod.PICTURES, mod.VIDEOS, mod.FILES = root / "pictures", root / "video", root / "files"
+    pic = mod.PICTURES / "day"
+    files = mod.FILES / "27"
     for path in (pic, mod.VIDEOS, files):
         path.mkdir(parents=True)
     if os.name == "nt":
-        mod.GALLERY = HERE.parents[2]/"apps/photos"/"app"/"gallery_adapter.py"
+        mod.GALLERY = HERE.parents[2] / "apps/photos" / "app" / "gallery_adapter.py"
         mod.FFMPEG = shutil.which("ffmpeg")
         if not mod.FFMPEG:
             raise RuntimeError("Local tests need ffmpeg")
-    Image.new("RGB", (320, 240), (0, 196, 0)).save(pic/"green.png")
-    (files/"stock.txt").write_text("测试货号 738\n", encoding="utf8")
+    Image.new("RGB", (320, 240), (0, 196, 0)).save(pic / "green.png")
+    (files / "stock.txt").write_text("测试货号 738\n", encoding="utf8")
     # 3 s of generated 160x96 RGB video: 15 red and 15 blue frames at 10 fps.
     # Pin the file so a replaced fixture cannot reach a real model.
     src = HERE / "colors57.mp4"
     if not src.exists():
-        src = HERE/"fixtures"/src.name
+        src = HERE / "fixtures" / src.name
     video = src.read_bytes()
     if sha256(video).hexdigest() != VIDEO_HASH:
         raise ValueError("unexpected video fixture")
-    (mod.VIDEOS/"colors.mp4").write_bytes(video)
+    (mod.VIDEOS / "colors.mp4").write_bytes(video)
 
 
 def samples(mod):
     from PIL import Image
+
     jobs = []
+
     def call(route, **body):
         assert route == "tasks" and body["_sid"] == "27"
         assert body["kind"] == "chat" and body["op"] == "add"
         jobs.append(body)
         return dict(id="101", state="queued")
+
     for index, (kind, (q, _)) in enumerate(QUESTIONS.items()):
-        page = mod.handle("27", "attach."+kind, "", "", False, call)
-        row, = page["rows"]
-        assert row["op"] == "attach.pick" and page["refresh"] == "attach."+kind
+        page = mod.handle("27", "attach." + kind, "", "", False, call)
+        (row,) = page["rows"]
+        assert row["op"] == "attach.pick" and page["refresh"] == "attach." + kind
         token = row["arg"]
         assert token.startswith(kind + ":")
         local = mod.handle("27", "attach.preview", token, "", False, call)
         assert local["refresh"] == "attach.preview" and local["rows"][0]["arg"] == token
         if kind != "file":
-            assert len(local["_pixels"]) == 320*240*3
+            assert len(local["_pixels"]) == 320 * 240 * 3
         else:
             assert "738" in local["body"]
         try:
@@ -78,7 +83,7 @@ def samples(mod):
             raise AssertionError("sent without confirmation")
         assert len(jobs) == index
         receipt = mod.handle("27", "attach.send", token, q, True, call)
-        assert receipt["home"] and receipt["notice"] and len(jobs) == index+1
+        assert receipt["home"] and receipt["notice"] and len(jobs) == index + 1
         job = jobs[-1]
         assert q in job["text"]
         if kind == "file":
@@ -108,15 +113,29 @@ def paid(jobs):
     for (kind, (_, expected)), job in zip(QUESTIONS.items(), jobs):
         content = job["text"]
         if "image" in job:
-            content = [{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,"+job["image"]}},
-                       {"type":"text","text":content}]
-        body = dict(model=job["model"], messages=[dict(role="user", content=content)], stream=False, max_tokens=1600 if kind=="file" else 100)
-        request = urllib.request.Request("https://api.modelbest.cn/v1/chat/completions",
+            content = [
+                {
+                    "type": "image_url",
+                    "image_url": {"url": "data:image/jpeg;base64," + job["image"]},
+                },
+                {"type": "text", "text": content},
+            ]
+        body = dict(
+            model=job["model"],
+            messages=[dict(role="user", content=content)],
+            stream=False,
+            max_tokens=1600 if kind == "file" else 100,
+        )
+        request = urllib.request.Request(
+            "https://api.modelbest.cn/v1/chat/completions",
             data=json.dumps(body, ensure_ascii=False).encode(),
-            headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
+            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+        )
         with client.open(request, timeout=45) as response:
-            answer = json.loads(response.read(1024*1024))["choices"][0]["message"]["content"]
-        ok = all(v in answer for v in expected) and (kind!="video" or answer.index("红") < answer.index("蓝"))
+            answer = json.loads(response.read(1024 * 1024))["choices"][0]["message"]["content"]
+        ok = all(v in answer for v in expected) and (
+            kind != "video" or answer.index("红") < answer.index("蓝")
+        )
         print("MAP", kind, job["model"], "PASS" if ok else "unexpected response", flush=True)
         passed += int(ok)
     assert passed == len(jobs) == len(QUESTIONS), "check synthetic answers"
@@ -126,11 +145,12 @@ def main():
     if not __debug__:
         raise RuntimeError("Enable assertions")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--module-dir", type=Path, default=HERE.parent/"app/runtime")
+    parser.add_argument("--module-dir", type=Path, default=HERE.parent / "app/runtime")
     parser.add_argument("--paid-synthetic", action="store_true")
     args = parser.parse_args()
     sys.path.insert(0, str(args.module_dir.resolve(strict=True)))
     import attachments57 as mod
+
     with tempfile.TemporaryDirectory(prefix="attach57-") as tmp:
         prepare(mod, Path(tmp))
         jobs = samples(mod)

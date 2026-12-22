@@ -4,6 +4,7 @@
 --idle-paid-even uses MAP code generation. --idle-paid-planner2 uses the installed
 synthetic digit.pcm and red7.jpg with MAP planning, vision, O5 and code generation.
 """
+
 import json
 import os
 from pathlib import Path
@@ -29,23 +30,39 @@ def plan(case, level, panel):
     prefix = "qa" + secrets.token_hex(4)
     if case == "complexpass":
         count = 7 if level >= 60 else 5
-        return "然后".join((
-            f"创建 {prefix}-orders.log OK\\nERROR 6\\nOK\\nerror 7\\nINFO\\nERROR 8\\nEND",
-            f"执行 tail -n 6 {prefix}-orders.log | grep -i error | wc -l", "核对 3",
-            "Lua local n=tonumber(input) local s=0 for i=1,n do s=s+i*i end return tostring(s)",
-            f"保存 {prefix}-score.txt", f"执行 cat {prefix}-score.txt",
-            f"若 >= 14 则 {DISPLAY} 否则 {LOW}", "Lua local p=input:match('(%d+)%%') return p",
-            f"保存 {prefix}-level.txt", f"执行 cat {prefix}-level.txt",
-            f"若 >= 60 则 {MODE}/摸宠物 否则 {LOW}", "执行 free -m", "执行 df -h",
-            "执行 uptime", "本次执行日志", f"保存 {prefix}-journal.txt",
-            f"执行 grep ui. {prefix}-journal.txt | wc -l", f"核对 {count}"))
+        return "然后".join(
+            (
+                f"创建 {prefix}-orders.log OK\\nERROR 6\\nOK\\nerror 7\\nINFO\\nERROR 8\\nEND",
+                f"执行 tail -n 6 {prefix}-orders.log | grep -i error | wc -l",
+                "核对 3",
+                "Lua local n=tonumber(input) local s=0 for i=1,n do s=s+i*i end return tostring(s)",
+                f"保存 {prefix}-score.txt",
+                f"执行 cat {prefix}-score.txt",
+                f"若 >= 14 则 {DISPLAY} 否则 {LOW}",
+                "Lua local p=input:match('(%d+)%%') return p",
+                f"保存 {prefix}-level.txt",
+                f"执行 cat {prefix}-level.txt",
+                f"若 >= 60 则 {MODE}/摸宠物 否则 {LOW}",
+                "执行 free -m",
+                "执行 df -h",
+                "执行 uptime",
+                "本次执行日志",
+                f"保存 {prefix}-journal.txt",
+                f"执行 grep ui. {prefix}-journal.txt | wc -l",
+                f"核对 {count}",
+            )
+        )
     if case == "interactive":
-        return ("计算 1+1然后核对 2然后询问 请选择一个倍数然后Lua return tostring(tonumber(input)*3)"
-                f"然后核对 15然后若 >= 15 则 {REVERSE} 否则 {LOW}然后本次日志")
+        return (
+            "计算 1+1然后核对 2然后询问 请选择一个倍数然后Lua return tostring(tonumber(input)*3)"
+            f"然后核对 15然后若 >= 15 则 {REVERSE} 否则 {LOW}然后本次日志"
+        )
     if case == "even":
-        return (f"编程 {prefix}.py 写一段有for循环的代码计算从1到20的偶数之和并打印，循环里使用变量累加"
-                f"然后运行 {prefix}.py然后保存 {prefix}.txt然后执行 cat {prefix}.txt然后核对 110"
-                f"然后若 >= 100 则 {HIGH} 否则 {LOW}然后保存 {prefix}-report.txt")
+        return (
+            f"编程 {prefix}.py 写一段有for循环的代码计算从1到20的偶数之和并打印，循环里使用变量累加"
+            f"然后运行 {prefix}.py然后保存 {prefix}.txt然后执行 cat {prefix}.txt然后核对 110"
+            f"然后若 >= 100 则 {HIGH} 否则 {LOW}然后保存 {prefix}-report.txt"
+        )
     assert case == "planner2"
     # Reproduce the legacy QA49 control experiment without a UI preset.
     key = secrets.token_hex(4)
@@ -53,12 +70,14 @@ def plan(case, level, panel):
         "协作 digit.pcm red7.jpg 先调用视觉识别白色数字，再用双工模型听语音看图回答。"
         f"两边各只回答数字，最后核对。然后核验数字然后编程 run{key}.py 打印核验数字的平方，代码保留乘法"
         f"然后运行 run{key}.py然后保存 value{key}.txt然后执行 cat value{key}.txt"
-        f"然后若 >= 40 则 {HIGH} 否则 {REVERSE}然后保存 report{key}.txt")
+        f"然后若 >= 40 则 {HIGH} 否则 {REVERSE}然后保存 report{key}.txt"
+    )
 
 
 def cli(*args):
-    result = subprocess.run([GOCTL, *args], stdin=subprocess.DEVNULL, capture_output=True,
-                            timeout=5, check=True)
+    result = subprocess.run(
+        [GOCTL, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=5, check=True
+    )
     data = json.loads(result.stdout)
     assert type(data) is dict and "error" not in data
     return data
@@ -71,9 +90,15 @@ def expect(case, level):
     elif case == "interactive":
         tools, actions = "code check ask lua check branch joblog", {6: SELECT + " " + READ}
     elif case == "even":
-        tools, actions = "generate run create exec check branch create", {6: READ + " " + SELECT + " pet"}
+        tools, actions = (
+            "generate run create exec check branch create",
+            {6: READ + " " + SELECT + " pet"},
+        )
     else:
-        tools, actions = "coordinate agree generate run create exec branch create", {7: READ + " " + SELECT + " pet"}
+        tools, actions = (
+            "coordinate agree generate run create exec branch create",
+            {7: READ + " " + SELECT + " pet"},
+        )
     expected = []
     for i, op in enumerate(tools.split(), 1):
         expected.append((i, op))
@@ -95,7 +120,15 @@ def verify_output(case, level, text):
     if case == "complexpass":
         count = "7" if level >= 60 else "5"
         assert [value[i] for i in (2, 3, 4, 6, 8, 10, 17, 18)] == [
-            "3", "3", "14", "14", str(level), str(level), count, count]
+            "3",
+            "3",
+            "14",
+            "14",
+            str(level),
+            str(level),
+            count,
+            count,
+        ]
         assert value[7].startswith(f"14 >= 14 成立 → {DISPLAY} · 屏幕亮度 {level}%")
         decision = f"成立 → {MODE}/摸宠物" if level >= 60 else f"不成立 → {LOW}"
         assert value[11].startswith(f"{level} >= 60 {decision} · ")
@@ -138,9 +171,11 @@ def run(case, t):
                     break
                 assert data
                 for _, _, kind, code, val in event.iter_unpack(data):
-                    assert not ((kind == 1 and code == 330 and val) or
-                                (kind == 3 and code == 57 and val >= 0) or
-                                (kind == 0 and code == 3)), "Input changed"
+                    assert not (
+                        (kind == 1 and code == 330 and val)
+                        or (kind == 3 and code == 57 and val >= 0)
+                        or (kind == 0 and code == 3)
+                    ), "Input changed"
             assert not (t.BUSY.exists() or t.PENDING.exists() or t.remaining())
             state = t.state()
             assert state.startswith(f"{owner[0]} ") and t.lamp() == initial and t.counts() > 0
@@ -148,7 +183,7 @@ def run(case, t):
             if not views or views[-1] != page:
                 views.append(page)
                 seen = [x for x in views if x != "home"]
-                assert seen == pages[:len(seen)] and views[0] == "home", "Unexpected foreground"
+                assert seen == pages[: len(seen)] and views[0] == "home", "Unexpected foreground"
                 print(round(time.monotonic() - start, 3), state, initial, flush=True)
             return page
 
@@ -170,7 +205,7 @@ def run(case, t):
             while time.monotonic() - start < limit:
                 sample()
                 if time.monotonic() < due:
-                    time.sleep(.021)
+                    time.sleep(0.021)
                     continue
                 data = cli("job", jid)
                 assert str(data["id"]) == jid and data["kind"] == "chat"
@@ -186,7 +221,7 @@ def run(case, t):
                     assert str(cli("reply", jid, "5")["id"]) == jid
                     answered = True
                     print("reply 5", flush=True)
-                due = time.monotonic() + .18
+                due = time.monotonic() + 0.18
             assert finished, "Job timeout"
         finally:
             if not finished:
@@ -218,6 +253,7 @@ if __name__ == "__main__":
         raise SystemExit("Run on the idle board as root, with Python -IBu.")
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tests"))
     import qa_agent_handoff as board
+
     if "-paid-" in sys.argv[1]:
         print("将调用个人 MAP，可能消耗积分。仅使用固定测试内容。", file=sys.stderr, flush=True)
     run(sys.argv[1].split("-")[-1], board)

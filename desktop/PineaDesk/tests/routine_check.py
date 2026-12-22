@@ -1,4 +1,5 @@
 """Board-only, explicit cooperative test. Runs only the verified benchmark menu."""
+
 from pathlib import Path
 import sys
 import time
@@ -40,7 +41,7 @@ class MenuTest:
         elapsed = time.monotonic() - self.began
         contact = ZERO
         assistant = self.pet.lens
-        if .18 < elapsed < 1.03:
+        if 0.18 < elapsed < 1.03:
             contact = (self.pet.x, self.pet.y, 1)
         elif assistant and assistant.active:
             state = assistant.local.phase if assistant.local else assistant.mode

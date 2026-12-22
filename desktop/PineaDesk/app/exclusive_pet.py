@@ -3,6 +3,7 @@
 Never opens input devices, obtains a VO frame, changes the FB mode or keeps
 screen images. An opaque pixel, another writer, or a new foreground wins.
 """
+
 from functools import lru_cache
 import mmap
 import os
@@ -31,39 +32,71 @@ STOP = False
 SETTINGS_SHA256 = "4bae71d87725e526a012115f49057b928436033c582d9d4d7da02ef5d8005161"
 # Keep the Go handoff narrower than an explicit launch from PineaDesk.
 # Never import or execute code from a client to obtain this list.
-GO_TARGETS = frozenset({
-    "benchmark", "imu_ahrs", "classifier", "find_blobs", "line_tracking",
-    "ocr", "human_pose", "face_landmarks", "mono_depth_estimation", "yolo11_seg",
-    "camera", "photos", "settings", "detector", "scan_qrcode", "face_tracking",
-    "hand_landmarks", "face_emotion", "gesture_classifier", "human_pose_classifier",
-    "tracker_counter", "yolo_obb",
-})
+GO_TARGETS = frozenset(
+    {
+        "benchmark",
+        "imu_ahrs",
+        "classifier",
+        "find_blobs",
+        "line_tracking",
+        "ocr",
+        "human_pose",
+        "face_landmarks",
+        "mono_depth_estimation",
+        "yolo11_seg",
+        "camera",
+        "photos",
+        "settings",
+        "detector",
+        "scan_qrcode",
+        "face_tracking",
+        "hand_landmarks",
+        "face_emotion",
+        "gesture_classifier",
+        "human_pose_classifier",
+        "tracker_counter",
+        "yolo_obb",
+    }
+)
 GESTURE_TARGETS = GO_TARGETS - {"camera", "photos", "settings", "scan_qrcode"}
 # Current sources first. The previous observer is still installed on the board.
 GESTURE_FILES = {
     "gesture_runner.py": ("3387b563f9a03743b1abe2245b3b84a19a4b6a7e67c1b6a913d37c8c26c8d414",),
-    "observe.py": ("8b93ad08994a055c0f8d4f27bdcb0cefaf2774b269835d673f5ccd6ade5f3f51",
-                   "7c7243a755aca38da43463150eb83058b90581a078feb4787cfac1d0b8c76140",
-                   "14eeca64e6dcf4e0b6b0a2c1e4ecdce2070c5cf10e922a6dee902ce7c625b3b4",),
+    "observe.py": (
+        "8b93ad08994a055c0f8d4f27bdcb0cefaf2774b269835d673f5ccd6ade5f3f51",
+        "7c7243a755aca38da43463150eb83058b90581a078feb4787cfac1d0b8c76140",
+        "14eeca64e6dcf4e0b6b0a2c1e4ecdce2070c5cf10e922a6dee902ce7c625b3b4",
+    ),
     "goal_operator.py": ("efb0347ffc34b59cf58c194b71957dd17b07ac5d511c61942ae5f5234bbba38f",),
     "gestures.py": ("93b752b695ba08902af06389ef29ab212a4d259e4af9dcd14925b7aeaa5c3f2f",),
 }
 
 
 def target_id(app, probe=False):
-    if not (isinstance(app, str) and 0 < len(app) <= 64 and app.isascii() and app[0].isalnum()
-            and app.replace("_", "").replace("-", "").isalnum()):
+    if not (
+        isinstance(app, str)
+        and 0 < len(app) <= 64
+        and app.isascii()
+        and app[0].isalnum()
+        and app.replace("_", "").replace("-", "").isalnum()
+    ):
         return False
     return (app != "pinea_desk" or probe) and app not in {
-        "basic", "launcher", "minicpm_go", "modelbest_update", "app_store"}
+        "basic",
+        "launcher",
+        "minicpm_go",
+        "modelbest_update",
+        "app_store",
+    }
 
 
 def enabled():
     state = _settings(UI / "pet.json")
     if state.get("exclusive") is not True or _number(state, "until", 0, 10**11) > time.time():
         return None
-    from buddy_cat import get_skin,NAMES
-    state["skin"]=get_skin(UI/"pet-skin.json",_number(state,"skin",0,len(NAMES)-1))
+    from buddy_cat import get_skin, NAMES
+
+    state["skin"] = get_skin(UI / "pet-skin.json", _number(state, "skin", 0, len(NAMES) - 1))
     return state
 
 
@@ -80,8 +113,11 @@ def _ticket_target(data):
         return None
     for entry in (app, "main.py", "main.sh"):
         expected = APPS / app / entry
-        if (path == expected.as_posix().encode() and expected.resolve() == expected
-                and expected.is_file()):
+        if (
+            path == expected.as_posix().encode()
+            and expected.resolve() == expected
+            and expected.is_file()
+        ):
             return app
     return None
 
@@ -90,9 +126,14 @@ def _ticket():
     fd = os.open(NEXT, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         info = os.fstat(fd)
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid or info.st_size > 512
-                or info.st_nlink != 1 or info.st_mode & 0o002
-                or (info.st_mode & 0o020 and info.st_gid)):
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid
+            or info.st_size > 512
+            or info.st_nlink != 1
+            or info.st_mode & 0o002
+            or (info.st_mode & 0o020 and info.st_gid)
+        ):
             return None
         ticket = os.read(fd, 513)
         if len(ticket) == info.st_size and _key(os.fstat(fd)) == _key(info):
@@ -109,9 +150,11 @@ def launch_go(index):
     if app not in GO_TARGETS or app not in index:
         return False
     from registry import list_apps
+
     expected = index[app]
     if expected["id"] != app or not any(
-            row["id"] == app and row["name"] == expected["name"] for row in list_apps()):
+        row["id"] == app and row["name"] == expected["name"] for row in list_apps()
+    ):
         return False
     # Recheck the ticket after registry I/O. The daemon owns the original file.
     return launch(app, via_go=True)
@@ -123,10 +166,17 @@ def launch(app, *, via_go=False):
         if not target_id(app) or not enabled() or _ticket() != app:
             return False
         import subprocess
+
         route = ["--go"] if via_go and app in GESTURE_TARGETS else []
-        subprocess.Popen([sys.executable, "-I", "-B", str(HERE / "exclusive_pet.py"),
-                          *route, "--follow", app], cwd="/", start_new_session=True, close_fds=True,
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(
+            [sys.executable, "-I", "-B", str(HERE / "exclusive_pet.py"), *route, "--follow", app],
+            cwd="/",
+            start_new_session=True,
+            close_fds=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         return True
     except (OSError, ValueError, RuntimeError):
         return False
@@ -147,22 +197,30 @@ def _contact_owner(proc):
 
 
 def _key(info):
-    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns,
-            info.st_uid, info.st_gid, info.st_mode)
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+        info.st_uid,
+        info.st_gid,
+        info.st_mode,
+    )
 
 
 @lru_cache(maxsize=1)
 def _pinned_settings(entry, key):
     """Allow just the known group-writable factory ELF, once per inode version."""
     import hashlib
+
     digest = hashlib.sha256()
     with entry.open("rb") as stream:
         if _key(os.fstat(stream.fileno())) != key:
             return False
         for chunk in iter(lambda: stream.read(65536), b""):
             digest.update(chunk)
-        return (_key(os.fstat(stream.fileno())) == key
-                and digest.hexdigest() == SETTINGS_SHA256)
+        return _key(os.fstat(stream.fileno())) == key and digest.hexdigest() == SETTINGS_SHA256
 
 
 def _trusted(entry, directory):
@@ -176,9 +234,12 @@ def _trusted(entry, directory):
         return False
     if not info.st_mode & 0o022:
         return True
-    return (entry == APPS / "settings" / "settings" and not info.st_gid
-            and stat.S_IMODE(info.st_mode) == 0o775
-            and _pinned_settings(entry, _key(info)))
+    return (
+        entry == APPS / "settings" / "settings"
+        and not info.st_gid
+        and stat.S_IMODE(info.st_mode) == 0o775
+        and _pinned_settings(entry, _key(info))
+    )
 
 
 def identity(pid, app, root=Path("/proc")):
@@ -188,14 +249,22 @@ def identity(pid, app, root=Path("/proc")):
         exe = Path(os.readlink(proc / "exe"))
         if exe == directory / app:
             entry = exe
-        elif exe.name.startswith("python") and exe.parent in (Path("/usr/bin"), Path("/usr/local/bin")):
+        elif exe.name.startswith("python") and exe.parent in (
+            Path("/usr/bin"),
+            Path("/usr/local/bin"),
+        ):
             entry = directory / "main.py"
             with (proc / "cmdline").open("rb") as stream:
                 parts = stream.read(384).split(b"\0")[1:7]
             while parts and parts[0] in (b"-I", b"-B", b"-u", b"-O", b"-E", b"-s"):
                 parts.pop(0)
-            if not parts or (parts[0] != os.fsencode(entry) and not (
-                    parts[0] in (b"main.py", b"./main.py") and os.readlink(proc / "cwd") == str(directory))):
+            if not parts or (
+                parts[0] != os.fsencode(entry)
+                and not (
+                    parts[0] in (b"main.py", b"./main.py")
+                    and os.readlink(proc / "cwd") == str(directory)
+                )
+            ):
                 return None
         else:
             return None
@@ -210,6 +279,7 @@ def identity(pid, app, root=Path("/proc")):
 def _gesture_service(proc, app):
     """Identify only our short-lived Go helper, never a second foreground app."""
     import hashlib
+
     directory = APPS / "minicpm_go"
     try:
         if app not in GESTURE_TARGETS or proc.stat().st_uid:
@@ -219,24 +289,36 @@ def _gesture_service(proc, app):
         if ["PPid:", "1"] not in status or ["Uid:", "0", "0", "0", "0"] not in status:
             return False
         memberships = (proc / "cgroup").read_text().splitlines()
-        if not any(line.split(":", 2)[1:] in (
+        if not any(
+            line.split(":", 2)[1:]
+            in (
                 ["", "/system.slice/minicpm-go-gesture.service"],
-                ["name=systemd", "/system.slice/minicpm-go-gesture.service"])
-                for line in memberships):
+                ["name=systemd", "/system.slice/minicpm-go-gesture.service"],
+            )
+            for line in memberships
+        ):
             return False
         if not os.path.samefile(proc / "exe", "/usr/local/bin/python3"):
             return False
         # Read just the fixed header written by background.start_gesture.
         # No coordinates or live contacts are needed for this check.
-        prefix = (b"/usr/local/bin/python3\0-I\0-B\0" + os.fsencode(directory / "gesture_runner.py")
-                  + b'\0{"target": "' + app.encode("ascii") + b'", "actions": [')
+        prefix = (
+            b"/usr/local/bin/python3\0-I\0-B\0"
+            + os.fsencode(directory / "gesture_runner.py")
+            + b'\0{"target": "'
+            + app.encode("ascii")
+            + b'", "actions": ['
+        )
         with (proc / "cmdline").open("rb", buffering=0) as stream:
             if stream.read(len(prefix)) != prefix:
                 return False
         for name, digests in GESTURE_FILES.items():
             entry = directory / name
-            if (not _trusted(entry, directory) or entry.stat().st_size > 65536
-                    or hashlib.sha256(entry.read_bytes()).hexdigest() not in digests):
+            if (
+                not _trusted(entry, directory)
+                or entry.stat().st_size > 65536
+                or hashlib.sha256(entry.read_bytes()).hexdigest() not in digests
+            ):
                 return False
         return (proc / "stat").read_text().rsplit(") ", 1)[1].split()[19] == born
     except (OSError, ValueError, RuntimeError, IndexError):
@@ -270,27 +352,32 @@ def present(app, token, full=False, *, via_go=False):
 def geometry(var, fix, status):
     """Exact board allowlist. No program here issues a framebuffer PUT ioctl."""
     rows = [row.split() for row in status.splitlines()]
-    return (sys.byteorder == "little" and len(var) >= 80 and len(fix) >= 52
-            and struct.unpack_from("<20I", var) == MODE
-            and fix[:16].split(b"\0", 1)[0].strip() == b"Virtual FB"
-            and struct.unpack_from("<I", fix, 24)[0] >= 2 * LENGTH
-            and struct.unpack_from("<I", fix, 48)[0] == STRIDE
-            and any(r[:6] == ["G", "0,0", "480x640", "AR24", "N", "N"] for r in rows))
+    return (
+        sys.byteorder == "little"
+        and len(var) >= 80
+        and len(fix) >= 52
+        and struct.unpack_from("<20I", var) == MODE
+        and fix[:16].split(b"\0", 1)[0].strip() == b"Virtual FB"
+        and struct.unpack_from("<I", fix, 24)[0] >= 2 * LENGTH
+        and struct.unpack_from("<I", fix, 48)[0] == STRIDE
+        and any(r[:6] == ["G", "0,0", "480x640", "AR24", "N", "N"] for r in rows)
+    )
 
 
 def compatible(fd):
     import fcntl
+
     var = fcntl.ioctl(fd, 0x4600, bytes(160))  # FBIOGET_VSCREENINFO
-    fix = fcntl.ioctl(fd, 0x4602, bytes(96))   # FBIOGET_FSCREENINFO (ARM64)
+    fix = fcntl.ioctl(fd, 0x4602, bytes(96))  # FBIOGET_FSCREENINFO (ARM64)
     return geometry(var, fix, DISPLAY.read_text())
 
 
 def _panel_flips_y():
     try:
-        lines=Path("/boot/board").read_text().splitlines()
-    except (OSError,UnicodeError):
+        lines = Path("/boot/board").read_text().splitlines()
+    except (OSError, UnicodeError):
         return False
-    return {"id=maixcam2","disp_flip=1","disp_mirror=0"} <= set(lines)
+    return {"id=maixcam2", "disp_flip=1", "disp_mirror=0"} <= set(lines)
 
 
 def artwork(settings, position):
@@ -300,20 +387,21 @@ def artwork(settings, position):
     x = 640 - 6 - size if right else 6
     y = max(121, min(369, _number(position, "y", 251, 479))) - size // 2
     from buddy_cat import NAMES
-    skin = _number(settings, "skin", 0, len(NAMES)-1)
+
+    skin = _number(settings, "skin", 0, len(NAMES) - 1)
     crown = _number(settings, "xp", 0, 10**11) >= 150
     pose = "rest" if _number(settings, "rest", 0, 10**11) > time.time() else "idle"
     # Match the calibrated AR24 control centre transform (window_surface.cpp).
     flipped = _panel_flips_y()
     frames = []
-    for phase in ((0,) if settings.get("quiet") is True or pose == "rest" else (0, 2)):
+    for phase in (0,) if settings.get("quiet") is True or pose == "rest" else (0, 2):
         result = {}
         for start, run in _sprite(skin, size, crown, right, pose, phase, 4):
             row, col = divmod(start // 4, 640)
             for i in range(0, len(run), 4):
-                r, g, b, _ = run[i:i + 4]
+                r, g, b, _ = run[i : i + 4]
                 # Landscape 640x480 to the portrait graphics layer.
-                pixel = (x + col + i // 4) * WIDTH + (y+row if flipped else 479-y-row)
+                pixel = (x + col + i // 4) * WIDTH + (y + row if flipped else 479 - y - row)
                 result[pixel] = (255 << 24) | (r << 16) | (g << 8) | b
         frames.append(result)
     return frames
@@ -325,6 +413,7 @@ class Busy(Exception):
 
 class Patch:
     """Preserve only previously transparent pixels in the sprite's footprint."""
+
     def __init__(self, words, frames):
         self.words = words
         self.saved = {}
@@ -335,7 +424,7 @@ class Patch:
             value = words[idx]
             # Display status reports AR24 (alpha byte 3), while the unusual
             # fb_var_screeninfo reports alpha byte 2. Require both to be clear.
-            if value & 0xffff0000:
+            if value & 0xFFFF0000:
                 raise Busy("Graphics cells not transparent")
             self.saved[idx] = value
 
@@ -386,7 +475,7 @@ def display(words, frames, allowed, seconds=None, report=None):
     if not allowed(True):
         raise Busy("Foreground unavailable")
     patch = Patch(words, frames)
-    time.sleep(.08)
+    time.sleep(0.08)
     if not allowed(True):
         raise Busy("Foreground changed")
     previous = -1
@@ -408,7 +497,7 @@ def display(words, frames, allowed, seconds=None, report=None):
                 previous = frame
                 if report:
                     report("draw", len(patch.written))
-            time.sleep(.12)
+            time.sleep(0.12)
     finally:
         count = patch.restore()
         if report:
@@ -423,11 +512,12 @@ def interrupted(*_):
 def run(app, seconds=None, *, via_go=False):
     probe = seconds is not None
     via_go = via_go and not probe and app in GESTURE_TARGETS
-    if not target_id(app, probe) or (probe and not .1 <= seconds <= 8):
+    if not target_id(app, probe) or (probe and not 0.1 <= seconds <= 8):
         raise ValueError("Invalid target or duration")
     if not probe and not enabled():
         return
     import fcntl
+
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, interrupted)
     # A private directory lock serializes probes and helpers without locking
@@ -445,7 +535,7 @@ def run(app, seconds=None, *, via_go=False):
                 break
             if time.monotonic() >= stop_at:
                 raise Busy("Foreground not verified")
-            time.sleep(.24)
+            time.sleep(0.24)
         else:
             return
         prefs = _settings(UI / "pet.json") if probe else enabled()
@@ -457,17 +547,24 @@ def run(app, seconds=None, *, via_go=False):
         fd = os.open(FB, os.O_CLOEXEC | os.O_RDWR | os.O_NOFOLLOW)
         try:
             st = os.fstat(fd)
-            if not stat.S_ISCHR(st.st_mode) or (os.major(st.st_rdev), os.minor(st.st_rdev)) != (29, 0):
+            if not stat.S_ISCHR(st.st_mode) or (os.major(st.st_rdev), os.minor(st.st_rdev)) != (
+                29,
+                0,
+            ):
                 raise Busy("Unexpected graphics device")
             while not compatible(fd):
                 if time.monotonic() >= stop_at or not present(app, token):
                     raise Busy("Unrecognized graphics mode")
-                time.sleep(.15)
+                time.sleep(0.15)
+
             def allowed(full):
-                return (present(app, token, full, via_go=via_go)
-                        and (not full or compatible(fd) and (probe or bool(enabled()))))
-            with mmap.mmap(fd, LENGTH, flags=mmap.MAP_SHARED,
-                           prot=mmap.PROT_READ | mmap.PROT_WRITE) as plane:
+                return present(app, token, full, via_go=via_go) and (
+                    not full or compatible(fd) and (probe or bool(enabled()))
+                )
+
+            with mmap.mmap(
+                fd, LENGTH, flags=mmap.MAP_SHARED, prot=mmap.PROT_READ | mmap.PROT_WRITE
+            ) as plane:
                 with memoryview(plane).cast("I") as words:
                     display(words, frames, allowed, seconds, print if probe else None)
         finally:
@@ -478,6 +575,7 @@ def run(app, seconds=None, *, via_go=False):
 
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--probe", metavar="APP")

@@ -1,4 +1,5 @@
 """Settings resume contract. Synthetic touch, native replies and backlight."""
+
 from collections import deque
 import ctypes as C
 from pathlib import Path
@@ -7,12 +8,13 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"app"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import pinea_runtime as rt
 
 
 class Replies:
     """The Settings ABI actions used by Display, Back and the shade shortcut."""
+
     def __init__(self):
         self.answers = []
 
@@ -44,9 +46,11 @@ class Replies:
 class Brightness(unittest.TestCase):
     def setUp(self):
         self.lib = Replies()
-        self.level = 50.
-        self.screen = NS(get_backlight=Mock(side_effect=lambda: self.level),
-                         set_backlight=Mock(side_effect=lambda n: setattr(self, "level", n)))
+        self.level = 50.0
+        self.screen = NS(
+            get_backlight=Mock(side_effect=lambda: self.level),
+            set_backlight=Mock(side_effect=lambda n: setattr(self, "level", n)),
+        )
         self.adapter = NS(request=Mock(return_value=("settings", "test")))
         for key, obj in (("_lib", self.lib), ("_driver", self.adapter)):
             stub = patch.object(rt, key, return_value=obj)
@@ -73,11 +77,13 @@ class Brightness(unittest.TestCase):
             p.dirty = False
             p._resume_display()
             self.assertFalse(p.dirty)
-            self.level = 77.
+            self.level = 77.0
             p._resume_display()
             self.assertTrue(p.dirty)
-            self.assertEqual(self.lib.answers, [b"brightness\n50", b"brightness\n60", b"brightness\n77"])
-            self.screen.set_backlight.assert_called_once_with(60.)
+            self.assertEqual(
+                self.lib.answers, [b"brightness\n50", b"brightness\n60", b"brightness\n77"]
+            )
+            self.screen.set_backlight.assert_called_once_with(60.0)
 
     def test_missing_display_is_nonfatal_and_can_recover(self):
         with rt.Application("settings", None) as p:
@@ -89,10 +95,12 @@ class Brightness(unittest.TestCase):
 
     def visit(self, name="settings", *, shortcut=False, changed=True):
         idle = (0, 0, False)
-        rows = deque([idle, (505 if name == "settings" else 250, 122, True), idle, *([idle]*12)])
+        rows = deque([idle, (505 if name == "settings" else 250, 122, True), idle, *([idle] * 12)])
         rows.extend([(535, 50, True), idle] if shortcut else [(320, 7, True), idle])
-        rows.extend([idle]*10 + [(306, 469, True), idle] + [idle]*14)
-        panel = NS(notified=False, moving=False, busy=False, prime=Mock(), bind=Mock(), back=lambda: False)
+        rows.extend([idle] * 10 + [(306, 469, True), idle] + [idle] * 14)
+        panel = NS(
+            notified=False, moving=False, busy=False, prime=Mock(), bind=Mock(), back=lambda: False
+        )
 
         def show():
             panel.notified = panel.busy = True
@@ -102,22 +110,38 @@ class Brightness(unittest.TestCase):
                 show()
             elif panel.notified and down and y == 469:
                 if changed:
-                    self.level = 85.
+                    self.level = 85.0
                 panel.notified = panel.busy = False
                 return True
             return panel.notified
 
         def frame(page):
             page.dirty = False
-            return bytes(640*480*3)
+            return bytes(640 * 480 * 3)
 
         panel.input, panel.open = contact, show
-        h = NS(controls=panel, ending=False, screen=self.screen, touch=NS(read=rows.popleft),
-               app=NS(need_exit=lambda: not rows, set_exit_flag=Mock()), reveal_page=Mock(),
-               bar=None, tile_center=Mock(), activity_tick=Mock(), standby=NS(maintain=Mock()),
-               buffer=None, output=Mock(), ui=NS(), return_page=Mock(), wait_desktop=Mock())
-        stubs = {"native_return": NS(NEXT=NS(exists=lambda: False)), "navigation": NS(edge=None),
-                 "PIL": NS(Image=NS(frombytes=Mock()))}
+        h = NS(
+            controls=panel,
+            ending=False,
+            screen=self.screen,
+            touch=NS(read=rows.popleft),
+            app=NS(need_exit=lambda: not rows, set_exit_flag=Mock()),
+            reveal_page=Mock(),
+            bar=None,
+            tile_center=Mock(),
+            activity_tick=Mock(),
+            standby=NS(maintain=Mock()),
+            buffer=None,
+            output=Mock(),
+            ui=NS(),
+            return_page=Mock(),
+            wait_desktop=Mock(),
+        )
+        stubs = {
+            "native_return": NS(NEXT=NS(exists=lambda: False)),
+            "navigation": NS(edge=None),
+            "PIL": NS(Image=NS(frombytes=Mock())),
+        }
         with patch.dict(sys.modules, stubs), patch.object(rt.Application, "frame", frame):
             rt.visit(h, Mock(), {"id": name})
         self.assertFalse(rows)
