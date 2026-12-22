@@ -156,12 +156,19 @@ if __name__ == "__main__":
         "profile": lambda: task("tools/profiling/footprint.py"),
     }
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=[*commands, "assets"])
+    parser.add_argument("command", choices=[*commands, "assets", "format"])
+    parser.add_argument(
+        "--write", action="store_true", help="Apply formatters to tracked source files"
+    )
     parser.add_argument(
         "--from-projects", type=Path, help="Only for assets, original flat directory"
     )
     args = parser.parse_args()
-    if args.command == "assets":
+    if args.write and args.command != "format":
+        parser.error("--write requires format")
+    if args.command == "format":
+        task("tools/quality/format_sources.py", *(["--write"] if args.write else []))
+    elif args.command == "assets":
         assets(args.from_projects)
         task("tools/build/assets.py", "--check", "--local-audio")
     elif args.from_projects:

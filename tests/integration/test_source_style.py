@@ -53,10 +53,23 @@ class SourceStyle(unittest.TestCase):
             self.assertFalse(style["valid_path"](PurePosixPath(name)))
         moved = {"agent/MiniCPM_Go/native/ui53": "agent/MiniCPM_Go/native/ui"}
         old, new = next(iter(moved.items()))
+        tracked = {new + "/main.rs"}
         resolve = style["lookup_path"]
-        self.assertEqual(resolve(old + "/main.rs", {}, moved), new + "/main.rs")
-        self.assertIsNone(resolve(old + "/not_a_module.rs", {}, moved))
-        self.assertIsNone(resolve(old + "/../Makefile", {}, moved))
+        self.assertEqual(resolve(old + "/main.rs", {}, moved, tracked), new + "/main.rs")
+        self.assertIsNone(resolve(old + "/not_a_module.rs", {}, moved, tracked))
+        self.assertIsNone(resolve(old + "/../Makefile", {}, moved, tracked))
+
+        self.assertIsNone(resolve(old + "/MAIN.rs", {}, moved, tracked))
+        self.assertIsNone(resolve(old + "/main.rs", {}, moved, set()))
+
+    def test_links_to_repository_sources(self):
+        links = style["documentation_links"]
+        doc = PurePosixPath("docs/work.md")
+        tracked = {"tools/run.py"}
+        text = "[local](../tools/run.py#main) [reference](../../reference/help.md) [remote](https://example.org/src.cpp)"
+        self.assertFalse(list(links(doc, text, tracked)))
+        for file in ("Run.py", "gone.md", "old.hpp"):
+            self.assertTrue(list(links(doc, f"[old](../tools/{file})", tracked)))
 
     def test_whitespace(self):
         check = style["issues"]

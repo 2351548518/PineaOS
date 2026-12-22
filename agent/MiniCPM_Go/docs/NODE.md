@@ -66,7 +66,7 @@ python -I -B tools/node_pack.py examples/duration demo-offline.node.json
 
 ## 兼容范围
 
-- [宿主](../app/node_host.mjs)加载 `@deepseek-ai/cordis` 4.2.1 的真实 Context 和 `@deepseek-ai/dsh-tools` 0.3.0-rc.2 的 ToolsService。插件可以使用 `ctx.plugin`、`ctx.provide`、`ctx.inject`、`ctx.on`、`ctx.effect` 和 `ctx.tools.register`。调用时等待依赖注入、异步消息和插件就绪，结束时触发会话释放和 Fiber 清理。包的 `pineacam.config` 可提供配置值。需要本机没有的宿主服务时，插件可能无法激活。
+- [宿主](../app/addons/node/node_host.mjs)加载 `@deepseek-ai/cordis` 4.2.1 的真实 Context 和 `@deepseek-ai/dsh-tools` 0.3.0-rc.2 的 ToolsService。插件可以使用 `ctx.plugin`、`ctx.provide`、`ctx.inject`、`ctx.on`、`ctx.effect` 和 `ctx.tools.register`。调用时等待依赖注入、异步消息和插件就绪，结束时触发会话释放和 Fiber 清理。包的 `pineacam.config` 可提供配置值。需要本机没有的宿主服务时，插件可能无法激活。
 - 使用 MIT [plugin-kit](../../../../reference/dsh-Go/sdk/plugin-kit/README.md) 的 `createTestHost` 实现 `ctx.dshGo` 的清单、面板、状态条、回合注记、动作、数据快照与延迟效果。参考了 [dsh-Go 桥接层](../../../../reference/dsh-Go/runtime/bridge/dsh-go-bridge/lib/index.js) 和 [插件示例](../../../../reference/dsh-Go/examples/plugins/README.md)。宿主只提供板端需要的本地服务，不提供完整 DSH Agent、RPC 或模型凭据。
 - 附带原项目的 toolbox、quick、usage、album、styles、workbench、files 七个 MIT 示例。源码与许可证保存在 [本地运行包](../app/node_bundle.zip)。在本地有 dsh-Go 仓库和 npm 缓存时，运行 `python -I -B tools/node_pack.py --bundle` 可以重建，缺缓存时可在命令后追加 `--fetch`。
 - 声明 `output.schema` 的工具走上游 `defineTool`、参数和输出校验。单参数工具可直接输入数值或字符串。多字段工具请填入 JSON 对象。为兼容 0.7，未声明输出结构的旧工具仍可执行，默认输入为 `{text: 输入文字}`，不进行上游类型校验。

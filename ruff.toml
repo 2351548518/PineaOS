@@ -5,3 +5,8 @@ quote-style = "preserve"
 line-ending = "lf"
 [lint]
 select = ["E9", "F63", "F7", "F82"]
+
+[lint.per-file-ignores]
+# Frozen adapter invokes the closure synchronously before del picture.
+# Its complete content is locked in tools/quality/format_inputs.toml.
+"apps/benchmark/app/benchmark_adapter.py" = ["F821"]

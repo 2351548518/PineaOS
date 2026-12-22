@@ -1,0 +1,155 @@
+# Exact bytes of generated files and byte-sensitive runtime / test inputs.
+# Do not refresh from the working tree. Review consumers before changing a digest.
+
+[generated]
+"eb025fdb9f726190ac4e7272ce8f12b30c6b41e1ed4b9cfdda3f31c9964dd833" = [
+  "agent/MiniCPM_Go/app/runtime/pinea_models.py",
+  "models/pinea_models.py",
+]
+"989ffb9ea35f2f469bff627189436693f397e315b9a8447b06a509493771e4e8" = [
+  "agent/MiniCPM_Go/native/agent/models/registry.hpp",
+]
+"fb99d56669e084df967905e49f9eefaf4d07432021a1ac8c0deab9f137b396e6" = [
+  "apps/settings/src/menu_masks.rs",
+]
+
+[pinned]
+"3387b563f9a03743b1abe2245b3b84a19a4b6a7e67c1b6a913d37c8c26c8d414" = [
+  "agent/MiniCPM_Go/app/automation/background/gesture_runner.py",
+]
+"93b752b695ba08902af06389ef29ab212a4d259e4af9dcd14925b7aeaa5c3f2f" = [
+  "agent/MiniCPM_Go/app/automation/screen/gestures.py",
+]
+"efb0347ffc34b59cf58c194b71957dd17b07ac5d511c61942ae5f5234bbba38f" = [
+  "agent/MiniCPM_Go/app/automation/screen/goal_operator.py",
+]
+"8b93ad08994a055c0f8d4f27bdcb0cefaf2774b269835d673f5ccd6ade5f3f51" = [
+  "agent/MiniCPM_Go/app/automation/screen/observe.py",
+]
+"e642f8da7caab155e3fb0b32a9f4770378ff5640e596feaff95b266d210a7b46" = [
+  "agent/MiniCPM_Go/app/main.py",
+]
+"7d124524ff2520b91f97c3c8e7e7b36379563e3b004bbdbf891f49fe8626a223" = [
+  "agent/MiniCPM_Go/tests/app_trials.py",
+]
+"38f90139f83b2497f62ab607577995fef7eef645a1e4c97c991ab698b1403d41" = [
+  "agent/MiniCPM_Go/tests/blind.py",
+]
+"390a5dc7ed5887ec2af8f381ce29bd3cd796bc935fff49a7054911142eb04bce" = [
+  "agent/MiniCPM_Go/tests/check_followup.py",
+]
+"4d15bb766df0ed56495a0bccff2e942c87d6a16baedc5bab52e22020a19bbc32" = [
+  "agent/MiniCPM_Go/tests/generalize.py",
+]
+"ab67696b999a2f16c35b905d043e0ad917dbc045eccf5e974dbbb7cfc2788109" = [
+  "agent/MiniCPM_Go/tests/holdback.py",
+]
+"7d82d9fe1ac9fd3b83727070d3095fa7e727c97de06637910159d42246e4e7d8" = [
+  "agent/MiniCPM_Go/tests/holdout_agent.py",
+]
+"e8db65ef21af1f88b9dc09834bf2e9e230ecf3d01ddcd306f187b3a15881171b" = [
+  "agent/MiniCPM_Go/tests/holdout_conditional.py",
+]
+"e251af0635abb230c46fce3554da71446cd4a339f442fe6b47bd3776ae529889" = [
+  "agent/MiniCPM_Go/tests/holdout_programs.py",
+]
+"a568b5af103db738395a80d4668a47d628e26f0aaa89ee6a4affc9e9bb589212" = [
+  "agent/MiniCPM_Go/tests/mixed.py",
+]
+"660c2590f19fa89f96bc0788d695446ef090ff356258fb5ee17f6e1deb9f1435" = [
+  "agent/MiniCPM_Go/tests/multimodal.py",
+]
+"f7e8567af6d120d963b1b7b25430111beb172bd0ac28c042c810b72c72fd9827" = [
+  "agent/MiniCPM_Go/tests/novel_agent.py",
+]
+"29d8386f32a4bf1d931dc019dd61328a93619c5ce2d26921d682d36764111041" = [
+  "agent/MiniCPM_Go/tests/novel_terminal.py",
+]
+"4376156a07f2297333e1a02d7f0a8ca114dc715af041fd0985e192b550eee752" = [
+  "agent/MiniCPM_Go/tests/repair.py",
+]
+"a68fcd37e70c236197a9aa85da1cb509da211632ea4e0ab8d254b1be412d6f81" = [
+  "agent/MiniCPM_Go/tests/repair_transfer.py",
+]
+"b839db60130adcb1d81ccaf40cd335f32d133b2da5f1e8c21d39cd16dc1fe830" = [
+  "agent/MiniCPM_Go/tests/transfer_agent.py",
+]
+"d905bb9042ae4c1f96a8fe8616548d62236b45b20815d6f290f533c732c9f996" = [
+  "agent/MiniCPM_Go/tests/transfer_shell.py",
+]
+"d465f8db04a48ffcc7e3f922cf47b7808090752a0a135c281d3d39ff2d288c5e" = [
+  "agent/MiniCPM_Go/tests/transfer_shell_programs.py",
+]
+"4993a9aa0190e4ca5d5b3dda222f4ea38dfd11b205f271c9aef1d2daa760bb88" = [
+  "agent/MiniCPM_Go/tests/transfer_ui.py",
+]
+"c4496ca109b08ffd15153e154f3ed37a38301632766476d173d996f3832c9075" = [
+  "agent/MiniCPM_Go/tests/unseen.py",
+]
+"72f2c1ab572a8662aa01658397948349a29e19e01e7b464d91737b9143ecde57" = [
+  "apps/app_store/app/main.py",
+  "apps/camera/app/main.py",
+  "apps/classifier/app/main.py",
+  "apps/detector/app/main.py",
+  "apps/find_blobs/app/main.py",
+  "apps/line_tracking/app/main.py",
+  "apps/photos/app/main.py",
+  "apps/settings/app/main.py",
+  "apps/thermal_camera/app/main.py",
+  "apps/tof_camera/app/main.py",
+]
+"883bc3bd9659f91ddabdaa4d78d3b22e92bd54fde56498bd78bad90e00971c0f" = [
+  "apps/benchmark/app/benchmark_adapter.py",
+]
+"1e452c5b11881d410a90bc2e780908c77b250d0876b50f7c1aaac2b6fd2484af" = [
+  "apps/benchmark/app/main.py",
+  "apps/desktop_monitor/app/main.py",
+  "apps/face_emotion/app/main.py",
+  "apps/face_landmarks/app/main.py",
+  "apps/face_recognizer/app/main.py",
+  "apps/face_tracking/app/main.py",
+  "apps/gesture_classifier/app/main.py",
+  "apps/hand_landmarks/app/main.py",
+  "apps/http_file_browser/app/main.py",
+  "apps/human_pose/app/main.py",
+  "apps/human_pose_classifier/app/main.py",
+  "apps/image_generation/app/main.py",
+  "apps/imu_ahrs/app/main.py",
+  "apps/local_chat/app/main.py",
+  "apps/local_vlm/app/main.py",
+  "apps/maixhub/app/main.py",
+  "apps/map_ocr_cam2/app/main.py",
+  "apps/map_omni_cam2/app/main.py",
+  "apps/map_vision_cam2/app/main.py",
+  "apps/map_voxcpm_cam2/app/main.py",
+  "apps/modelbest_update/app/main.py",
+  "apps/mono_depth_estimation/app/main.py",
+  "apps/mouse/app/main.py",
+  "apps/ocr/app/main.py",
+  "apps/picoclaw/app/main.py",
+  "apps/rtmp_live/app/main.py",
+  "apps/rtsp_stream/app/main.py",
+  "apps/scan_qrcode/app/main.py",
+  "apps/self_learn_classifier/app/main.py",
+  "apps/self_learn_tracker/app/main.py",
+  "apps/speech/app/main.py",
+  "apps/thermal160_camera/app/main.py",
+  "apps/thermal256_camera/app/main.py",
+  "apps/thermal256_night_vision/app/main.py",
+  "apps/tracker_counter/app/main.py",
+  "apps/usb_hand_ctrl/app/main.py",
+  "apps/usb_pose_mario/app/main.py",
+  "apps/webrtc_stream/app/main.py",
+  "apps/yolo11_seg/app/main.py",
+  "apps/yolo_obb/app/main.py",
+  "apps/yoloworld/app/main.py",
+]
+"1a9db6f1ab89d9f6e572b41afad3007f161ab26e483fcff687e007031598836e" = [
+  "apps/settings/app/settings_adapter.py",
+]
+"f93f9f0d29d81798b8df7044a99731535181360d258bc89f7cc9eace3d66cbe7" = [
+  "services/o5-board-status/board_status.py",
+]
+"1fdfb3d05dd1e0a35776785e2154b5fa2d6c96cf8172f5d87d53bf34a27be2be" = [
+  "system/kernel/tools/kernel_layout.c",
+]

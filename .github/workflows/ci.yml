@@ -12,6 +12,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare isolated formatting tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/format"
+          "$RUNNER_TEMP/format/bin/python" -m pip install -r tools/quality/requirements.txt
+          npm install --prefix "$RUNNER_TEMP/format" --no-audit --no-fund --ignore-scripts prettier@3.7.4
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+      - name: Check tracked sources and pinned inputs
+        env:
+          RUSTUP_TOOLCHAIN: "1.100.1"
+        run: |
+          export PATH="$RUNNER_TEMP/format/bin:$RUNNER_TEMP/format/node_modules/.bin:$PATH"
+          python3 -IB -X utf8 tools/pinea.py format
+          git diff --exit-code
+
   contracts:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

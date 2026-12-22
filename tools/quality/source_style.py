@@ -140,6 +140,22 @@ def native_includes(path, data, tracked):
             yield f"{path}: untracked or incorrectly cased include {name!r}"
 
 
+DOC_LINK = re.compile(r"\]\(([^#)\s]+)(?:#[^)]*)?\)")
+
+
+def documentation_links(path, text, tracked):
+    """Check repository-relative source links. Logs and adjacent reference repos are external."""
+    for href in DOC_LINK.findall(text):
+        if ":" in href or href.startswith("/"):
+            continue
+        target = posixpath.normpath(posixpath.join(path.parent.as_posix(), href))
+        if target.startswith("../"):
+            continue
+        suffix = PurePosixPath(target).suffix.lower()
+        if suffix in EXTENSIONS | {".md", ".toml"} and target not in tracked:
+            yield f"{path}: missing or incorrectly cased source link {href!r}"
+
+
 def unique_keys(items):
     output = {}
     for key, value in items:
@@ -217,7 +233,7 @@ def validate_names(names, tracked):
         current.add(new.casefold())
 
 
-def lookup_path(key, names, directories):
+def lookup_path(key, names, directories, tracked):
     """Resolve direct and intermediate paths without inventing missing files."""
     if key in names:
         return names[key]
@@ -226,7 +242,7 @@ def lookup_path(key, names, directories):
             return new
         if key.startswith(old + "/"):
             updated = new + key[len(old) :]
-            if ".." not in PurePosixPath(key).parts and (ROOT / updated).is_file():
+            if updated in tracked:
                 return updated
     return None
 
@@ -237,18 +253,18 @@ def main():
     args = parser.parse_args()
     index = tomllib.loads(NAMES.read_text(encoding="utf-8"))
     names, moved = index["renamed"], index["directories"]
-    if args.lookup:
-        key = PurePosixPath(args.lookup.replace("\\", "/")).as_posix()
-        result = lookup_path(key, names, moved)
-        if not result:
-            parser.error("no migration recorded for this exact repository path")
-        print(result)
-        return 0
     tracked = set(
         subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
         .decode("utf-8")
         .split("\0")[:-1]
     )
+    if args.lookup:
+        key = PurePosixPath(args.lookup.replace("\\", "/")).as_posix()
+        result = lookup_path(key, names, moved, tracked)
+        if not result:
+            parser.error("no migration recorded for this exact repository path")
+        print(result)
+        return 0
     errors = list(validate_names(names, tracked))
     seen = set()
     directories = {
@@ -263,23 +279,27 @@ def main():
             errors.append(f"{directory}: use ASCII directory names without release counters")
     if len({p.as_posix().casefold() for p in directories}) != len(directories):
         errors.append("case-insensitive directory collision")
+    all_paths = {p.as_posix().casefold() for p in directories}
     configs = 0
     for name in sorted(tracked):
         path = PurePosixPath(name)
+        if path.suffix == ".md":
+            errors.extend(documentation_links(path, (ROOT / path).read_text("utf-8"), tracked))
         if path.suffix in {".toml", ".json"}:
             try:
                 validate_config(path, ROOT.joinpath(path).read_bytes())
             except ValueError as error:
                 errors.append(f"{path}: {error}")
             configs += 1
+        if name.casefold() in all_paths:
+            errors.append(f"case-insensitive path collision: {name}")
+        all_paths.add(name.casefold())
         if not is_source(path):
             if not valid_path(path):
                 errors.append(
                     f"{path}: use portable descriptive filenames without release counters"
                 )
             continue
-        if name.casefold() in seen:
-            errors.append(f"case-insensitive collision: {name}")
         seen.add(name.casefold())
         data = ROOT.joinpath(path).read_bytes()
         errors.extend(f"{name}: {problem}" for problem in issues(path, data))

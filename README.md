@@ -35,6 +35,7 @@ python -IB -X utf8 tools/pinea.py arm64
 ~~~
 
 - `check` 核对已跟踪文件、Python 语法、应用目录和 Agent 能力表、SDK 依赖及服务入口。
+- `format` 按语言检查已跟踪的源码。请先按照[格式检查说明](CONTRIBUTING.md#格式检查)准备工具。需要批量整理时加 `--write`。
 - `test` 使用合成轨迹检查 Agent 判分与板况服务，只访问本地测试端点。
 - `arm64` 对 51 个应用、共享框架、Agent 和设备服务运行离线 Cargo 检查。它不链接板端驱动。
 
