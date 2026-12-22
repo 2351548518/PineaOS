@@ -1197,20 +1197,30 @@ class Host:
             self.overlay_tick()
         self.home_status()
 
-    def hosted(self,item):
-        if item["id"]!="scan_qrcode":return self._hosted(item)
+    def release_scanner_uart(self, client):
+        """Transfer the listener only to the scanner owning the foreground."""
+        if (client is not self.current or client.app_id != "scan_qrcode"
+                or self.ending or getattr(self, "uart_released", False)):
+            return False
         from maix import comm
         comm.rm_default_comm_listener()
-        self.uart_released=True
+        self.uart_released = True
+        return True
+
+    def hosted(self,item):
+        if item["id"]!="scan_qrcode":return self._hosted(item)
         try:return self._hosted(item)
         finally:
-            # Firmware 1.1.12 can crash on repeated re-registration. Keep
-            # scan_qrcode's real serial port and renew the renderer if needed.
-            if getattr(self,"uart_rebound",False):self.ending=True
-            if not self.ending:
-                self.uart_rebound=True
-                comm.add_default_comm_listener()
-                self.uart_released=False
+            # The child has been reaped. Firmware 1.1.12 allows only one
+            # re-registration per renderer. Local scans never spend it.
+            if getattr(self, "uart_released", False) and not self.ending:
+                if getattr(self, "uart_rebound", False):
+                    self.ending = True
+                else:
+                    from maix import comm
+                    self.uart_rebound = True
+                    comm.add_default_comm_listener()
+                    self.uart_released = False
 
     def _hosted(self,item):
         entered=self.switch_card is not None
@@ -1451,6 +1461,8 @@ class Host:
         try:
             with self.standby.take(item["id"]) as client:
                 self.current=client
+                if item["id"] == "scan_qrcode":
+                    client.request_uart = self.release_scanner_uart
                 if getattr(self.flow,"interactive51",False):
                     client.agent_ticket=self.flow.ticket()
                     client.agent_watch63=True

@@ -54,7 +54,7 @@
 | `map_voxcpm_cam2` | Python 托管 | 核验官方入口与共享 UI，登录流程不变。 |
 | `modelbest_update` | 兼容启动 | 系统更新涉及替换文件及重启，保留厂商流程。 |
 | `picoclaw` | 兼容启动 | 直接控制背光，且当前入口权限不符合托管要求。 |
-| `scan_qrcode` | Python 托管 | 托管期间让出默认串口监听。重复扫码可能需要重新启动桌面绘制进程。 |
+| `scan_qrcode` | 托管扫码 | 本地扫码保留桌面串口监听。仅在申请串口输出时让出监听，原厂兼容入口在启动前申请。多次实际使用串口可能需要更新绘制进程。 |
 | `speech` | 硬件受限 | 本机 1 GiB，原程序要求 4 GiB。可选用 Go 的云端能力。 |
 | `thermal160_camera` | Python 托管 | 限定本机签名、root 组和设备翻转参数，需 UART2。 |
 | `usb_hand_ctrl` | Python 托管 | 使用摄像头和 USB 输入。 |

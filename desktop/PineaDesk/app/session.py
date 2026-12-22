@@ -250,6 +250,8 @@ class Session:
         self.back_supported=False
         self.back_pending=False
         self.open_gallery=False
+        self.request_uart = None
+        self.uart_granted = False
         self.open_after=None
         self.flow=None
         self.leaving=False
@@ -382,6 +384,14 @@ class Session:
             response=b'Y' if self.stopping else b'K'
             self.sock.sendall(response)
             return True
+        elif op == b'UART?' and self.app_id == "scan_qrcode" and self.ready:
+            if self.stopping or self.detached or self.finished or self.back_pending:
+                response = b'X'
+            elif not self.uart_granted:
+                if self.request_uart is None or not self.request_uart(self):
+                    response = b'X'
+                else:
+                    self.uart_granted = True
         elif op==b'I':self.ready=True
         elif (op==b'V' and self.ready and not self.frames and not self.back_supported
                 and self.app_id in SDK_PAGES and self.app_id not in ("settings","photos")):

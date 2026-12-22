@@ -16,6 +16,27 @@ class ReturnToDesk(BaseException):
     """Stop without turning an outstanding press into an unintended release."""
 
 
+def _scanner_uart(comm, exchange, rust_page):
+    """Only the dedicated scanner process changes its own Maix binding."""
+    def request_port():
+        if exchange(b'UART?') != b'K':
+            raise ReturnToDesk()
+
+    if not rust_page:
+        # Original firmware may use the device directly during startup.
+        request_port()
+        return
+    constructor = getattr(comm, "CommProtocol", None)
+    if constructor is None:
+        return
+
+    def open_port(*args, **kwargs):
+        request_port()
+        return constructor(*args, **kwargs)
+
+    comm.CommProtocol = open_port
+
+
 def _thermal_flip():
     # MaixCAM2 SDK set_hmirror/set_vflip use absolute panel flags. Applying
     # these by reopening the host VO would extinguish the entire desktop.
@@ -268,6 +289,8 @@ def serve(name,link,frame):
     if not rust_page:sys.path.insert(0,str(target))
     sys.argv=[str(target/"main.py")]
     exchange(b'I')
+    if name == "scan_qrcode":
+        _scanner_uart(comm, exchange, rust_page)
     def entry():
         if rust_page:
             sys.path.insert(0,str(SDK_ROOT/"sdk"))
