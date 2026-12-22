@@ -58,7 +58,29 @@ def worker(path,fd,mem,parent):
         webrtc=NS(WebRTC=Media,WebRTCStreamType=NS(WEBRTC_STREAM_H264=3,WEBRTC_STREAM_H265=4),
                   WebRTCRCType=NS(WEBRTC_RC_CBR=5,WEBRTC_RC_VBR=6)),
         rtsp=NS(Rtsp=Media),rtmp=NS(Rtmp=Media))
+
+    # -I worker: no parent-process mock survives exec. Resolve the same
+    # pinned SDK module that Engine.start will import, before dispatch.
+    root=Path(path).resolve(strict=True).parents[1]
+    sdk=root/"sdk"
+    sys.path.insert(0,str(sdk))
+    from pinea_hal import device
+    require(Path(device.__file__).resolve(strict=True)==sdk/"pinea_device.py")
+    leases=[]
+    token=object()
+    def hold(*resources):
+        require(not leases and resources in (("camera",),("camera","microphone")))
+        leases.append(resources)
+        return token
+    def release(source):
+        require(source is token and len(leases)==1)
+        leases.append("returned")
+    device.acquire=hold
+    device.release=release
+
     adapter._worker(int(fd),int(mem),int(parent))
+    want=("camera","microphone") if "mic" in seen else ("camera",)
+    require(leases==[want,"returned"])
     if seen==["camera"]:require(adapter.MODE=="rtmp_live")
     else:require(seen==["active","stop"]+([] if adapter.MODE=="webrtc_stream" else ["mic"])+["camera","camera"])
 
@@ -77,7 +99,9 @@ def exercise(runtime,name):
         with runtime.Application(name) as ui:
             d=ui.adapter
             def draw():
-                ui.poll()
+                status=ui.poll()
+                if status and status[0]=="stream" and status[1] in ("error","timeout","invalid"):
+                    raise RuntimeError(name+" synthetic worker: "+status[1])
                 if ui.dirty:require(len(ui.frame())==921600)
                 require(not ui.errors)
             def until(done):
