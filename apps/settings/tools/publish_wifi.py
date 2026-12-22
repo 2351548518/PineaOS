@@ -71,10 +71,10 @@ def main(args):
     sys.path.insert(0, str(tools))
     if HERE.name in ("qa40","qa41"):
         import publish_status_bar as prior
-        settings_pin,desktop_pin="pins"+HERE.name[2:]+".json","pins39.json"
+        settings_pin,desktop_pin="pins"+HERE.name[2:]+".json","pins_status_bar.json"
     else:
         import publish_live_captions as prior
-        settings_pin,desktop_pin="pins37.json","pins36.json"
+        settings_pin,desktop_pin="pins37.json","pins_live_captions.json"
     r = prior.release
     prior.check()
     for folder in (HERE, tools, r.BACKUP, r.LIVE.parent):

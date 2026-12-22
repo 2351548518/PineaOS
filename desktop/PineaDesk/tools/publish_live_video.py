@@ -24,7 +24,7 @@ CHANGES[release.GO/"ambient_sensor.py"]=WORK/"go/ambient_sensor.py"
 def check(install=False):
     base.prior.board()
     for folder in (WORK,WORK/"app",WORK/"helpers",WORK/"native",HELPERS):release.secure(folder)
-    pins=json.loads(release.secure(Path(__file__).with_name("pins35.json")).read_bytes())
+    pins=json.loads(release.secure(Path(__file__).with_name("pins_live_video.json")).read_bytes())
     old,new=pins["old"],pins["new"]
     staged={release.slot(p):digest(release.secure(s)) for p,s in CHANGES.items()}
     current={release.slot(p):digest(release.secure(p)) if p.exists() else None for p in CHANGES}

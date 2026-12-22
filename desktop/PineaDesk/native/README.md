@@ -1,8 +1,8 @@
 # PineaDesk 原生前端和画面合成
 
-当前版本见[系统桌面与应用导航](../docs/SHELL-22.md)。[shell_gestures.rs](../gestures/shell_gestures.rs) 管理触摸与传感器的等待时间及手势方向。[layers.rs](../compositor/layers.rs) 一次合成应用、顶栏、宠物和状态条，保留降级路径。
+当前版本见[系统桌面与应用导航](../docs/system_navigation.md)。[shell_gestures.rs](../gestures/shell_gestures.rs) 管理触摸与传感器的等待时间及手势方向。[layers.rs](../compositor/layers.rs) 一次合成应用、顶栏、宠物和状态条，保留降级路径。
 
-见[构建、验证与回滚说明](../docs/CONTROL-21.md)。当前默认入口为 [session_manager.cpp](../launcher/session_manager.cpp) 和 [frontend.c](frontend.c)。[shade.rs](../control_center/shade.rs) 管理系统面板的手势归属和合成。完整仓库和旧版暂存工具的用法见[桌面源码分层](../README.md)。
+见[构建、验证与回滚说明](../docs/control_center_integration.md)。当前默认入口为 [session_manager.cpp](../launcher/session_manager.cpp) 和 [frontend.c](frontend.c)。[shade.rs](../control_center/shade.rs) 管理系统面板的手势归属和合成。完整仓库和旧版暂存工具的用法见[桌面源码分层](../README.md)。
 
 `libpineadesk_blit.so` 处理启动时图标向卡片展开、回桌面时的缩放与渐隐，以及左右翻页时的图标移动与底栏渐变。合成函数读入两张 640×480 同通道顺序的图像，输出一张同规格图。启动动画支持 RGB888，另两种动画也可输出 BGR888。Rust 部分没有文件或网络操作，不保存指针，不在堆上分配内存。前端链接的系统 libc 提供 `memcpy` 和 `memset`。
 

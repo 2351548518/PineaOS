@@ -14,12 +14,12 @@ def sha(path):
 
 def sources():
     """The standalone recovery kit keeps its original tools/, docs/ and tests/ layout."""
-    files={"README.md":RECOVERY/"docs/OFFLINE-27.md"}
+    files={"README.md":RECOVERY/"docs/offline_kit.md"}
     for base, names in (
         (RECOVERY, ("tools/check_recovery.py", "tools/restore_kernel.py", "tools/offline_recovery.sh",
-                    "docs/RECOVERY-27.md", "tests/test_restore_kernel.py")),
+                    "docs/card_recovery.md", "tests/test_restore_kernel.py")),
         (DESKTOP, ("native/event_loop.h", "tests/event_loop.c")),
-        (ROOT, ("tools/kernel_audit.py", "docs/KERNEL-27.md", "tools/kernel_fetch.py",
+        (ROOT, ("tools/kernel_audit.py", "docs/driver_compatibility.md", "tools/kernel_fetch.py",
                 "tools/kernel_sources.py", "tools/kernel_effective.py", "tools/kernel_jammy.py",
                 "tools/kernel_layout.c", "tools/kernel_native.sh", "tools/kernel_probe.py")),
     ):

@@ -8,7 +8,7 @@ AGENT_HEADERS = $(wildcard agent/*/*.hpp agent/models/media/*.hpp)
 .PHONY: all
 all: minicpm-go go-agent go-terminal goctl libgoaudio.so libgo_voice52.so go-plugin node-guard libobserve.so libpreview.so runner50
 
-libgo_voice52.so: voice52/bridge.cpp
+libgo_voice52.so: voice/bridge.cpp
 	$(CXX) $(CXXFLAGS) -O3 -fno-exceptions -fno-rtti -fPIC -shared -o $@ $< -Wl,-z,relro,-z,now -s
 
 runner50: agent/sandbox/runner.cpp

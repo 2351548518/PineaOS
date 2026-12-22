@@ -42,9 +42,9 @@ def check(install):
     for folder in (WORK,WORK/"app",WORK/"go",WORK/"worker",WORK/"PineaSDK/app",
                    WORK/"native",WORK/"helpers",SDK/"local_chat",SDK/"sdk",CONF.parent):
         release.secure(folder)
-    pins=json.loads(release.secure(Path(__file__).with_name("pins44.json")).read_bytes())
+    pins=json.loads(release.secure(Path(__file__).with_name("pins_audio_meter.json")).read_bytes())
     old,new=pins["old"],pins["new"]
-    prior=json.loads(release.secure(Path(__file__).with_name("pins43.json")).read_bytes())["new"]
+    prior=json.loads(release.secure(Path(__file__).with_name("pins_audio_route.json")).read_bytes())["new"]
     assert set(old)==set(new)==set(prior)|{"harness.py","schema.py","service-harness.py","service-schema.py",
                                           "chat_ui.py","worker.py","libgoaudio.so","live.py","duplex.py","panel.py","protocol.py"}
     assert all(old[k]==v for k,v in prior.items())

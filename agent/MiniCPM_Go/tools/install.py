@@ -176,7 +176,7 @@ def main():
                  "harness.py","schema.py","voice.wav","protocol.py","live.py","pinyin.txt","icon.png","app.yaml","console.py","media_diag.py","extensions.py","community.json","agents.py","agent_loop.py","observe.py","operator_scope.py","goal_operator.py","node_plugins.py","node_bundle.zip","node_host.mjs","duplex.py","main.py",
                  "headless54.py","bridge54.py","attachments57.py","workspace54.py","productivity54.py","addons54.py","agent_tools54.py","extension_tools54.py","companion54.py","lab54.py","companion54.rgbz"):
         put(ROOT/"app"/name,APP/name)
-    run(sys.executable,"-IB",str(ROOT/"native/agent/mcp51/setup.py"),"--sync")
+    run(sys.executable,"-IB",str(ROOT/"native/agent/mcp/setup.py"),"--sync")
     run(sys.executable,"-IB",str(ROOT/"tools/install_mcp.py"),"--sync")
     import py_compile
     for module in (ROOT/"app").glob("*.py"):

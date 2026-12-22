@@ -11,7 +11,7 @@
 | 找到相机、设置、相册等 51 个应用 | [应用索引](apps/README.md) |
 | 修改桌面、触控、控制中心或窗口管理 | [PineaDesk](desktop/PineaDesk/README.md) |
 | 调整绘制、输入法、视觉接口和应用 ABI | [PineaSDK](frameworks/PineaSDK/README.md) |
-| 开发对话、工具调用、记忆或语音交互 | [MiniCPM Go](agent/MiniCPM_Go/README.md) · [离线验收](agent/MiniCPM_Go/tools/offline70/README.md) |
+| 开发对话、工具调用、记忆或语音交互 | [MiniCPM Go](agent/MiniCPM_Go/README.md) · [离线验收](agent/MiniCPM_Go/tools/offline/README.md) |
 | 排查系统连接和状态服务 | [网络](services/PineaNetwork/README.md) · [蓝牙](services/PineaBluetooth/README.md) · [板况](services/o5-board-status/README.md) |
 | 查看平台、服务和测试边界 | [硬件配置](hardware/pineacam.toml) · [服务清单](system/units.toml) · [迁移说明](docs/MIGRATION.md) |
 

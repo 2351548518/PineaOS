@@ -8,4 +8,4 @@ if (ROOT/"app/runtime").is_dir():
     from tools.layout import activate
     activate(ROOT)
     # Retain v53-only regression fixtures outside the shipping app.
-    sys.path.insert(0,str(ROOT/"tests/fixtures/v53_ui"))
+    sys.path.insert(0,str(ROOT/"tests/fixtures/legacy_ui"))

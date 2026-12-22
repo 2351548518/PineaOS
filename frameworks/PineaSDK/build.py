@@ -113,7 +113,7 @@ HOST_DIR=project_path("PineaSDK")/"build/host59"
 def build_shared_host(test,output=None):
     # Single app bundles do not carry the host. Build it once per SDK release.
     import runpy
-    builder=runpy.run_path(str(BASE/"native59"/"build.py"))["build_host"]
+    builder=runpy.run_path(str(BASE/"native_host"/"build.py"))["build_host"]
     return builder(test,out=(output if output is not None else ROOT)/HOST_DIR)
 
 def build_apps(names,release=False,test=False,packages=False,*,output=None):

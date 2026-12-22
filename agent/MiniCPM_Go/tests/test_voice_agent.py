@@ -14,7 +14,7 @@ import harness
 import live
 # Handoff checks exercise the retained v53 frontend fixture. The shipping
 # Rust launcher has no Python handoff API, even when app/ is first on sys.path.
-from fixtures.v53_ui import main
+from fixtures.legacy_ui import main
 import panel
 import protocol
 import qa_voice

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from PIL import Image
 
-APP=Path(__file__).resolve().parents[1]/"tests/fixtures/v53_ui"
+APP=Path(__file__).resolve().parents[1]/"tests/fixtures/legacy_ui"
 sys.path.insert(0,str(APP))
 if os.name=="nt":os.environ.setdefault("GO_FONT",r"C:\Windows\Fonts\msyh.ttc")
 import harness,background

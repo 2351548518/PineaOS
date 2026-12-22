@@ -25,8 +25,8 @@ release.slot=slot
 
 def check(install):
     base.prior.board()
-    pins=json.loads(release.secure(Path(__file__).with_name("pins47.json")).read_bytes())
-    baseline=json.loads(release.secure(Path(__file__).with_name("pins46.json")).read_bytes())["new"]
+    pins=json.loads(release.secure(Path(__file__).with_name("pins_skills.json")).read_bytes())
+    baseline=json.loads(release.secure(Path(__file__).with_name("pins_foreground_chain.json")).read_bytes())["new"]
     old,new=pins["old"],pins["new"]
     assert old=={**baseline,**{slot(f):None for f in bundles}}
     assert not any(f.is_symlink() for f in CHANGES)

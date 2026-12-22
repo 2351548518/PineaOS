@@ -13,7 +13,7 @@ import unittest
 import zlib
 
 ROOT=Path(__file__).resolve().parents[1]
-MODULE=ROOT/"native/agent/mcp51"
+MODULE=ROOT/"native/agent/mcp"
 BUNDLE=ROOT/"app/addons/node/node_bundle.zip"
 NODE=shutil.which("node")
 

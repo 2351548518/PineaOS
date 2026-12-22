@@ -8,7 +8,7 @@ from publish_camera_adapter import APP,CHANGES,SO,release,pair,digest
 release.TAG="desktop29-"
 for name in ("desktop_ui.py","motion.py"):
     CHANGES[APP/name]=release.SRC/"app"/name
-PINS=Path(__file__).with_name("pins29.json")
+PINS=Path(__file__).with_name("pins_raster.json")
 def check(install=False):
     prior.board()
     pair.check()

@@ -10,4 +10,4 @@
 python -IB -X utf8 -m unittest discover -s system/recovery/tests
 ```
 
-详见[离线包说明](docs/OFFLINE-27.md)、[原始内核恢复](docs/RECOVERY-27.md)及[兼容性分析](../kernel/docs/KERNEL-27.md)。
+详见[离线包说明](docs/offline_kit.md)、[原始内核恢复](docs/card_recovery.md)及[兼容性分析](../kernel/docs/driver_compatibility.md)。

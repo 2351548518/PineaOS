@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 def load_entry():
-    tree=ast.parse((Path(__file__).resolve().parents[1]/"tests/fixtures/v53_ui/main.py").read_text(encoding="utf8"))
+    tree=ast.parse((Path(__file__).resolve().parents[1]/"tests/fixtures/legacy_ui/main.py").read_text(encoding="utf8"))
     tree.body=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="take_compat53"]
     ns={"os":os}
     exec(compile(tree,"take_compat53","exec"),ns)

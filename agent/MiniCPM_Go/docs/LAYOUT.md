@@ -10,9 +10,9 @@
 | `skills/<name>/` | 真实技能包。每包一份 `SKILL.md`，示例和补充文档放 `references/` |
 | `app/skills/` | 目录发现、导入、手动调用、启用快照、指令分页和本地参考资料 |
 | `app/memory/` | 当前会话的本地偏好、文档导入和显式共享 |
-| `native/ui53/` | 唯一的 Rust 前台。含路由、绘制、输入、语音控件、终端和本地游戏 |
+| `native/ui/` | 唯一的 Rust 前台。含路由、绘制、输入、语音控件、终端和本地游戏 |
 | `app/ui/` | 编译时拼音字典和历史 PTY 后端库。无窗口或页面 |
-| `tests/fixtures/v53_ui/` | 旧测试专用样本，仅在开发机回归，不发布 |
+| `tests/fixtures/legacy_ui/` | 旧测试专用样本，仅在开发机回归，不发布 |
 | `app/runtime/` | 工具路由、权限、上下文调度与存储。`agents/` 负责团队调度，`tools/` 定义接口和工作区操作 |
 | `app/voice/` | 实时会话、音频处理、参考音频和诊断 |
 | `app/automation/` | 连续操作与回执。`screen/` 管理屏幕观察、手势与操作范围，`background/` 管理后台进程 |
@@ -30,7 +30,7 @@
 | `native/agent/sandbox/` | 受限工作区、命令和脚本执行 |
 | `worker.py`、`terminal_worker.py` | 系统服务启动的模型任务与终端工作进程入口 |
 
-本模块的 [Cargo 工作区](../Cargo.toml) 包含前台、执行核心、调度和服务运行时。`go-runtime` 以静态库链接 `native/main.cpp`，`native/agent/main.cpp` 为独立工作进程入口。目录分层未变更板端协议。[离线验收说明](../tools/offline70/README.md) 包含交叉编译和无网络虚拟机的命令。
+本模块的 [Cargo 工作区](../Cargo.toml) 包含前台、执行核心、调度和服务运行时。`go-runtime` 以静态库链接 `native/main.cpp`，`native/agent/main.cpp` 为独立工作进程入口。目录分层未变更板端协议。[离线验收说明](../tools/offline/README.md) 包含交叉编译和无网络虚拟机的命令。
 
 仓库根目录的 `tools/build/models.py` 生成 `app/runtime/pinea_models.py` 和 `pinea_device.py`。完整安装会核验它们与共享来源一致，部署到板上应用目录及服务的 `app/` 目录。源码自检和导入测试可以在没有语音、宠物等私有资源的环境执行。完整发布、`check` 和 `flatten` 仍要求所有资源到位。
 
@@ -95,11 +95,11 @@ python -B tools/layout.py flatten build/release-check/app
 | 使用点 | 电脑端资源位置或处理方式 |
 | --- | --- |
 | 旧版首帧资源 | `app/startup.png`，位置不变 |
-| `native/ui53/keys.rs`、`tools/pinyin.py` | `app/ui/chat/pinyin.txt` |
+| `native/ui/keys.rs`、`tools/pinyin.py` | `app/ui/chat/pinyin.txt` |
 | `protocol.py` | `app/voice/voice.wav` |
 | `extensions.py` | `app/addons/community.json` |
 | `node_plugins.py`、`tools/node_pack.py` | `app/addons/node/node_bundle.zip` 与 `app/addons/node/node_host.mjs` |
-| `buddy_cat.py`、`tools/bake_cat.py`、PineaDesk 的 `tools/pets32/bake.py` | `app/companions/buddy_cat.py` 与 `app/companions/buddy_cat.rgbz`，两者需一起更新 |
+| `buddy_cat.py`、`tools/bake_cat.py`、PineaDesk 的 `tools/pet_assets/bake.py` | `app/companions/buddy_cat.py` 与 `app/companions/buddy_cat.rgbz`，两者需一起更新 |
 | `background.py` | 子进程依赖同目录的 `gesture_runner.py` 和 `background.py` |
 | `duplex.py`、`observe.py`、`pet_local.py` | 运行时分别从模块旁加载 `libgoaudio.so`、`libobserve.so`、`libpreview.so`，在板端构建、安装 |
 | `ambient_voice.py`、旧版感知发布脚本 | 依赖板端绝对路径或平铺的 `app/`，应在对应的板端暂存目录运行 |

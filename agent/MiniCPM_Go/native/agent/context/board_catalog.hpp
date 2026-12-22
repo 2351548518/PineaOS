@@ -90,7 +90,7 @@ inline std::string purpose(const std::string& id) {
 }
 
 // Hardware profile for this 1 GiB board. See pineacam-docs/README.md,
-// MiniCPM_Go/docs/{CPU-NPU-23,NPU-23}.md, PineaDesk/docs/MEMORY-320.md,
+// MiniCPM_Go/docs/{compute_and_display,vision_cost}.md, PineaDesk/docs/balanced_memory.md,
 // PineaBluetooth/README.md and the imu_ahrs, thermal and ToF adapters.
 // Live load, connectivity, permissions and peripheral presence may vary.
 inline std::string hardware() {

@@ -45,7 +45,7 @@
 ## 深入阅读
 
 - [聊天、语音、权限、手机操作与断线](DSH-APP.md)
-- [上游引擎、Android 补丁、文件与终端](REFERENCE-50.md)
+- [上游引擎、Android 补丁、文件与终端](agent_references.md)
 - [多后端、团队、通信和恢复](DSH-HOST.md)
 - [技能、记忆与插件](DSH-CONTEXT.md)
-- [MiniCPM Go 这一版的行为、真板测试和差距](AGENT-50.md)
+- [MiniCPM Go 这一版的行为、真板测试和差距](terminal_execution.md)

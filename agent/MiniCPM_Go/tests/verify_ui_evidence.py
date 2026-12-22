@@ -14,7 +14,7 @@ import re
 import sys
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent / "docs" / "qa53"
+OUT = HERE.parent / "docs" / "ui_acceptance"
 sys.path.insert(0, str(HERE))
 from qa_goals import BY_ID, CASES, Reject, _validate_view, score
 

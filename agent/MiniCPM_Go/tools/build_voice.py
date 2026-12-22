@@ -9,7 +9,7 @@ import tempfile
 
 
 ROOT=Path(__file__).resolve().parents[1]
-SRC=ROOT/"native/voice52/bridge.cpp"
+SRC=ROOT/"native/voice/bridge.cpp"
 OUT=ROOT/"build/voice52"
 CACHE=ROOT.parents[1]/"desktop/PineaDesk/native/.cross21"
 ZIG=CACHE/"ziglang/zig.exe"

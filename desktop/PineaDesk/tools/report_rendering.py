@@ -48,7 +48,7 @@ def audit():
     first,last=chain
     assert first["new"]==last["old"] and first["dest"]==last["previous"]
     assert len(first["old"])==len(last["new"])==30
-    pins=json.loads((ROOT/"tools/pins29.json").read_bytes())
+    pins=json.loads((ROOT/"tools/pins_raster.json").read_bytes())
     assert pins["old"]==last["old"] and pins["new"]==last["new"]
     graph=json.loads((dest/"before/tiles29-3cqo_mka/tiles.json").read_bytes())
     assert len(graph["old"])==len(graph["new"])==61

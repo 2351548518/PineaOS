@@ -248,7 +248,7 @@ class Handoff(unittest.TestCase):
 
     def test_voice_manual_handshake(self):
         import live
-        from fixtures.v53_ui import main
+        from fixtures.legacy_ui import main
         h.set_execution_mode(self.sid,"ask")
         result=h.Harness(self.sid,foreground=True).invoke("f","go_sequence",dict(utterance=LIGHT,plan=",".join(L)))
         self.assertEqual(result["state"],"review")

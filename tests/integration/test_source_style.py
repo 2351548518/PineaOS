@@ -22,6 +22,19 @@ class SourceStyle(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertFalse(style["valid_filename"](PurePosixPath(name)))
 
+    def test_non_source_and_intermediate_paths(self):
+        for name in ("system/config/95-pinea-speaker.conf", "docs/o5_video.md", "docs/network.md"):
+            self.assertTrue(style["valid_path"](PurePosixPath(name)))
+        for name in ("docs/QA67.md", "src/pins29.json", "docs/说明.md", "script47.bash",
+                     "docs/space name.txt", "config/v32.alpha.toml", "other/95-pinea-speaker.conf"):
+            self.assertFalse(style["valid_path"](PurePosixPath(name)))
+        moved = {"agent/MiniCPM_Go/native/ui53": "agent/MiniCPM_Go/native/ui"}
+        old, new = next(iter(moved.items()))
+        resolve = style["lookup_path"]
+        self.assertEqual(resolve(old + "/main.rs", {}, moved), new + "/main.rs")
+        self.assertIsNone(resolve(old + "/not_a_module.rs", {}, moved))
+        self.assertIsNone(resolve(old + "/../Makefile", {}, moved))
+
     def test_whitespace(self):
         check = style["issues"]
         self.assertFalse(list(check(PurePosixPath("Makefile"), b"all:\n\techo ok\n")))
@@ -51,10 +64,10 @@ class SourceStyle(unittest.TestCase):
     def test_directories_and_version_terms(self):
         valid = style["valid_directory"]
         for path in ("desktop/PineaDesk", "hardware/ax630c", "apps/yolo11_seg", "hardware/driver_i2c",
-                     "agent/MiniCPM_Go/native/ui53", "system/kernel/config/linux-4.19.125"):
+                     "agent/MiniCPM_Go/native/ui", "system/kernel/config/linux-4.19.125"):
             with self.subTest(path=path):
                 self.assertTrue(valid(PurePosixPath(path)))
-        for path in ("src/ui53", "src/目录", "drivers/new57", "tools/release_v3", "system/config/v2"):
+        for path in ("agent/MiniCPM_Go/native/ui53", "src/ui53", "src/目录", "drivers/new57", "tools/release_v3", "system/config/v2"):
             with self.subTest(path=path):
                 self.assertFalse(valid(PurePosixPath(path)))
 

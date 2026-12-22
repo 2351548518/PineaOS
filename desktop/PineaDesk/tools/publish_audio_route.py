@@ -24,9 +24,9 @@ def check(install):
     for folder in (WORK,WORK/"app",WORK/"go",WORK/"worker",WORK/"PineaSDK/app",
                    WORK/"native",WORK/"helpers",SDK/"local_chat",SDK/"sdk",CONF.parent):
         release.secure(folder)
-    pins=json.loads(release.secure(Path(__file__).with_name("pins43.json")).read_bytes())
+    pins=json.loads(release.secure(Path(__file__).with_name("pins_audio_route.json")).read_bytes())
     old,new=pins["old"],pins["new"]
-    prior=json.loads(release.secure(Path(__file__).with_name("pins42.json")).read_bytes())["new"]
+    prior=json.loads(release.secure(Path(__file__).with_name("pins_controls.json")).read_bytes())["new"]
     assert set(old)==set(new)==set(prior)|{"worker_adapter.py","pinea_runtime.py"}
     assert all(old[k]==v for k,v in prior.items())
     current={release.slot(p):digest(release.secure(p)) for p in CHANGES}

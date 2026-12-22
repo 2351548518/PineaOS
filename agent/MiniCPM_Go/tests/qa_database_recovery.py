@@ -1,5 +1,5 @@
 """Fresh private SQLite only, never the production DB. Never requests a reboot.
-Run as minicpm-go with -IB. See docs/RECOVERY-52.md.
+Run as minicpm-go with -IB. See docs/task_recovery.md.
 """
 from contextlib import closing
 import json

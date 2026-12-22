@@ -32,7 +32,7 @@ release.slot=slot
 def check(install=False):
     base.prior.board()
     for name in ("","app","go","native"):release.secure(WORK/name)
-    pins=json.loads(release.secure(Path(__file__).with_name("pins32.json")).read_bytes())
+    pins=json.loads(release.secure(Path(__file__).with_name("pins_pets.json")).read_bytes())
     old,new=pins["old"],pins["new"]
     staged={slot(p):digest(release.secure(s)) for p,s in CHANGES.items()}
     current={slot(p):digest(release.secure(p)) for p in CHANGES}

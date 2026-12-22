@@ -68,7 +68,7 @@ def sdk_sources(folder, *, staged=False):
         raise ValueError("Expected an ARM64 foreground harness")
     host=(folder if staged else folder.parent/"build"/"host59")/"libpinea_host59.so"
     if host.is_symlink() or not host.is_file():
-        raise ValueError("Build PineaSDK/native59/build.py before staging the SDK")
+        raise ValueError("Build PineaSDK/native_host/build.py before staging the SDK")
     raw=host.read_bytes()
     if (raw[:6]!=b"\x7fELF\x02\x01" or raw[16:20]!=b"\x03\x00\xb7\x00"
             or not all(b"ph_"+s+b"\0" in raw for s in

@@ -123,7 +123,7 @@ def main():
     out += ["","## 提交给智能体的测试要求","",
             "工单题的随机文件名统一写为 sample。追问后的答复单列在原指令后。","",*table("任务号","合成指令")]
     out.extend(line(r["job"],prompt(r)) for r in rows)
-    (ROOT/"docs"/"QA67-cases.md").write_text("\n".join(out)+"\n",encoding="utf8")
+    (ROOT/"docs"/"business_cases.md").write_text("\n".join(out)+"\n",encoding="utf8")
     print("验收分类",collections.Counter(r["outcome"] for r in rows))
 
 if __name__=="__main__":

@@ -23,7 +23,7 @@ SOURCE_INPUTS = (
     "tools/kernel_effective.py",
     "tools/kernel_layout.c",
     "tests/test_kernel.py",
-    "docs/KERNEL-29.md",
+    "docs/cross_compilation.md",
 )
 
 

@@ -9,7 +9,7 @@ import stat
 import subprocess
 import sys
 
-SRC=Path(__file__).resolve().parents[1]/"native/agent/mcp51"
+SRC=Path(__file__).resolve().parents[1]/"native/agent/mcp"
 DEST=Path("/opt/pineacam/mcp52")
 NODE=Path("/opt/pineacam/minicpm-go/node")
 UNITS=Path("/etc/systemd/system")

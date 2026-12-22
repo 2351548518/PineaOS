@@ -18,7 +18,7 @@ def main():
         verify(fd)
         token=idle()
         pid=token[0]
-        pins=json.loads((ROOT/"tools"/"pins33.json").read_bytes())
+        pins=json.loads((ROOT/"tools"/"pins_companion.json").read_bytes())
         assert hashlib.sha256(Path(f"/proc/{pid}/exe").read_bytes()).hexdigest()==pins["new"]["frontend21"]
         def safe():
             return (state()==f"{pid} home" and not PENDING.exists() and not BUSY.exists()

@@ -40,7 +40,7 @@ MEASURE=call("measure",{"text":"12#16#20"},4)
 
 def deployment():
     project=Path(__file__).resolve().parents[1]
-    spec=importlib.util.spec_from_file_location("mcp_stage",project/"native/agent/mcp51/setup.py")
+    spec=importlib.util.spec_from_file_location("mcp_stage",project/"native/agent/mcp/setup.py")
     stage=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(stage)
     return stage

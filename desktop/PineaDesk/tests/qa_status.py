@@ -11,7 +11,7 @@ QA=ROOT/"qa39"
 if not __debug__ or sys.argv[1:] not in (["--installed"],["--staged"]):
     raise SystemExit("Use --staged or --installed")
 live=sys.argv[1]=="--installed"
-pins=json.loads((ROOT/"tools"/"pins39.json").read_bytes())["new"]
+pins=json.loads((ROOT/"tools"/"pins_status_bar.json").read_bytes())["new"]
 app=Path("/maixapp/apps/pinea_desk") if live else QA/"app"
 state=Path("/run/pineadesk/state")
 if live:

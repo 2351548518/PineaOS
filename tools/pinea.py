@@ -90,7 +90,9 @@ def assets(source):
         if not git("check-ignore", "--no-index", "--", name).strip() or git("ls-files", "--", name):
             raise SystemExit(f"Local file is not excluded: {name}")
         if source:
-            old = source.joinpath(*Path(name).parts[1:])
+            # Flat project backups predate the UI fixture directory migration.
+            legacy = name.replace("/tests/fixtures/legacy_ui/", "/tests/fixtures/v53_ui/")
+            old = source.joinpath(*Path(legacy).parts[1:])
             if old.resolve() != old or not old.is_file():
                 raise SystemExit(f"Missing or linked input for {name}")
             if path.exists():

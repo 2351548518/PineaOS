@@ -47,9 +47,9 @@ def check(install):
     for folder in (WORK,WORK/"app",WORK/"go",WORK/"worker",WORK/"PineaSDK/app",
                    WORK/"native",WORK/"helpers",SDK/"local_chat",SDK/"sdk",CONF.parent):
         release.secure(folder)
-    pins=json.loads(release.secure(Path(__file__).with_name("pins46.json")).read_bytes())
+    pins=json.loads(release.secure(Path(__file__).with_name("pins_foreground_chain.json")).read_bytes())
     old,new=pins["old"],pins["new"]
-    prior=json.loads(release.secure(Path(__file__).with_name("pins45.json")).read_bytes())["new"]
+    prior=json.loads(release.secure(Path(__file__).with_name("pins_photo_actions.json")).read_bytes())["new"]
     assert set(old)==set(new)==set(prior)|{"app.yaml"}|{slot(f) for f in EXTRA}
     assert all(old[k]==v for k,v in prior.items())
     current={slot(p):(digest(release.secure(p)) if p.exists() else None) for p in CHANGES}

@@ -36,10 +36,10 @@ def build(test):
         env=os.environ.copy()
         if test:
             cases=runpy.run_path(str(ROOT/"tests/qa_goals.py"))["CASES"]
-            fixture=ROOT/"native/ui53/tests/goals.txt"
+            fixture=ROOT/"native/ui/tests/goals.txt"
             if fixture.read_text(encoding="utf8").splitlines()!=[row["goal"] for row in cases]:
                 raise ValueError("Stale frontend goal fixture, regenerate it from tests/qa_goals.py")
-        subprocess.run(cmd+[ROOT/"native/ui53/main.rs","-o",stage],check=True,env=env)
+        subprocess.run(cmd+[ROOT/"native/ui/main.rs","-o",stage],check=True,env=env)
         raw=stage.read_bytes()
         assert raw[:6]==b"\x7fELF\x02\x01" and raw[18:20]==b"\xb7\x00"
         assert b"libpython" not in raw and b"Py_Initialize" not in raw

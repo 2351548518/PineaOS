@@ -163,7 +163,7 @@ class Actions(unittest.TestCase):
 
     def test_foreground_handoff_waits_for_media_release_and_consumes_once(self):
         import live
-        from fixtures.v53_ui import main
+        from fixtures.legacy_ui import main
         mic=live.Live()
         mic.active=True
         mic._handoff=("5","camera",None,main.time.monotonic())
@@ -175,7 +175,7 @@ class Actions(unittest.TestCase):
 
     def test_permission_switch_revokes_unconsumed_handoff(self):
         import live
-        from fixtures.v53_ui import main
+        from fixtures.legacy_ui import main
         mic=live.Live()
         mic._handoff=("5","camera",None,main.time.monotonic())
         self.p.handle("execution-mode")
@@ -188,7 +188,7 @@ class Actions(unittest.TestCase):
 
     def test_voice_receipt_cannot_cross_workspaces_or_survive_time_limit(self):
         import live
-        from fixtures.v53_ui import main
+        from fixtures.legacy_ui import main
         mic=live.Live()
         for session,age in (("5",10),("7",0)):
             mic._handoff=("5","camera",None,main.time.monotonic()-age)

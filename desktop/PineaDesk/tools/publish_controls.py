@@ -52,7 +52,7 @@ def check(install=False):
         if folder.exists() or folder.is_symlink():release.secure(folder)
     base.prior.board()
     for folder in (WORK,WORK/"app",WORK/"helpers",WORK/"native",HELPERS):release.secure(folder)
-    pins=json.loads(release.secure(Path(__file__).with_name("pins42.json")).read_bytes())
+    pins=json.loads(release.secure(Path(__file__).with_name("pins_controls.json")).read_bytes())
     old,new=pins["old"],pins["new"]
     staged={release.slot(p):digest(release.secure(s)) for p,s in CHANGES.items()}
     current={release.slot(p):digest(release.secure(p)) if p.exists() else None for p in CHANGES}

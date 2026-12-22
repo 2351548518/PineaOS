@@ -47,7 +47,7 @@ class Trial:
         return self.route or (A,)
 
 
-# References: docs/pineacam-docs/README.md, PineaDesk/docs/SYSTEM-25.md,
+# References: docs/pineacam-docs/README.md, PineaDesk/docs/architecture_review.md,
 # PineaSDK/build/acceptance29/entries.json, individual Rust app READMEs and
 # PineaDesk/app/screen_operator.py. Neither runtime prompts nor model API results
 # supply reference answers. A slash in a reference denotes an accepted alias.

@@ -65,7 +65,7 @@ class Layout(unittest.TestCase):
             for src in sources:
                 if src.name!="libpinea_host59.so":
                     (stage/src.name).write_bytes(src.read_bytes())
-            with self.assertRaisesRegex(ValueError,"native59"):
+            with self.assertRaisesRegex(ValueError,"native_host"):
                 assemble.sdk_sources(stage,staged=True)
             host=stage/"libpinea_host59.so"
             host.write_bytes((stage/"libgo_harness.so").read_bytes())

@@ -10,7 +10,7 @@ import tempfile
 import threading
 import unittest
 
-MODULE=Path(__file__).resolve().parents[1]/"native"/"agent"/"mcp51"
+MODULE=Path(__file__).resolve().parents[1]/"native"/"agent"/"mcp"
 NODE=shutil.which("node")
 if not NODE and Path("/opt/pineacam/minicpm-go/node").exists():
     NODE="/opt/pineacam/minicpm-go/node"

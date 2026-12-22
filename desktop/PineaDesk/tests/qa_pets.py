@@ -29,7 +29,7 @@ def run():
         verify(fd)
         token=idle()
         pid=token[0]
-        pins=json.loads((ROOT/"tools"/"pins32.json").read_bytes())
+        pins=json.loads((ROOT/"tools"/"pins_pets.json").read_bytes())
         assert hashlib.sha256(Path(f"/proc/{pid}/exe").read_bytes()).hexdigest()==pins["new"]["frontend21"]
 
         def safe():

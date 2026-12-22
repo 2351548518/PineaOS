@@ -24,7 +24,7 @@ def test_production_tree_has_no_python_view():
     assert not OLD & {p.stem for p in files.values()}
     entry=ast.parse(files["main.py"].read_text("utf8"))
     assert not any(isinstance(x,(ast.FunctionDef,ast.ImportFrom,ast.Import,ast.ClassDef)) for x in ast.walk(entry))
-    rust="\n".join(p.read_text("utf8") for p in (ROOT/"native/ui53").rglob("*.rs"))
+    rust="\n".join(p.read_text("utf8") for p in (ROOT/"native/ui").rglob("*.rs"))
     for forbidden in ("GO_ENTER53","GO_DRAFT53","client.py","完整聊天","Key::Legacy","Effect::Legacy",".exec()"):
         assert forbidden not in rust
 

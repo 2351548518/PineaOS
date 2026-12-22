@@ -38,7 +38,7 @@ class AgentModules(unittest.TestCase):
 
     def test_rust_test_goals_match_the_public_fixtures(self):
         cases = runpy.run_path(str(ROOT / "tests/qa_goals.py"))["CASES"]
-        goals = ROOT / "native/ui53/tests/goals.txt"
+        goals = ROOT / "native/ui/tests/goals.txt"
         self.assertEqual(goals.read_text(encoding="utf8").splitlines(),
                          [case["goal"] for case in cases])
 

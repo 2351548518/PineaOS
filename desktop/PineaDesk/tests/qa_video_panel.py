@@ -14,7 +14,7 @@ def run():
     from buddy_io import BUSY,STATE,UI,read,MediaLease
     mode=UI/"buddy.json"
     skin=read(UI/"pet-skin.json")
-    expected=json.loads((ROOT/"tools"/"pins35.json").read_bytes())["new"]["frontend21"]
+    expected=json.loads((ROOT/"tools"/"pins_live_video.json").read_bytes())["new"]["frontend21"]
     with open(DEVICE,"r+b",buffering=0) as touch:
         fd=touch.fileno()
         verify(fd)

@@ -31,4 +31,4 @@
 
 从项目根目录执行 `python -B -m unittest discover -s tests` 可运行合成数据和临时目录测试。Windows 上模拟 POSIX 文件锁和已打开文件的替换。Rust 端测试覆盖页面路由、确认、长按、键盘和读取失败。
 
-真板测试范围和恢复步骤见[在线切换 Wi-Fi 验证](docs/WIFI-37.md)。
+真板测试范围和恢复步骤见[在线切换 Wi-Fi 验证](docs/network_switching.md)。
