@@ -181,7 +181,9 @@ class Foreground(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        # A runner's TEMP can use a junction or a Windows short path.
+        # The fixture must start with a canonical root, like /maixapp/apps.
+        self.root = Path(tmp.name).resolve(strict=True)
         for field, path in (("STATE", self.root), ("NEXT", self.root / "run_app.txt"),
                             ("APPS", self.root / "apps"), ("UI", self.root / "ui")):
             guard = patch.object(pet, field, path)
