@@ -1,0 +1,19 @@
+{
+  "name": "pineacam-duration",
+  "type": "module",
+  "main": "lib/index.js",
+  "version": "1.0.0",
+  "license": "MIT",
+  "dependencies": {
+    "pretty-ms": "9.3.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2"
+  },
+  "pineacam": {
+    "config": {
+      "digits": 2
+    }
+  }
+}

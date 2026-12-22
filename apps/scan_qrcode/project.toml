@@ -1,0 +1,18 @@
+[project]
+id = "scan_qrcode"
+label = "二维码扫描"
+name = "Scan QR Code"
+version = "1.0.0"
+status = "rust-replaced"
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/scan_qrcode"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 10
+bytes = 5300231

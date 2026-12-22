@@ -1,0 +1,14 @@
+{
+  "name": "get_board_status",
+  "description": "查询当前松果 CAM 开发板的真实状态。询问内存、剩余存储空间、开机运行时长或板子状态时调用。按用户问题简短回答，综合查询可直接朗读 summary。每次查询都重新调用。",
+  "url": "http://127.0.0.1:18765/board-status",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "foreground": true,
+  "background": false,
+  "timeoutSeconds": 4
+}

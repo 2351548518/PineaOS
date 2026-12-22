@@ -1,0 +1,45 @@
+[Unit]
+Description=MiniCPM Go workspace and voice tools
+After=local-fs.target
+
+[Service]
+Type=simple
+User=minicpm-go
+Group=minicpm-go
+WorkingDirectory=/var/lib/minicpm-go
+ExecStart=/opt/pineacam/minicpm-go/minicpm-go
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+UMask=0077
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/minicpm-go
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @module @reboot @swap @debug @raw-io @keyring
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/boot -/maixapp/modelbest -/run/pineadesk
+# Enforced on the shipping kernel. AS applies per process, NPROC per real UID.
+LimitAS=160M
+LimitNPROC=10
+LimitNOFILE=128
+LimitCORE=0
+# Also cap the service group on kernels with the memory and pids controllers.
+MemoryMax=80M
+TasksMax=10
+
+[Install]
+WantedBy=multi-user.target

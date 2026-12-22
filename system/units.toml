@@ -1,0 +1,12 @@
+# Source inventory only. This file does not enable services.
+[units]
+desktop = "desktop/PineaDesk/tools/session12.service"
+agent = "agent/MiniCPM_Go/minicpm-go.service"
+bluetooth = "services/PineaBluetooth/system/pinea-bt.service"
+headphones = "services/PineaBluetooth/system/pinea-bluealsa.service"
+network = "services/PineaNetwork/system/pinea-network.service"
+idle = "services/PineaNetwork/system/pinea-idle.service"
+status = "services/o5-board-status/pineacam-board-status.service"
+
+[historical]
+desktop_python = "desktop/PineaDesk/tools/pineadesk.service"

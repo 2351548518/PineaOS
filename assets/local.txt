@@ -1,0 +1,13 @@
+# Paths relative to the monorepo. Optional local files, never publish.
+agent/MiniCPM_Go/app/companions/buddy_cat.rgbz
+agent/MiniCPM_Go/app/runtime/companion54.rgbz
+agent/MiniCPM_Go/app/voice/voice.wav
+agent/MiniCPM_Go/app/addons/node/node_bundle.zip
+agent/MiniCPM_Go/tests/fixtures/v53_ui/buddy_cat.rgbz
+agent/MiniCPM_Go/tests/fixtures/colors57.mp4
+agent/MiniCPM_Go/samples/agent/red7.jpg
+agent/MiniCPM_Go/samples/agent/blue2.jpg
+agent/MiniCPM_Go/samples/agent/digit.pcm
+desktop/PineaDesk/app/buddy_cat.rgbz
+apps/gesture_classifier/src/gesture.weights
+apps/gesture_classifier/tests/gesture-cases.txt

@@ -1,0 +1,6 @@
+{
+  "format": "pineacam.lua.v1",
+  "name": "清单编号",
+  "description": "按 # 或换行拆分清单并逐项编号",
+  "code": "local rows = {}\nfor line in input:gmatch('[^#\\r\\n]+') do\n  local item = line:match('^%s*(.-)%s*$')\n  if item ~= '' then\n    rows[#rows + 1] = string.format('%02d. %s', #rows + 1, item)\n  end\nend\nif #rows == 0 then return '没有条目' end\nreturn table.concat(rows, '\\n')"
+}

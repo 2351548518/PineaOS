@@ -1,0 +1,42 @@
+[Unit]
+Description=PineaCam board status for O5 Harness
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/python3 -I -B -S /opt/pineacam/o5-board-status/board_status.py
+DynamicUser=yes
+User=pinea-status
+Group=pinea-status
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+InaccessiblePaths=-/maixapp -/var/lib/minicpm-go -/var/lib/minicpm-go-ui -/opt/pineacam/minicpm-go -/run/pineadesk
+RestrictAddressFamilies=AF_INET
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @keyring @setuid connect fork vfork clone clone3
+SystemCallErrorNumber=EPERM
+# The board has no memory/pids controllers. These are kernel rlimits.
+LimitAS=96M
+LimitNPROC=1
+LimitNOFILE=32
+LimitCORE=0
+LimitFSIZE=0
+StandardOutput=null
+StandardError=journal
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

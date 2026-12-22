@@ -1,0 +1,18 @@
+[Unit]
+Description=Pinea Bluetooth audio output
+After=bluetooth.service
+Requires=bluetooth.service
+[Service]
+Type=dbus
+BusName=org.bluealsa
+Environment=LD_LIBRARY_PATH=/opt/pineacam/bluetooth/lib
+ExecStart=/opt/pineacam/bluetooth/bluealsa -p a2dp-source
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX AF_BLUETOOTH
+[Install]
+WantedBy=multi-user.target

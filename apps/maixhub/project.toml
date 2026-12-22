@@ -1,0 +1,22 @@
+[project]
+id = "maixhub"
+label = "MaixHub 客户端"
+name = "MaixHub Client"
+version = "1.1.1"
+status = "rust-with-original"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/maixhub"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 36
+bytes = 243472
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/maixhub.zip"

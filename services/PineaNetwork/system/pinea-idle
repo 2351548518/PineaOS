@@ -1,0 +1,60 @@
+#!/bin/sh
+# A bounded boot pass. No daemon, no edits to network interface configuration.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mode=${1:---check}
+case "$mode" in --check|--apply|--restore) ;; *) exit 2 ;; esac
+wifi=/sys/module/aic8800_fdrv
+level="$wifi/parameters/aicwf_dbg_level"
+mark=/run/pinea-idle
+if [ "$(cat "$wifi/srcversion" 2>/dev/null)" = ADC02F8E17F3A96F6E3EDFD ]; then
+    case "$mode/$(cat "$level")" in
+        --check/1039) echo "Trace and debug enabled" ;;
+        --apply/1039)
+            # Preserve LOGERROR, LOGINFO and LOGFW, only clear LOGTRACE|LOGDEBUG.
+            touch "$mark/wifi"
+            printf '%s\n' 1027 >"$level"
+            test "$(cat "$level")" = 1027 ;;
+        --restore/1027)
+            if [ -f "$mark/wifi" ]; then printf '%s\n' 1039 >"$level"; fi ;;
+    esac
+fi
+
+unplugged() {
+    [ "$(cat /sys/class/net/eth0/carrier 2>/dev/null)" = 0 ] &&
+    status=$(ip -o -4 address show dev eth0) && [ -z "$status" ] &&
+    routes=$(ip -4 route show table all dev eth0) && [ -z "$routes" ]
+}
+# The board's ifplugd hook owns DHCP on cable insert. Only stop the orphaned
+# initial DHCP loop, never an address renewal or another interface's client.
+guard() {
+    unplugged &&
+    systemctl is-active --quiet ifplugd.service &&
+    [ "$(cat /sys/fs/cgroup/system.slice/ifplugd.service/cgroup.procs)" = "$plug" ] &&
+    [ "$(readlink /proc/"$plug"/exe)" = /usr/sbin/ifplugd ] &&
+    [ "$(tr '\0' ' ' </proc/"$plug"/cmdline)" = "/usr/sbin/ifplugd -i eth0 -q -f -u0 -d0 -w -I " ] &&
+    [ "$(cat /sys/fs/cgroup/system.slice/ifup@eth0.service/cgroup.procs)" = "$client" ] &&
+    [ "$(readlink /proc/"$client"/exe)" = /usr/sbin/dhclient ] &&
+    [ "$(tr '\0' ' ' </proc/"$client"/cmdline)" = "/sbin/dhclient -1 -4 -v -i -pf /run/dhclient.eth0.pid -lf /var/lib/dhcp/dhclient.eth0.leases -I -df /var/lib/dhcp/dhclient6.eth0.leases eth0 " ] &&
+    unplugged
+}
+if [ "$mode" = --restore ]; then
+    # Restore the original retry behavior only if this boot's idle pass ran.
+    if [ -f "$mark/eth0" ] && unplugged && ! pgrep -f '^/[^ ]*/dhclient .* eth0$' >/dev/null; then
+        systemd-run -q --unit=pinea-eth0-restore --collect -p Type=simple \
+            /sbin/dhclient -d -1 -4 -v -i -pf /run/dhclient.eth0.pid -lf /var/lib/dhcp/dhclient.eth0.leases -I -df /var/lib/dhcp/dhclient6.eth0.leases eth0
+    fi
+    exit 0
+fi
+[ -s /run/dhclient.eth0.pid ] && [ -s /run/ifplugd.eth0.pid ] || exit 0
+read -r plug </run/ifplugd.eth0.pid || exit 0
+read -r client </run/dhclient.eth0.pid || exit 0
+case "$client$plug" in ''|*[!0-9]*) exit 0 ;; esac
+echo 'b364462dbd55095c699d2fc5fe40344cdc6b0d76b5b2bfa70481def4f8662dc6  /etc/ifplugd/action.d/ifupdown' | sha256sum --check --status || exit 0
+guard || exit 0
+sleep 1
+guard || exit 0
+if [ "$mode" = --check ]; then echo "Unplugged boot DHCP eligible";exit 0; fi
+# A cable-triggered client belongs to ifplugd and is never in this group.
+systemctl kill --signal=TERM ifup@eth0.service
+touch "$mark/eth0"

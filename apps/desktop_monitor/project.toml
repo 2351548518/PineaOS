@@ -1,0 +1,22 @@
+[project]
+id = "desktop_monitor"
+label = "桌面监视器"
+name = "Desktop Monitor"
+version = "1.0.5"
+status = "rust-replaced"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/desktop_monitor"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 24
+bytes = 307195
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/desktop_monitor.zip"

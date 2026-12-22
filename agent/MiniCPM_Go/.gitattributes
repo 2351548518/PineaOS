@@ -1,0 +1,4 @@
+*.png binary
+*.rgbz binary
+*.wav binary
+app/ui/chat/pinyin.txt -text

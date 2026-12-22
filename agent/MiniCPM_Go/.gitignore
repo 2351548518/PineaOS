@@ -1,0 +1,12 @@
+build/
+__pycache__/
+*.pyc
+*.db*
+*.key
+.env
+.local/
+local-only/
+*.apk
+*.log
+.playwright-cli/
+*.wav

@@ -1,0 +1,32 @@
+[Unit]
+Description=Pinea local uplink and MAP reachability
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/pinea-network
+DynamicUser=yes
+RuntimeDirectory=pinea-network
+RuntimeDirectoryMode=0755
+UMask=0022
+Restart=on-failure
+RestartSec=5
+Nice=8
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateDevices=yes
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+InaccessiblePaths=-/var/lib/minicpm-go -/maixapp -/boot
+LimitNOFILE=48
+
+[Install]
+WantedBy=multi-user.target

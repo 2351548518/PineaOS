@@ -1,0 +1,24 @@
+[project]
+id = "find_blobs"
+label = "色块检测"
+description = "本地 LAB 取色、阈值调节、二值预览与区域检测"
+name = "Find blobs"
+version = "1.0.1"
+status = "rust-replaced"
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/find_blobs.zip"
+adapters = ["app/color_adapter.py"]
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/find_blobs"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 8
+bytes = 10736111

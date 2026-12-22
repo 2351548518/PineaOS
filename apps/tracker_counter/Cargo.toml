@@ -1,0 +1,10 @@
+[package]
+name = "pinea-tracker-counter"
+version = "0.16.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pinea-sdk = { path = "../../frameworks/PineaSDK" }

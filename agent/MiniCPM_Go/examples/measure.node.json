@@ -1,0 +1,7 @@
+{
+  "format": "pineacam.node.v1",
+  "files": {
+    "package.json": "{\"name\":\"pineacam-measure\",\"version\":\"1.0.0\",\"type\":\"module\",\"main\":\"lib/index.js\"}",
+    "lib/index.js": "import {defineTool} from '@deepseek-ai/dsh-tools'\n\nexport const name = 'pineacam-measure'\nexport const inject = ['tools']\nexport function apply(ctx) {\n  ctx.tools.register(defineTool({\n    name: 'measure',\n    description: '计算传感器读数',\n    parameters: {text:{type:'string',required:true}},\n    execute({text}) {\n      const raw = text.trim().split(/[,，#\\s]+/)\n      const numbers = raw.map(Number)\n      if (raw.some(v => !v) || !numbers.every(Number.isFinite))\n        return '请用 # 分隔多个数值，如 12#16#20'\n      const n = numbers.length\n      const average = numbers.reduce((x,y)=>x+y, 0)/n\n      return ['# 测量摘要','', '- 样本数 '+n, '- 最小值 '+Math.min(...numbers),\n        '- 最大值 '+Math.max(...numbers), '- 平均值 '+average.toFixed(2)].join('\\n')\n    }\n  }))\n}\n"
+  }
+}

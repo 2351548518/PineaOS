@@ -1,0 +1,22 @@
+[project]
+id = "webrtc_stream"
+label = "WebRTC 推流"
+name = "WebRTC Stream"
+version = "1.0.0"
+status = "rust-with-original"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/webrtc_stream"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 11
+bytes = 800542
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/webrtc_stream.zip"

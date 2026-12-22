@@ -1,0 +1,18 @@
+[Unit]
+Description=Pinea Bluetooth pairing and short messages
+Requires=pinea-bt.socket
+After=bluetooth.service dbus.service
+Wants=bluetooth.service
+[Service]
+Type=simple
+ExecStart=/opt/pineacam/bluetooth/pinea-bt
+ExecStopPost=/usr/bin/rm -f /run/pinea-bt/route.conf /run/pinea-bt/clip /run/pinea-bt/clip.tmp
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/run/pinea-bt
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+LimitCORE=0
+UMask=0022

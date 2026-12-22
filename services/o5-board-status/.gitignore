@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+*.bak
+o5_config.json
+.env

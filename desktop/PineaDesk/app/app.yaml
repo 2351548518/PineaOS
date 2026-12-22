@@ -1,0 +1,42 @@
+id: pinea_desk
+name: PineaDesk
+name[zh]: 松果桌面
+version: 0.15.0
+author: PineaDesk
+desc: Resident home for PineaCam
+desc[zh]: 常驻显示与应用切换
+icon: icon.png
+files:
+  - main.py
+  - activity_worker.py
+  - system_pages.py
+  - overview.py
+  - preferences.py
+  - system_bar.py
+  - navigation.py
+  - exclusive_flag.py
+  - buddy.py
+  - buddy_cat.py
+  - buddy_cat.rgbz
+  - buddy_io.py
+  - buddy_ui.py
+  - native_return.py
+  - settings_surface.py
+  - libsettings_vo.so
+  - settings_prepare
+  - camera_surface.py
+  - libcamera_vo.so
+  - camera_prepare
+  - client.py
+  - desktop_ui.py
+  - registry.py
+  - session.py
+  - motion.py
+  - pacing.py
+  - lens.py
+  - routine.py
+  - exclusive_pet.py
+  - overlay.py
+  - app.yaml
+  - icon.png
+  - startup.png

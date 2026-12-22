@@ -1,0 +1,22 @@
+[project]
+id = "http_file_browser"
+label = "HTTP 文件浏览器"
+name = "HTTP File Browser"
+version = "1.1.7"
+status = "rust-replaced"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/http_file_browser"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 9
+bytes = 95465
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/http_file_browser.zip"

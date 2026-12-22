@@ -1,0 +1,18 @@
+[project]
+id = "self_learn_tracker"
+label = "自学习跟踪"
+name = "Self Learn Tracker"
+version = "1.1.0"
+status = "rust-replaced"
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/self_learn_tracker"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 4
+bytes = 9282

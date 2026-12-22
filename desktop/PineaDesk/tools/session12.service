@@ -1,0 +1,24 @@
+[Unit]
+Description=PineaDesk system display session
+After=local-fs.target network.target rc-local.service pineacam-boot.service
+Before=maixvision-server.service
+StartLimitIntervalSec=60
+StartLimitBurst=6
+
+[Service]
+Type=exec
+ExecStart=/usr/local/libexec/pineadesk/pineadesk-session
+Restart=always
+RestartSec=1
+KillMode=mixed
+TimeoutStopSec=10
+Environment=LANG=C.UTF-8
+Environment=LD_LIBRARY_PATH=/usr/local/lib:/usr/lib:/opt/lib:/opt/usr/lib:/soc/lib
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+StandardOutput=null
+StandardError=null
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target
+Alias=launcher.service

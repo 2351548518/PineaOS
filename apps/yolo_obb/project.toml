@@ -1,0 +1,15 @@
+[project]
+id = "yolo_obb"
+label = "旋转目标检测"
+status = "rust-replaced"
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+model = "yolo11n_obb.mud"
+
+[backup]
+snapshot = "pre-rust-016"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+directory = "maixapp/apps/yolo_obb"

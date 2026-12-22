@@ -1,0 +1,18 @@
+[project]
+id = "yoloworld"
+label = "YOLO-World 检测"
+name = "YOLO-World"
+version = "1.0.2"
+status = "rust-with-original"
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/yoloworld"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 6
+bytes = 747309

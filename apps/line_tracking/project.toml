@@ -1,0 +1,24 @@
+[project]
+id = "line_tracking"
+label = "巡线"
+description = "LAB 取色、直线回归、角度和方向显示"
+name = "Line tracking"
+version = "1.0.0"
+status = "rust-replaced"
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/line_tracking.zip"
+adapters = ["app/color_adapter.py"]
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/line_tracking"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 9
+bytes = 11021182

@@ -1,0 +1,66 @@
+id: minicpm_go
+name: MiniCPM Go
+name[zh]: MiniCPM Go
+version: 0.14.0
+author: PineaOS contributors
+icon: icon.png
+desc: Voice-first MiniCPM workspace
+desc[zh]: 松果语音、任务、会话与文件
+files:
+  - main.py
+  - go-ui53
+  - headless54.py
+  - bridge54.py
+  - attachments57.py
+  - workspace54.py
+  - productivity54.py
+  - addons54.py
+  - agent_tools54.py
+  - extension_tools54.py
+  - companion54.py
+  - lab54.py
+  - companion54.rgbz
+  - startup.png
+  - agents.py
+  - agent_loop.py
+  - node_plugins.py
+  - node_host.mjs
+  - node_bundle.zip
+  - observe.py
+  - operator_scope.py
+  - goal_operator.py
+  - libobserve.so
+  - duplex.py
+  - libgoaudio.so
+  - console.py
+  - media_diag.py
+  - extensions.py
+  - community.json
+  - productivity.py
+  - background.py
+  - gesture_runner.py
+  - gestures.py
+  - buddy_cat.py
+  - buddy_cat.rgbz
+  - ambient_sensor.py
+  - pet_peek.py
+  - pet_local.py
+  - pet_world.py
+  - pet_vision.py
+  - libpreview.so
+  - pinyin.txt
+  - harness.py
+  - sequence.py
+  - run_receipt.py
+  - workspace_run.py
+  - agent_context.py
+  - agent_store.py
+  - agent_memory.py
+  - agent_skills.py
+  - skill_packages.py
+  - schema.py
+  - protocol.py
+  - live.py
+  - voice.wav
+  - app.yaml
+  - icon.png

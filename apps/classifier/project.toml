@@ -1,0 +1,24 @@
+[project]
+id = "classifier"
+label = "图像分类"
+description = "MobileNetV2 本地分类、置信度与逐帧性能统计"
+name = "AI Classifier"
+version = "1.0.1"
+status = "rust-replaced"
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/classifier.zip"
+adapters = ["app/object_adapter.py"]
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/classifier"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 1668
+bytes = 86781488

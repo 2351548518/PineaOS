@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "sessions": ["*"],
+  "packages": [
+    {
+      "package": "pineacam-duration",
+      "archive": "duration.node.json",
+      "sha256": "b1bceb676c963dfc59a068656be4364580d9ac789e1132d2b9e7c1cb2e2fa8c2",
+      "tools": [{"name":"duration", "description":"用本机插件将整数毫秒数换算为可读时长。", "keywords":["duration","毫秒","时长换算"]}]
+    },
+    {
+      "package": "pineacam-measure",
+      "archive": "measure.node.json",
+      "sha256": "540289313a69ba74160b315f039496e2a14378499d7dec6dd47407b6755c60f6",
+      "tools": [{"name":"measure", "description":"本机插件统计一组读数的平均值、最大最小值和样本数。text 是以 # 分隔的数值字符串。", "keywords":["measure","测量摘要","传感器读数","测量读数"]}]
+    }
+  ]
+}

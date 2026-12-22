@@ -1,0 +1,14 @@
+title = "PineaOS source review"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exact literals from redaction tests, header checksums and cache invalidation"
+regexTarget = "line"
+regexes = [
+  '''^\s*"(?:ax_vo|ax_sys|ax_ivps|ax_gzipd)_api\.h":\s*"[a-f0-9]{64}",?\s*$''',
+  '''^\s*self\.(?:stamp_key=self\.stamp_rows|access=self\.pic|key=self\.anchor|key=self\.destination)=None\s*$''',
+  '''^\s*if\(strlen\(key\)!=64 \|\| strspn\(key,"0123456789abcdef"\)!=64\)return 0;\s*$''',
+  '''^\s*item=self\.x\.create\("example","Token=ABCDEF01234567"\)\s*$''',
+  '''^\s*dict\(kind="user",text="[^"]{0,8}token=abcdef123456 Bearer abcdefghijklmnop /home/user/a",ts="1"\)\]\s*$'''
+]

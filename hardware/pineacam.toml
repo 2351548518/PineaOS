@@ -1,0 +1,8 @@
+# Profile matched by the current SDK and MiniCPM Go board catalog.
+[board]
+name = "PineaCAM"
+soc = "AX630C"
+memory_mib = 1024
+target = "aarch64-unknown-linux-gnu"
+sdk_abi = 16
+screen = [640, 480]

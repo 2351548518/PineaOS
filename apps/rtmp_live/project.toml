@@ -1,0 +1,22 @@
+[project]
+id = "rtmp_live"
+label = "RTMP 直播"
+name = "RTMP Live"
+version = "1.0.0"
+status = "rust-with-original"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/rtmp_live"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 9
+bytes = 90795
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/rtmp_live.zip"

@@ -1,0 +1,24 @@
+[project]
+id = "detector"
+label = "目标检测"
+description = "YOLOv5s 本地多目标检测、标注与逐帧性能统计"
+name = "AI Detector"
+version = "1.0.3"
+status = "rust-replaced"
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/detector.zip"
+adapters = ["app/object_adapter.py"]
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/detector"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 10
+bytes = 10159882

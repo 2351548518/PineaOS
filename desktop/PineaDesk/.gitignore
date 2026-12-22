@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+build/
+backups/
+native/pineadesk-session
+# Single-device commissioning tool pinned to the original boot session.
+/tools/memory_320.py
+/native/camera_prepare
+/native/settings_prepare
+/app/buddy_cat.rgbz
+/docs/**/*.png
+/docs/**/*.json

@@ -1,0 +1,21 @@
+[Unit]
+Description=Reduce PineaCAM idle driver tracing and orphan DHCP retries
+After=network.target wifi.service ifup@eth0.service ifplugd.service
+ConditionPathExists=/usr/local/libexec/pinea-idle
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/pinea-idle --apply
+RuntimeDirectory=pinea-idle
+RuntimeDirectoryMode=0700
+RemainAfterExit=yes
+TimeoutStartSec=10
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ReadWritePaths=-/sys/module/aic8800_fdrv/parameters/aicwf_dbg_level
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

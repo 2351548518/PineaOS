@@ -1,0 +1,22 @@
+[project]
+id = "map_vision_cam2"
+label = "MiniCPM 视觉理解"
+name = "MiniCPM-V"
+version = "1.1.12"
+status = "rust-with-original"
+
+[backup]
+snapshot = "pre-rust-016"
+directory = "maixapp/apps/map_vision_cam2"
+manifest_sha256 = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+files = 48
+bytes = 518335
+
+[rust]
+entry = "src/lib.rs"
+sdk = "../../frameworks/PineaSDK"
+library = "build/libapp.so"
+abi = 16
+target = "aarch64-unknown-linux-gnu"
+test_program = "build/tests"
+bundle = "build/map_vision_cam2.zip"

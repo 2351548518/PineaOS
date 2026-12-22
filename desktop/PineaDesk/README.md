@@ -1,0 +1,74 @@
+# 松果桌面 PineaDesk
+
+[网络指示与 MAP 实测](../../services/PineaNetwork/README.md) · Wi-Fi 图标上的感叹号表示最近检测到 MAP 路径异常。
+
+[控制中心 · 实时亮度、音量、静音与板端验收](docs/CONTROLS-42.md)
+
+[桌面电量和 Wi‑Fi · 图标说明与真板验证](docs/STATUS-39.md)
+
+[实时聊 · 宠物说话字幕与真机测试](docs/CAPTIONS-36.md)
+
+[实时聊 · 宠物动作、5 分钟通话与真板回放](docs/O5-35.md)
+
+[O5 视频全双工 · 实时聊、插话和真机测试](docs/O5-34.md)
+
+[云端陪伴 · 人设、成长、看图、朗读和实时聊](docs/COMPANION-33.md)
+
+[月薪喵和奶娃 · 切换方法、动作预览与真机检查](docs/PETS-32.md)
+
+[离线养宠、镜头开关和占用恢复](docs/BUDDY-31.md)
+
+[控制中心方向修复、真机对照与回退](docs/SHADE-30.md)
+
+[整机回归、架构评估与恢复命令](docs/SYSTEM-25.md) · [系统显示和 ISP 对照](docs/GRAPHICS-24.md)
+
+[桌面架构、性能数据和回退](docs/SHELL-22.md) · [52 个入口的返回逻辑](../../frameworks/PineaSDK/docs/NAVIGATION-22.md)
+
+侧滑先交给当前页面。子页面或对话框可自行消费返回事件。底边上滑是回桌面的独立操作。控制中心展开时，侧滑或上滑都只收起面板。
+
+[控制中心与原生前端](docs/CONTROL-21.md)
+
+下拉只展开系统面板。上滑一次收起面板，保留原应用及当前页面。面板关闭后，下一次从底边上滑才会回桌面。
+
+[整机性能测试和回退说明](docs/PERF-20.md)记录本板的内存、CPU、动画帧间隔、宠物与相机交接，以及控制中心的实测结果。
+
+[真板测试与界面样例](../../frameworks/PineaSDK/docs/ROLLOUT-18.md) 覆盖本轮新增的 27 个应用。系统桌面已将 51 个原厂应用的默认入口接到独立 Rust 页面，MiniCPM Go 使用自身工程。部分应用保留原程序，详情见[逐项验收清单](../../apps/README.md)。
+
+已接入 [PineaSDK 0.16](../../frameworks/PineaSDK/README.md)。新应用独立放在 [apps 目录](../../apps/README.md)，设置、相册和视觉应用分别从各自项目构建。[相机](../../apps/camera/PORT.md)、[相册](../../apps/photos/PORT.md)、[跑分](../../apps/benchmark/PORT.md) 和 [设置](../../apps/settings/PORT.md) 已通过应用接口进入独立页面。对已启用 SDK 的页面，单击与长按沿用同一入口。下文记录桌面本体和早期版本的实现。
+
+面向松果 CAM（MaixCAM2，固件 1.1.12）的全屏图形会话。systemd 直接启动 C++ 会话管理器。Rust 处理手势、事件等待、切换与合成。ARM64 前端内置 31 个编译模块，保留 CPython 3.13、MaixPy 和 Pillow 运行时。
+
+[白猫、固定壁纸与最近使用](docs/MOTION-0.15.md) · [0.14 动画与性能实测](docs/MOTION-0.14.md) · [0.13 修复与回退](docs/REPAIRS-0.13.md) · [启动架构、实测和备份恢复](docs/SESSION.md) · [52 个应用的兼容清单](docs/COMPATIBILITY.md) · [MiniCPM Go](../../agent/MiniCPM_Go/README.md)
+
+## 使用
+
+- 顶边下拉打开控制中心，短拉松手收回。可切换壁纸与预热，变更自动保存在本机。
+- 左右边缘内滑返回，底边上滑回桌面，中间横滑翻页。点击桌面底栏进入 AI 操作或后台任务。
+- 点击底栏「最近」或控制中心的「最近使用」查看最多九个应用。桌面、Go 和跑分选择页还支持从底部上滑并停留约 0.6 秒后松手。卡片上滑只移除记录，后台任务会继续运行。
+- 轻点直接打开。已接入 SDK 的应用长按仍进入同一个页面。应用加载时显示麦克风、文件共享和联网提示。打开推流、文件共享、USB 控制等应用就可能立即启动相应功能。
+- 默认托管的应用由桌面统一处理下拉手势。兼容方式独占显示及触屏时，手势取决于原程序，可使用应用自身返回按钮或 Func。
+- 宠物和两行气泡在翻页时保持在顶栏。点气泡，从顶部头像切换榛果、白露、薄荷、团子、月薪喵和奶娃。Go 的「宠物 → 伙伴与表情」也能切换和预览动作。[宠物动作](../../agent/MiniCPM_Go/docs/PET.md) · [手势识别说明](../../agent/MiniCPM_Go/docs/WAVE.md)
+
+快速启动选「全速」时，在可用内存和温度允许的情况下，Go 首屏完成后就可以在后台准备下个应用的解释器。需要节约内存时可选择「轻量」或「关闭」。
+
+## 在 PineaOS 中开发
+
+以下命令从仓库根目录执行。需要 Python 3.11 或更新版本和 Pillow。公开仓库不包含设备快照、固件备份及交叉编译缓存。
+
+```powershell
+Set-Location desktop/PineaDesk
+python -B -m unittest discover -s tests
+python -B tools/preview.py
+python -B tools/motion_preview.py --board-demo
+```
+
+预览只用本地绘制的画面，结果在 `build/preview` 和 `build/motion`。若本机没有历史预览素材，动画演示会改用合成画面。固件恢复测试默认使用临时目录中的模拟文件。只有在 `build/system27/firmware` 已存在时，才另行核验原始备份。板端工具仅适用于对应固件，详见[验证与维护](docs/SESSION.md)。
+
+[原生构建](native/README.md)共用 SDK 的 Rust 工具链。本地安装 NumPy 后，运行 `python -IB tools/pets32/bake.py` 会重新生成桌面和 [MiniCPM Go](../../agent/MiniCPM_Go/README.md) 共用的宠物资源，并同步两边的 `buddy_cat.py`。该命令会覆盖 Go 端对应文件。板上 `/maixapp/apps` 和历史发布脚本的准备目录布局保持原样。
+
+## 源码
+
+- [C++ 会话管理器](native/session_manager.cpp) · [systemd 单元](tools/session12.service) · [Rust 动画](native/blit.rs)
+- [桌面](app/main.py) · [导航](app/navigation.py) · [控制中心](app/quick_panel.py) · [面板输入](native/shade.rs) · [系统设置与相册](app/system_pages.py)
+- [客户端](app/client.py) · [显示会话](app/session.py) · [原生显示](app/settings_surface.py)
+- [版本历史](docs/LEGACY-0.11.md)仅供查阅。旧版切换入口和部署命令已不适用于当前系统。
