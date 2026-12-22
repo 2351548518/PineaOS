@@ -1,5 +1,6 @@
 """Portable and negative tests for the repository naming policy."""
 
+import configparser
 from pathlib import Path, PurePosixPath
 import runpy
 import unittest
@@ -46,3 +47,46 @@ class SourceStyle(unittest.TestCase):
                 self.assertTrue((tests / lookup["suite_file"](identifier)).is_file())
         with self.assertRaises(KeyError):
             lookup["suite_file"]("../example")
+
+    def test_directories_and_version_terms(self):
+        valid = style["valid_directory"]
+        for path in ("desktop/PineaDesk", "hardware/ax630c", "apps/yolo11_seg", "hardware/driver_i2c",
+                     "agent/MiniCPM_Go/native/ui53", "system/kernel/config/linux-4.19.125"):
+            with self.subTest(path=path):
+                self.assertTrue(valid(PurePosixPath(path)))
+        for path in ("src/ui53", "src/目录", "drivers/new57", "tools/release_v3", "system/config/v2"):
+            with self.subTest(path=path):
+                self.assertFalse(valid(PurePosixPath(path)))
+
+    def test_static_imports_and_configs(self):
+        self.assertIn("module shadows Python standard library",
+                      style["issues"](PurePosixPath("selectors.py"), b""))
+        parse = style["validate_config"]
+        for filename, data in (("a.json", b'{"a":1,"a":2}'), ("b.json", b"[NaN]"),
+                               ("c.toml", b"k=1\nk=2\n")):
+            with self.subTest(path=filename), self.assertRaises(ValueError):
+                parse(PurePosixPath(filename), data)
+
+    def test_local_includes_are_case_sensitive(self):
+        check = style["native_includes"]
+        files = {"src/data.hpp", "src/view.rs"}
+        self.assertFalse(list(check(PurePosixPath("src/lib.c"), b'#include "data.hpp"', files)))
+        self.assertFalse(list(check(PurePosixPath("src/main.rs"), b'#[path = "view.rs"]', files)))
+        self.assertTrue(list(check(PurePosixPath("src/lib.c"), b'#include "Data.hpp"', files)))
+        self.assertTrue(list(check(PurePosixPath("src/main.rs"), b'include!("gone.rs");', files)))
+
+    def test_editorconfig_matches_checkout(self):
+        editor = configparser.ConfigParser()
+        text = (ROOT / ".editorconfig").read_text(encoding="utf-8")
+        editor.read_string("[metadata]\n" + text)
+        self.assertTrue(editor["metadata"].getboolean("root"))
+        common = editor["*"]
+        self.assertEqual(common["charset"], "utf-8")
+        self.assertTrue(common.getboolean("trim_trailing_whitespace"))
+        self.assertTrue(common.getboolean("insert_final_newline"))
+        self.assertEqual(common["indent_style"], "space")
+        self.assertEqual(editor["Makefile"]["indent_style"], "tab")
+        attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+        self.assertIn("* text=auto eol=" + common["end_of_line"], attributes)
+        for suffix in ("cmd", "bat"):
+            self.assertIn(f"*.{suffix} text eol=" + editor["*.{bat,cmd}"]["end_of_line"], attributes)

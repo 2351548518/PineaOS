@@ -15,7 +15,9 @@
 
 全仓库使用 UTF-8 无 BOM，源文件以换行结束，去除行尾空格，缩进遵循 [.editorconfig](.editorconfig)。Windows 命令脚本使用 CRLF，其他源码使用 LF。Rust 按 rustfmt 约定编写，Python 遵循 PEP 8，C/C++ 保持已有模块的括号风格，避免在同一行堆叠多条语句。代码格式调整与行为修改分开评审，涉及序列化、测试向量和二进制校验的源文件需逐一核实输出。
 
-[旧路径索引](tools/quality/source_names.toml) 记录仓库内文件的移动。可运行 `python -IB -X utf8 tools/quality/source_style.py --lookup agent/MiniCPM_Go/app/runtime/bridge54.py` 查询。继续移动文件时同步更新映射目标。新增文件先暂存再运行 `python -IB -X utf8 tools/pinea.py check`。CI 自动检查命名、大小写冲突、路径映射、文本编码、缩进和空白。
+[旧路径索引](tools/quality/source_names.toml) 记录仓库内文件的移动。可运行 `python -IB -X utf8 tools/quality/source_style.py --lookup agent/MiniCPM_Go/app/runtime/bridge54.py` 查询。继续移动文件时同步更新映射目标。新增文件先暂存再运行 `python -IB -X utf8 tools/pinea.py check`。CI 自动检查命名、大小写冲突、路径映射、文本编码、制表符和行尾空白。检查器还核对 C/C++ 和 Rust 的本地引用、Python 模块与标准库的重名、JSON/TOML 语法和重复键。
+
+目录使用 ASCII 名称，避免新增迭代编号。硬件、应用及服务标识原样保留。现有模块和评测历史目录按完整路径列出兼容例外，禁止按后缀宽泛放行。后续目录迁移应一起更新构建入口、评测脚本和兼容路径表。
 
 板端文件名、服务名、评测批次 ID 和 ABI 与源码名分别维护。部署使用 [Agent 映射](agent/MiniCPM_Go/tools/layout.py) 和 [桌面映射](desktop/PineaDesk/tools/desk_sources.py)。冻结评测脚本改动会影响源码摘要，应核对新旧差异并更新直接引用的源码校验值，历史采集结果沿用原始批次及回执 ID。运行 `python -IB -X utf8 agent/MiniCPM_Go/tests/recheck_apps.py --self-test` 可离线验证评测加载、正反例和不同批次隔离。
 
