@@ -5,11 +5,12 @@ from pathlib import Path
 import shutil
 import tempfile
 
+from pinea_hal import models
 from pinea_vision import VisionAdapter
 
 _STORE = Path("/root/.pineadesk/self_learn_classifier")
 _LEGACY = Path("/root/my_classes.bin")
-_MODEL = "/root/models/mobilenet_v2_no_top.mud"
+_MODEL = models.model_path("mobilenet_v2_no_top")
 # A persisted empty state prevents reimporting the read-only original on restart.
 _EMPTY = b"PINEA_EMPTY_CLASSIFIER_1\n"
 
@@ -158,6 +159,7 @@ class LearningAdapter(VisionAdapter):
             try:
                 if value != "mobilenet_v2_no_top":
                     raise ValueError("unsupported model")
+                self._acquire()
                 from maix import camera, image
                 self._method = "learning"
                 self._image = image

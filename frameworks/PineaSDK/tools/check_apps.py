@@ -11,6 +11,9 @@ from build import APPS, ROOT, project_path
 
 def offline(event, args):
     # Allow only the synthetic HTTP endpoints and Windows asyncio socketpair.
+    if event == "socket.connect" and args[1] in ("/run/pinea-camera.sock", "/run/pinea-audio.sock"):
+        # Mocked Maix tests run without access to any actual device broker.
+        raise FileNotFoundError("isolated test")
     if event in ("socket.connect", "socket.bind", "socket.sendto"):
         if args[1][0] not in ("127.0.0.1", "::1"):
             raise PermissionError("This suite is limited to loopback")

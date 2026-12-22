@@ -26,11 +26,11 @@
 
 | 位置 | 职责 |
 |---|---|
-| [session.hpp](../native/agent/session.hpp) 和 [loop.hpp](../native/agent/loop.hpp) | 每次由模型根据目标和真实结果选择一个工具。执行后写回结果，重新计算可用工具。无真实终端执行回执时不会通过需要执行代码的目标。 |
-| [screen51.hpp](../native/agent/screen51.hpp) 和 [operator51.py](../../../desktop/PineaDesk/app/operator51.py) | 绑定应用、窗口和画面版本。打开、读取、点控件、返回、回桌面、查看允许的截图。触屏接管或回执不明时停下。 |
-| [Rust 画布](../../../frameworks/PineaSDK/src/canvas.rs) 和 [SDK](../../../frameworks/PineaSDK/src/lib.rs) | 从本次绘制中导出按钮、标题和选中状态。只在启用观察的页面记录控件。 |
-| [断点](../native/agent/checkpoint51.hpp) 和 [启动恢复](../native/agent/recover51.hpp) | 回执和游标同事务落盘。保留工作目录、工具历史与已用次数。已提交且已释放窗口的步骤可以续跑。悬而未决的点击、正在操作的窗口、撤权以及导出阶段都不自动重放。 |
-| [记忆](../app/memory/) 和 [技能](../skills/) | 两类数据分开管理。[上下文](../native/agent/context51.hpp)只检索当前会话明确共享的偏好，最多 4 项、共 480 个字符。技能先提供目录，模型按需加载正文。未共享的私人记录不会因此自动发送。 |
+| [session.hpp](../native/agent/runtime/session.hpp) 和 [loop.hpp](../native/agent/runtime/loop.hpp) | 每次由模型根据目标和真实结果选择一个工具。执行后写回结果，重新计算可用工具。无真实终端执行回执时不会通过需要执行代码的目标。 |
+| [screen51.hpp](../native/agent/tools/screen51.hpp) 和 [operator51.py](../../../desktop/PineaDesk/app/operator51.py) | 绑定应用、窗口和画面版本。打开、读取、点控件、返回、回桌面、查看允许的截图。触屏接管或回执不明时停下。 |
+| [Rust 画布](../../../frameworks/PineaUI/src/canvas.rs) 和 [SDK](../../../frameworks/PineaSDK/src/lib.rs) | 从本次绘制中导出按钮、标题和选中状态。只在启用观察的页面记录控件。 |
+| [断点](../native/agent/runtime/checkpoint51.hpp) 和 [启动恢复](../native/agent/runtime/recover51.hpp) | 回执和游标同事务落盘。保留工作目录、工具历史与已用次数。已提交且已释放窗口的步骤可以续跑。悬而未决的点击、正在操作的窗口、撤权以及导出阶段都不自动重放。 |
+| [记忆](../app/memory/) 和 [技能](../skills/) | 两类数据分开管理。[上下文](../native/agent/context/context51.hpp)只检索当前会话明确共享的偏好，最多 4 项、共 480 个字符。技能先提供目录，模型按需加载正文。未共享的私人记录不会因此自动发送。 |
 | [MCP 与 Cordis](MCP-51.md) | 本机 MCP 客户端和受限的 Node 服务通过套接字通信。插件按授权和工具结构筛选。仅安装了时长转换和测量摘要。 |
 
 原生任务单轮设有 96 步、88 次工具调用和 32 次续跑上限。默认每 8 步或约 37.5 秒在下一个安全点让出执行器。同一轮持有窗口时暂不切段，窗口租期约 23 秒，单个执行进程有超时保护。任务可以追问，回答要绑定原任务编号。收到 MAP 429 时，安全断点可延后重排，等待时间至少为 20 秒、60 秒，同一断点最多两次。应用仍在前台时只允许短时重试模型请求。没有完成回执时查看任务明细，避免重复执行。

@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 from PIL import Image, ImageDraw
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"app"))
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]/"frameworks/PineaSDK/app"))
 import capture_adapter as cap
 
 

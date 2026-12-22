@@ -63,13 +63,13 @@
 
 | 输入或入口 | 本地源码中的实际行为 | 证据 |
 | --- | --- | --- |
-| 常规文字目标 | 聊天框在排除快捷操作后，将整句包装为 `agent-goal`。首次请求只有系统提示和原话。仅匹配「记忆、偏好、习惯」时提供 `go_memory`，匹配「技能、skill、Skill」时提供 `go_skill`。提供工具后还需模型主动调用。 | `app/ui/panel.py:503–524,567–607`、`native/agent/main.cpp:9–13`、`native/agent/session.hpp:67–87,108–121` |
-| 继续同一项任务 | `go_ask` 挂起时保存消息、工作区和回执。用户通过「继续任务 编号 回答」补充内容，恢复断点并补入工具结果。新建普通任务没有这份断点。 | `app/ui/panel.py:535–546`、`native/agent/session.hpp:88–107,241–249` |
-| 「原生助手」前缀 | 通过 `op=ask` 进入另一条路径。首次请求自动带共享偏好中 ID 最大的 8 条，以及同会话最近 10 条用户或助手事件。 | `app/ui/panel.py:548–549`、`native/agent/model.hpp:76–94`、`native/agent/context.hpp:151–159,291–303` |
-| 手动 `/技能名` | 本地解析技能，发放绑定会话和命令、有效期 180 秒的一次性文件。原生进程校验文件归属和内容，消费时删除文件。此轮只读，不能借技能正文取得写入权限。 | `app/ui/panel.py:550–566`、`app/runtime/agent_store.py:106–123`、`native/actions.hpp:294–299`、`native/agent/context.hpp:104–130,312–330`、`native/agent/model.hpp:23–29,38–57,88–93` |
-| 共享技能或偏好 | 按会话读取已启用的共享快照。内置技能为 `board-status`、`workspace`、`screen`。技能正文按码点分页，每页初始上限 2200，序列化过长会缩短。偏好可列表或按编号读取。 | `native/agent/context.hpp:133–165,210–260,262–286` |
-| Node 插件 | 单请求启动隔离进程，实际创建 Cordis 和工具注册表，界面协议由 SDK 的 `createTestHost` 提供。会话 ID 固定为 `local`，仅内置文件摘要请求开放 `files`，其他请求能力列表为空。宿主能列出插件工具，普通聊天的模型工具表没有自动合并这份列表。 | `app/addons/node/node_host.mjs:1–5,31–76,104–154`、`app/addons/node/node_plugins.py:177–206`、`native/agent/session.hpp:56–87` |
-| 桌面宠物 | `context(memory)` 按有限的枚举值拼接角色背景。该接口没有把原始陪伴记录注入普通聊天。 | `app/ambient/ambient_persona.py:28–44`、`native/agent/session.hpp:108–121` |
+| 常规文字目标 | 聊天框在排除快捷操作后，将整句包装为 `agent-goal`。首次请求只有系统提示和原话。仅匹配「记忆、偏好、习惯」时提供 `go_memory`，匹配「技能、skill、Skill」时提供 `go_skill`。提供工具后还需模型主动调用。 | `app/ui/panel.py:503–524,567–607`、`native/agent/main.cpp:9–13`、`native/agent/runtime/session.hpp:67–87,108–121` |
+| 继续同一项任务 | `go_ask` 挂起时保存消息、工作区和回执。用户通过「继续任务 编号 回答」补充内容，恢复断点并补入工具结果。新建普通任务没有这份断点。 | `app/ui/panel.py:535–546`、`native/agent/runtime/session.hpp:88–107,241–249` |
+| 「原生助手」前缀 | 通过 `op=ask` 进入另一条路径。首次请求自动带共享偏好中 ID 最大的 8 条，以及同会话最近 10 条用户或助手事件。 | `app/ui/panel.py:548–549`、`native/agent/models/model.hpp:76–94`、`native/agent/context/context.hpp:151–159,291–303` |
+| 手动 `/技能名` | 本地解析技能，发放绑定会话和命令、有效期 180 秒的一次性文件。原生进程校验文件归属和内容，消费时删除文件。此轮只读，不能借技能正文取得写入权限。 | `app/ui/panel.py:550–566`、`app/runtime/agent_store.py:106–123`、`native/actions.hpp:294–299`、`native/agent/context/context.hpp:104–130,312–330`、`native/agent/models/model.hpp:23–29,38–57,88–93` |
+| 共享技能或偏好 | 按会话读取已启用的共享快照。内置技能为 `board-status`、`workspace`、`screen`。技能正文按码点分页，每页初始上限 2200，序列化过长会缩短。偏好可列表或按编号读取。 | `native/agent/context/context.hpp:133–165,210–260,262–286` |
+| Node 插件 | 单请求启动隔离进程，实际创建 Cordis 和工具注册表，界面协议由 SDK 的 `createTestHost` 提供。会话 ID 固定为 `local`，仅内置文件摘要请求开放 `files`，其他请求能力列表为空。宿主能列出插件工具，普通聊天的模型工具表没有自动合并这份列表。 | `app/addons/node/node_host.mjs:1–5,31–76,104–154`、`app/addons/node/node_plugins.py:177–206`、`native/agent/runtime/session.hpp:56–87` |
+| 桌面宠物 | `context(memory)` 按有限的枚举值拼接角色背景。该接口没有把原始陪伴记录注入普通聊天。 | `app/ambient/ambient_persona.py:28–44`、`native/agent/runtime/session.hpp:108–121` |
 
 ## 5. 建议优先验证的改动
 

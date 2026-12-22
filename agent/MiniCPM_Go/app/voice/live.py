@@ -185,11 +185,22 @@ async def terminate(proc):
 
 class DeviceMedia:
     def __init__(self):
+        self.leases=()
         self.mic=self.speaker=self.camera=None
         self.echo_until=0
         self.duplex=None
 
     async def open(self,video=False):
+        from pinea_device import acquire
+        resources = ("microphone","speaker") + (("camera",) if video else ())
+        self.leases = acquire(*resources)
+        try:
+            await self._start_media(video)
+        except BaseException:
+            await self.close()
+            raise
+
+    async def _start_media(self,video):
         if video:
             from maix import camera
             self.camera=camera.Camera(640,480)
@@ -241,11 +252,22 @@ class DeviceMedia:
         self.echo_until=0
 
     async def close(self):
-        if self.duplex:self.duplex.close();self.duplex=None
-        await terminate(self.mic)
-        await self.silence()
-        if self.camera is not None:
-            self.camera.close()
+        from pinea_device import release
+        try:
+            if self.duplex:
+                self.duplex.close()
+                self.duplex=None
+            await terminate(self.mic)
+            self.mic=None
+            await self.silence()
+        finally:
+            try:
+                if self.camera is not None:
+                    self.camera.close()
+                    self.camera=None
+            finally:
+                release(self.leases)
+                self.leases=()
 
 
 class Live:

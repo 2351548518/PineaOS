@@ -40,7 +40,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup target add aarch64-unknown-linux-gnu
-      - name: Rust workspace and independent agent crate
+      - name: Applications, frameworks, agent and device services
         run: python3 -IB tools/pinea.py arm64
 
   services:
@@ -51,6 +51,14 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y libcurl4-openssl-dev libglib2.0-dev
+      - name: Verify device ownership and release on client exit
+        run: |
+          cargo test --offline --locked --workspace --manifest-path services/Cargo.toml
+          cargo build --offline --locked --workspace --manifest-path services/Cargo.toml
+          python3 -IB tests/hardware/services.py
+          c++ -std=c++17 -Os system/drivers/probe.cpp -o "$RUNNER_TEMP/pinea-drivers"
+          "$RUNNER_TEMP/pinea-drivers" --self-test
+          python3 -IB system/drivers/test_probe.py "$RUNNER_TEMP/pinea-drivers"
       - run: make -C services/PineaNetwork all check
       - run: make -C services/PineaBluetooth test
 

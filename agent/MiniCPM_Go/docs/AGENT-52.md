@@ -16,12 +16,12 @@
 
 | 参考实现 | 这次落到板上的行为 |
 |---|---|
-| [DeepSeek 消息与回合](../../../../reference/deepseek-harness/packages/core/agent-loop/src/agent.ts) | [循环](../native/agent/loop.hpp)逐轮接收工具回执，同一批禁止重号，后续轮允许提供方重复使用短编号。对恢复的写操作核对历史回执和参数。 |
-| [DeepSeek 原生窗口观测](../../../../reference/deepseek-harness/packages/computer-use/cua/src/native-observation.ts)和[坐标映射](../../../../reference/deepseek-harness/packages/computer-use/cua/src/coordinates.ts) | [窗口工具](../native/agent/screen51.hpp)只向当前任务暴露目标应用，区分相机、测距和热成像等重名项。前台切换或触摸接管后失效。 |
+| [DeepSeek 消息与回合](../../../../reference/deepseek-harness/packages/core/agent-loop/src/agent.ts) | [循环](../native/agent/runtime/loop.hpp)逐轮接收工具回执，同一批禁止重号，后续轮允许提供方重复使用短编号。对恢复的写操作核对历史回执和参数。 |
+| [DeepSeek 原生窗口观测](../../../../reference/deepseek-harness/packages/computer-use/cua/src/native-observation.ts)和[坐标映射](../../../../reference/deepseek-harness/packages/computer-use/cua/src/coordinates.ts) | [窗口工具](../native/agent/tools/screen51.hpp)只向当前任务暴露目标应用，区分相机、测距和热成像等重名项。前台切换或触摸接管后失效。 |
 | dsh-Go 的 [MainTapAdmission](../../../../reference/dsh-Go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/MainTapAdmission.kt)、[ScreenObservation](../../../../reference/dsh-Go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ScreenObservation.kt)和[遮挡逻辑](../../../../reference/dsh-Go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/ScreenMask.kt) | [桌面执行器](../../../desktop/PineaDesk/app/operator51.py)复核窗口持有者、版本、控件和位置。拒绝旧点按后保留同一窗口供重新观察。真实用户接管时停止。测试序列只在 tests 下，生产模型逐步选择工具。 |
 | [DeepSeek MCP 传输](../../../../reference/deepseek-harness/packages/mcp/mcp-client/src/transport.ts)与 [dsh-Go 配置](../../../../reference/dsh-Go/packages/dsh_client/lib/src/mcp_server_draft.dart) | [远程 MCP 及 npm](MCP-52.md)加入受限 Streamable HTTP、JSON、SSE、分页、固定工具参数与离线包。默认停用远程服务，现有本地 Cordis 套接字保持可用。 |
 
-[遮罩代码](../../../frameworks/PineaSDK/src/projection.rs)与画布同帧记录可见区域。只有当前帧命中的固定控件可见，被遮盖的私有图像和不匹配的文字区域优先排除。该接口只在观察窗口开启，不常驻存储截图。控件数据与截图是两个渠道。部分选项只返回结构化选中值。没有通用的自动点击任意像素权限。
+[遮罩代码](../../../frameworks/PineaUI/src/projection.rs)与画布同帧记录可见区域。只有当前帧命中的固定控件可见，被遮盖的私有图像和不匹配的文字区域优先排除。该接口只在观察窗口开启，不常驻存储截图。控件数据与截图是两个渠道。部分选项只返回结构化选中值。没有通用的自动点击任意像素权限。
 
 ## 实测范围
 

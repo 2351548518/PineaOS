@@ -172,10 +172,10 @@ python3 -I -B /root/pineadesk-stage-7d1b1/tools/performance_snapshot.py --second
 
 ## 启动与资源
 
-- [pineadesk.service](../tools/pineadesk.service) 已设为开机启动。[会话服务](../tools/system_service.py)为常驻进程，负责启动和回收桌面渲染器，以及发布真实的语音、AI 操作、排队和任务状态。没有网络监听端口。
+- [pineadesk.service](../../../system/services/legacy/pineadesk.service) 已设为开机启动。[会话服务](../tools/system_service.py)为常驻进程，负责启动和回收桌面渲染器，以及发布真实的语音、AI 操作、排队和任务状态。没有网络监听端口。
 - 保留官方 launcher.service 和 launcher_daemon 处理系统应用的调度。默认桌面入口通过[小型 C 客户端](../native/system_request.c)请求系统会话。服务检查 Unix 套接字对端、可执行文件和父进程，只接受固定的桌面入口。套接字权限为 0600，运行目录为 0700。未启用服务时仍可直接启动桌面。
 - 桌面渲染和托管程序归属 /system.slice/pineadesk.service。托管期间保持同一显示会话。切换到原生独占应用时按原厂约定交出显示，系统服务继续运行。独占期间渲染进程可退出，下次返回由服务重建。兼容路径仍可能短暂黑屏。
-- [活动条](../app/system_bar.py)每 500 毫秒采样。只传递有时效的整数状态，3 秒后自动过期。空闲时不写入状态文件。[独占显示](../app/exclusive_flag.py)只有在能核验目标、图层和透明像素时才显示。退出时只还原仍属于本组件的像素。该路径不为任务自动抓屏。
+- [活动条](../status_bar/system_bar.py)每 500 毫秒采样。只传递有时效的整数状态，3 秒后自动过期。空闲时不写入状态文件。[独占显示](../app/exclusive_flag.py)只有在能核验目标、图层和透明像素时才显示。退出时只还原仍属于本组件的像素。该路径不为任务自动抓屏。
 - [AI 看屏操作](../../../agent/MiniCPM_Go/docs/GOAL_OPERATOR.md)是另行授权的界面操作，当前登记可核验的目标有 23 个。未为所有应用提供通用的无障碍接口。
 
 ## 板端验证记录

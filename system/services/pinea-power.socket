@@ -1,0 +1,10 @@
+[Unit]
+Description=PineaOS Power local endpoint
+
+[Socket]
+ListenStream=/run/pinea-power.sock
+SocketMode=0600
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

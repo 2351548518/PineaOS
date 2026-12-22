@@ -1,6 +1,6 @@
 // Exercise real request binding with an isolated, unprivileged job.
 // No model, daemon, network or user workspace required.
-#include "../native/agent/session.hpp"
+#include "../native/agent/runtime/session.hpp"
 #include <cassert>
 #include <filesystem>
 using namespace native_agent;

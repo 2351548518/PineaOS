@@ -1,9 +1,9 @@
 // Test invariant behaviour without a device, model, service or live credentials.
-#include "../runtime/objective.hpp"
+#include "../planning/objective.hpp"
 #include "../runtime/dispatch.hpp"
 #include "../runtime/policy.hpp"
-#include "../runtime/receipts.hpp"
-#include "../program53.hpp"
+#include "../verification/receipts.hpp"
+#include "../tools/program53.hpp"
 #include <cassert>
 using namespace native_agent;
 using namespace native_agent::runtime64;

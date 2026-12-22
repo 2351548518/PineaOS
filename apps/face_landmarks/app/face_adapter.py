@@ -1,5 +1,6 @@
 """MaixCAM2 local inference. Preview and geometry are valid for one frame."""
 from itertools import islice
+from pinea_hal import models
 from pinea_vision import VisionAdapter
 
 
@@ -15,11 +16,12 @@ class FaceAdapter(VisionAdapter):
         self.error=None
         try:
             if value!="face_landmarks":raise ValueError
+            self._acquire()
             from maix import camera,image,nn
             self._image=image
-            detector=nn.YOLO11(model="/root/models/yolo11s_face.mud",dual_buff=False)
+            detector=nn.YOLO11(model=models.model_path("yolo11s_face"),dual_buff=False)
             self._detector=detector
-            self._mesh=nn.FaceLandmarks(model="/root/models/face_landmarks.mud")
+            self._mesh=nn.FaceLandmarks(model=models.model_path("face_landmarks"))
             self._camera=camera.Camera(detector.input_width(),detector.input_height(),detector.input_format())
             return "vision","ready"
         except Exception as exc:

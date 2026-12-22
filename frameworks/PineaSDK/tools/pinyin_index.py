@@ -4,7 +4,7 @@ import argparse
 
 SDK = Path(__file__).resolve().parents[1]
 SOURCE = SDK.parents[1] / "agent/MiniCPM_Go/app/ui/chat/pinyin.txt"
-INDEX = SDK / "src/ime/pinyin.txt"
+INDEX = SDK.parent / "PineaInput/src/ime/pinyin.txt"
 # Syllables and first candidates prioritized for typing on the device.
 # Others follow the base character table's order.
 PRIORITY = """wo 我握窝

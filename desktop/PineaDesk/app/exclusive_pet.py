@@ -42,7 +42,8 @@ GESTURE_TARGETS = GO_TARGETS - {"camera", "photos", "settings", "scan_qrcode"}
 # Current sources first. The previous observer is still installed on the board.
 GESTURE_FILES = {
     "gesture_runner.py": ("3387b563f9a03743b1abe2245b3b84a19a4b6a7e67c1b6a913d37c8c26c8d414",),
-    "observe.py": ("7c7243a755aca38da43463150eb83058b90581a078feb4787cfac1d0b8c76140",
+    "observe.py": ("8b93ad08994a055c0f8d4f27bdcb0cefaf2774b269835d673f5ccd6ade5f3f51",
+                   "7c7243a755aca38da43463150eb83058b90581a078feb4787cfac1d0b8c76140",
                    "14eeca64e6dcf4e0b6b0a2c1e4ecdce2070c5cf10e922a6dee902ce7c625b3b4",),
     "goal_operator.py": ("efb0347ffc34b59cf58c194b71957dd17b07ac5d511c61942ae5f5234bbba38f",),
     "gestures.py": ("93b752b695ba08902af06389ef29ab212a4d259e4af9dcd14925b7aeaa5c3f2f",),

@@ -54,7 +54,7 @@ fn tool_pages_secret_fields_and_rgb(){
 
 #[test]
 fn all_benchmark_goals_are_forwarded_verbatim_without_keyword_handoff(){
-    let goals=include_str!(env!("GO53_UI_FIXTURE"));
+    let goals=include_str!("tests/goals.txt");
     assert_eq!(goals.lines().count(),54);
     for goal in goals.lines(){
         let mut page=Ui::new();

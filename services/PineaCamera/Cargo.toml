@@ -1,0 +1,8 @@
+[package]
+name = "pinea-camera"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pinea-devices = { path = "../runtime" }

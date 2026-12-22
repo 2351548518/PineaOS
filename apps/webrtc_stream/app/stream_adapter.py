@@ -41,6 +41,16 @@ class Engine:
         self.source=self.mic=self.preview=self.server=None
         self.width,self.height=320,240
     def start(self,config,target):
+        from pinea_hal import device
+        wants_mic = config != "scan" and _config(config)[-1]
+        self._lease = device.acquire("camera","microphone") if wants_mic else device.acquire("camera")
+        try:
+            return self._start(config,target)
+        except BaseException:
+            self.close()
+            raise
+
+    def _start(self,config,target):
         from maix import camera,image
         if config=="scan":
             if MODE!="rtmp_live":raise ValueError()
@@ -99,6 +109,10 @@ class Engine:
                 try:obj.close()
                 except Exception:pass
                 del obj
+        lease, self._lease = getattr(self, "_lease", None), None
+        if lease is not None:
+            from pinea_hal import device
+            device.release(lease)
 
 def _worker(fd,mem,parent):
     import ctypes,resource,signal,mmap,json,select
@@ -108,6 +122,8 @@ def _worker(fd,mem,parent):
     os.set_inheritable(mem,False)
     with socket.socket(fileno=fd) as ctrl,mmap.mmap(mem,CAPACITY) as buf:
         os.close(mem)
+        # Python -I does not inherit the parent app's module search path.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdk"))
         engine=Engine()
         try:
             config,target=json.loads(ctrl.recv(4096))

@@ -1,6 +1,6 @@
 // Offline. No shell execution, device, files or MAP access.
 // g++ -std=c++17 -Wall -Wextra -pedantic tests/native_program53.cpp -lcjson -o /tmp/test-program53
-#include "../native/agent/program53.hpp"
+#include "../native/agent/tools/program53.hpp"
 #include <iostream>
 #include <memory>
 

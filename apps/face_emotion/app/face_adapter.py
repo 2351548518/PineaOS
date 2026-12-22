@@ -1,5 +1,6 @@
 """Per-frame MaixCAM2 face detection and grayscale expression classifier."""
 from pathlib import Path
+from pinea_hal import models
 from pinea_vision import VisionAdapter
 
 
@@ -17,16 +18,17 @@ class FaceAdapter(VisionAdapter):
         self.error=None
         try:
             if value!="face_emotion":raise ValueError
+            self._acquire()
             from maix import camera,image,nn
             self._image=self._thumbnail._image=image
-            original="/root/models/yolov8n_face.mud"
+            original=models.model_path("yolov8n_face")
             if Path(original).is_file():
                 detector=nn.YOLOv8(model=original,dual_buff=False)
             else:
-                detector=nn.YOLO11(model="/root/models/yolo11s_face.mud",dual_buff=False)
+                detector=nn.YOLO11(model=models.model_path("yolo11s_face"),dual_buff=False)
             self._detector=detector
             self._align=nn.FaceLandmarks(model="")
-            self._classifier=nn.Classifier(model="/root/models/face_emotion.mud",dual_buff=False)
+            self._classifier=nn.Classifier(model=models.model_path("face_emotion"),dual_buff=False)
             labels=self._classifier.labels
             if len(labels)!=7:raise ValueError
             self._labels=tuple("".join(ch for ch in str(label)[:32]

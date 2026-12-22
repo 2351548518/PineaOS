@@ -16,6 +16,12 @@ UNIT = "pineacam-board-status.service"
 STAGE = Path(__file__).resolve().parent
 APP = Path("/opt/pineacam/o5-board-status")
 SERVICE = Path("/etc/systemd/system") / UNIT
+
+def source(name):
+    # Board payloads keep their historical flat staging layout.
+    if name == UNIT and (STAGE.parents[1] / "system/units.toml").is_file():
+        return STAGE.parents[1] / "system/services" / name
+    return STAGE / name
 BACKUPS = Path("/root/pineacam-status-rollback")
 FILES = {"app": APP / "board_status.py", "unit": SERVICE}
 OLD = {"app": "069dc55a5f05521484dbf75a7866da544ca2eb4a4f038cfd8577d757694c3766",

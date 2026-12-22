@@ -49,7 +49,7 @@ class SelectorTests(unittest.TestCase):
         base=Path(__file__).resolve().parents[3]/"apps/benchmark"
         if not (base/"build/libapp.so").is_file():
             self.skipTest("no local SDK build")
-        for name,allowed in (("build/libapp.so",(observe.BENCH_SO,observe.BENCH_PORTABLE_SO)),
+        for name,allowed in (("build/libapp.so",(observe.BENCH_SO,observe.BENCH_PORTABLE_SO,observe.BENCH_MODULAR_SO)),
                              ("app/main.py",(observe.BENCHMARK,)),
                              ("app/benchmark_adapter.py",(observe.BENCH_ADAPTER,))):
             self.assertIn(hashlib.sha256((base/name).read_bytes()).hexdigest(),allowed)

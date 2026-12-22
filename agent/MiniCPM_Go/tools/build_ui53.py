@@ -36,9 +36,9 @@ def build(test):
         env=os.environ.copy()
         if test:
             cases=runpy.run_path(str(ROOT/"tests/qa53_goals.py"))["CASES"]
-            fixture=Path(tmp)/"goals.txt"
-            fixture.write_text("\n".join(row["goal"] for row in cases),encoding="utf8")
-            env["GO53_UI_FIXTURE"]=str(fixture)
+            fixture=ROOT/"native/ui53/tests/goals.txt"
+            if fixture.read_text(encoding="utf8").splitlines()!=[row["goal"] for row in cases]:
+                raise ValueError("Stale frontend goal fixture, regenerate it from tests/qa53_goals.py")
         subprocess.run(cmd+[ROOT/"native/ui53/main.rs","-o",stage],check=True,env=env)
         raw=stage.read_bytes()
         assert raw[:6]==b"\x7fELF\x02\x01" and raw[18:20]==b"\xb7\x00"

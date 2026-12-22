@@ -62,7 +62,7 @@ def check(data, expected):
     lines = data["session.py"].splitlines()
     assert ('GO53_ENTRY="' + ENTRY + '"').encode() in lines
     assert any((key + '="' + expected["go-ui53"] + '"').encode() in lines
-               for key in ("GO53_ELF", "GO53_PORTABLE_ELF"))
+               for key in ("GO53_ELF", "GO53_PORTABLE_ELF","GO53_MODULAR_ELF"))
 
 
 def staged():

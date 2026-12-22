@@ -12,7 +12,19 @@
 | `projects/PineaBluetooth` | [services/PineaBluetooth](../services/PineaBluetooth/README.md) | 蓝牙和音频服务 |
 | `projects/o5-board-status` | [services/o5-board-status](../services/o5-board-status/README.md) | 板况工具服务 |
 
-[硬件配置](../hardware/pineacam.toml) 供校验工具和 Cargo 选择目标。[服务索引](../system/units.toml) 区分当前入口和历史方案，各服务的实际 unit 保留在模块内。原厂镜像、内核二进制和厂商整套 SDK 保留在仓库外。旧参考仓库的 Git 历史不并入本仓库。
+[硬件配置](../hardware/pineacam.toml) 供校验工具和 Cargo 选择目标。[服务索引](../system/units.toml) 区分当前入口和历史方案，实际单元集中在 [system/services](../system/services/)，兼容目录可通过 [stage.py](../tools/deploy/README.md) 恢复。原厂镜像、内核二进制和厂商整套 SDK 保留在仓库外。旧参考仓库的 Git 历史不并入本仓库。
+
+## 平台分层后的开发方式
+
+- 系统维护集中在 [内核](../system/kernel/README.md)、[驱动检查](../system/drivers/README.md)、[启动](../system/init/README.md)和[恢复](../system/recovery/README.md)。原目录保留的薄入口用于旧构建命令。历史发布脚本仍要求原版本摘要。
+- [桌面](../desktop/PineaDesk/README.md) 分为启动、合成、窗口、手势、控制中心和状态栏。界面逻辑中仍有 Python。公共代码按 [UI](../frameworks/PineaUI/)、[输入](../frameworks/PineaInput/)、[媒体](../frameworks/PineaMedia/)、[宠物](../frameworks/PineaPet/) 和 [SDK](../frameworks/PineaSDK/) 维护。
+- [硬件适配](../hardware/README.md) 对接 [服务](../services/README.md) 和 [模型目录](../models/README.md)。更改脚本、权重标识或 [资源](../assets/README.md) 后运行 `python -IB tools/pinea.py bindings` 并核对变更。同步平铺副本不会更新二进制摘要。
+- Agent 保留 C++ 执行核心，按 [上下文](../agent/MiniCPM_Go/native/agent/context/)、[规划](../agent/MiniCPM_Go/native/agent/planning/)、[验证](../agent/MiniCPM_Go/native/agent/verification/)、[工具](../agent/MiniCPM_Go/native/agent/tools/)、[记忆](../agent/MiniCPM_Go/native/agent/memory/)、[技能](../agent/MiniCPM_Go/native/agent/skills/) 和 [运行时](../agent/MiniCPM_Go/native/agent/runtime/) 维护。Rust 前台、分发、运行时和协议核心共用自己的 Cargo 锁。
+- 应用和框架、Agent、设备服务共用同一个仓库，分别有独立 Cargo 工作区。主入口 `tools/pinea.py arm64` 一次检查三者。第三方库及外部输入见[依赖清单](../third_party/README.md)。
+
+## 验证和回退
+
+`check` 检查源码和生成物，`test` 运行合成任务、暂存、依赖和板况测试，`host` 另需主机依赖。新服务由临时路径和独立套接字验收，不影响正在运行的桌面。按 [暂存指南](../tools/deploy/README.md) 可导出和复核兼容目录。安装前应保留同批次 SDK、应用、桌面和服务，旧版增量安装工具不能单独升级本批适配器。停用新服务前应先关闭使用设备的应用，随后一并停用配对的 socket 和 service。
 
 ## 已有环境
 
@@ -38,7 +50,7 @@ python -IB -X utf8 tools/pinea.py assets --from-projects ../projects
 
 配置仅按需设置在本地环境中。不要提交包含这些值的环境文件。旧目录的设备专用脚本、日志、测试照片和还原包仍留在原位置。
 
-## 迁移验收范围
+## 0.1.0 首次迁移验收范围
 
 - 根工作区包含 51 个应用和 PineaSDK。独立的 go-harness 保留原有 panic 和链接策略。应用与 Agent 目录校验还覆盖 MiniCPM Go、PineaDesk 和两个桌面交互入口。
 - 首次迁移在本地重新构建了 51 个应用的 ARM64 库、测试程序及安装包。SDK 和应用共 156 个产物通过重复构建比对。桌面前端及图形库完成交叉编译。

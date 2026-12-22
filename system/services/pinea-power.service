@@ -1,0 +1,19 @@
+[Unit]
+Description=PineaOS Power broker
+Requires=pinea-power.socket
+After=pinea-power.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/pinea/pinea-power
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+TasksMax=16
+Restart=on-failure

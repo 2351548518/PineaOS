@@ -1,5 +1,5 @@
 // Run as nobody, in a temporary directory. No API key or device I/O.
-#include "../native/agent/session.hpp"
+#include "../native/agent/runtime/session.hpp"
 #include <cassert>
 #include <filesystem>
 using namespace native_agent;

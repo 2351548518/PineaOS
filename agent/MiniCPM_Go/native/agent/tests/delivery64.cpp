@@ -3,7 +3,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
-#include "../runtime/delivery.hpp"
+#include "../verification/delivery.hpp"
 #include <cassert>
 #include <iostream>
 #include <memory>

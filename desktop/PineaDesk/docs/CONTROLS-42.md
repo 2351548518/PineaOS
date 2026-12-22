@@ -34,7 +34,7 @@
 
 - [触摸分发](../app/main.py) 与 [控制逻辑](../app/shade.py) 共用窗口层。横移至少 12 像素且达到纵移两倍时锁定滑杆。纵向手势优先收起，已经锁定的水平拖动越过另一行时仍调原项。写入按显示周期合并，抬手补最后一笔并读回。宠物实时聊保留后台更新，控制中心不复制通话画面。
 - [界面绘制](../app/quick_panel.py) 缓存标题、静态底图、各行与数字字形。拖动只重绘目标行，最后组装 RGB 帧。每次移动都无需创建命令行进程或写入配置文件。
-- 实测硬件 DAC 静音位会在重新开始播放时自动解除。[板级音频配置](../native/95-pinea-speaker.conf) 为现有应用使用的 `plughw:0,1` 加入 [ALSA softvol](https://www.alsa-project.org/alsa-doc/alsa-lib/pcm_plugins.html) 控件 `Pinea Speaker`。使用 101 档，只衰减，不放大。音频采集和其他地址沿用原路径。控制中心直接用 libasound 读写共享控件。新应用如果绕过此路径直开 `hw:0,1` 或独占显示，需要另外适配。
+- 实测硬件 DAC 静音位会在重新开始播放时自动解除。[板级音频配置](../../../system/config/95-pinea-speaker.conf) 为现有应用使用的 `plughw:0,1` 加入 [ALSA softvol](https://www.alsa-project.org/alsa-doc/alsa-lib/pcm_plugins.html) 控件 `Pinea Speaker`。使用 101 档，只衰减，不放大。音频采集和其他地址沿用原路径。控制中心直接用 libasound 读写共享控件。新应用如果绕过此路径直开 `hw:0,1` 或独占显示，需要另外适配。
 - 第二次更新缩短了 [MiniCPM Go 语音文件](../../../agent/MiniCPM_Go/app/main.py) 和 [模型回复播放](../../../apps/local_chat/app/worker_adapter.py) 的队列。已进入硬件缓冲的音频仍可能有短暂尾音。100 ms 仅指这两条路径的缓冲长度，其他播放链路保留各自的时序。[系统页面](../../../frameworks/PineaSDK/app/pinea_runtime.py) 只在显示页收起面板时回读一次亮度。
 
 ## 版本与恢复

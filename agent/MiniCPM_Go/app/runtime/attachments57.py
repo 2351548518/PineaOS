@@ -4,6 +4,7 @@ The frontend retains an opaque, session-bound fingerprint. Resolve it against
 the allowed roots again on preview/send. A client never supplies a path, a
 model identifier, a URL, a shell command or an execution mode.
 """
+from pinea_models import REMOTE
 import base64
 from contextlib import contextmanager
 from hashlib import sha256
@@ -21,8 +22,8 @@ VIDEOS = Path("/maixapp/share/video")
 FILES = Path("/var/lib/minicpm-go/files")
 GALLERY = Path("/opt/pineacam/apps16/photos/gallery_adapter.py")
 FFMPEG = "/usr/local/bin/ffmpeg"
-VISION = "MiniCPM-V-4.7-35B-A3B"
-TEXT = "MiniCPM5-1B"  # Existing chat worker does not expose tools for this model.
+VISION = REMOTE["vision"]
+TEXT = REMOTE["text"]  # Existing chat worker does not expose tools for this model.
 TYPES = {
     "image": ("图片", (".jpg", ".jpeg", ".png", ".bmp"),
               "相册图片 · 选入草稿后，点发送才上传"),

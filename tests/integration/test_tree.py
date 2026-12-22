@@ -22,7 +22,7 @@ def tracked():
 class Repository(unittest.TestCase):
     def test_application_registry(self):
         board = tomllib.loads(read("hardware/pineacam.toml"))["board"]
-        catalog = read(GO + "/native/agent/runtime/board_catalog.hpp")
+        catalog = read(GO + "/native/agent/context/board_catalog.hpp")
         block = catalog.split("Entry ports[] = {", 1)[1].split("};", 1)[0]
         ids = re.findall(r'\{\s*"([a-z0-9_]+)"\s*,\s*"[^"]+"\s*\}', block)
         folders = sorted(p.parent.name for p in (ROOT / "apps").glob("*/project.toml"))
@@ -52,9 +52,9 @@ class Repository(unittest.TestCase):
         config = tomllib.loads(read("system/units.toml"))
         units = [name for group in config.values() for name in group.values()]
         self.assertEqual(len(set(units)), len(units))
-        self.assertEqual(set(units), {n for n in tracked() if n.endswith(".service")})
+        self.assertEqual(set(units), {n for n in tracked() if n.endswith((".service", ".socket"))})
         for item in units:
-            self.assertIn("ExecStart=", read(item))
+            self.assertIn("ListenStream=" if item.endswith(".socket") else "ExecStart=", read(item))
         self.assertIn("pineadesk-session", read(config["units"]["desktop"]))
 
     def test_public_tree(self):
@@ -69,7 +69,7 @@ class Repository(unittest.TestCase):
                   "backups", "__pycache__", ".ssh", ".local", "reference"}
         for name in sorted(files):
             path = ROOT / name
-            self.assertFalse(banned.intersection(Path(name).parts), name)
+            self.assertFalse(banned.intersection(Path(name.removeprefix("tools/build/")).parts), name)
             self.assertFalse(path.name.startswith(".env") and path.name != ".env.example", name)
             self.assertNotRegex(name.lower(), r"\.(?:pem|key|db|sqlite|log|jsonl|tar|zip|rgbz|wav|weights|so|exe|dll|pcm|deb|img)$")
             self.assertLess(path.stat().st_size, 2 * 1024 * 1024, name)

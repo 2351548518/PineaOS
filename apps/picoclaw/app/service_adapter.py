@@ -81,8 +81,14 @@ class ServiceAdapter(Tool):
         return self.confirm("语音选择问题","将打开麦克风约 5 秒，仅本机识别",
             ["说一，了解功能","说二，解释边缘计算","说三，学习内存优化"],lambda:self.work("请说一、二或三",self.listen))
     def listen(self):
+        from pinea_hal import npu
+        with npu.compute("microphone"):
+            return self._listen()
+
+    def _listen(self):
+        from pinea_hal import models
         from maix import nn
-        r=nn.Speech("/root/models/am_3332_192_int8.mud")
+        r=nn.Speech(models.model_path("speech"))
         result=[]
         try:
             if int(r.init(nn.SpeechDevice.DEVICE_MIC,""))!=0:raise RuntimeError

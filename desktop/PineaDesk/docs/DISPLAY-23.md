@@ -21,7 +21,7 @@
 
 * [芯片厂商 AX630C 介绍](https://www.axera-tech.com/en/product/2931.html?q=zh-hans%2Fproduct%2F2931.html) 和 [Sipeed MaixCAM2 规格](https://wiki.sipeed.com/hardware/zh/maixcam/maixcam2.html) 给出双核 Cortex-A53 和神经网络加速器的规格。整机内存、可用内存和实际频率应以松果 CAM 实测为准。
 * [模型转换与运行配置](https://wiki.sipeed.com/maixpy/doc/zh/ai_model_converter/maixcam2.html) 区分完整 NPU 模型和给 AI-ISP 留算力的 VNPU 模型。模型的首尾算子决定输入输出缓存同步要求。此次无须修改这些设置，不能把摄像头 ISP 线程时间算作桌面缩放的收益。
-* [IVPS 接口](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_ivps_api.h#L275-L300) 提供图像处理，[VO 接口](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_vo_api.h#L360-L370) 负责显示送帧。同尺寸时无需再次缩放。桌面覆盖层继续由 [Rust](../native/layers22.rs) 合成，避免新建图形层与已有客户端争用，或将 RGB 界面往返转换为 YUV。
+* [IVPS 接口](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_ivps_api.h#L275-L300) 提供图像处理，[VO 接口](https://github.com/sipeed/MaixCDK/blob/2bfcbdb27c5ab87e35111b2f28bdd72f641bdc2e/components/3rd_party/maixcam2_msp/msp/out/arm64_glibc/include/ax_vo_api.h#L360-L370) 负责显示送帧。同尺寸时无需再次缩放。桌面覆盖层继续由 [Rust](../compositor/layers22.rs) 合成，避免新建图形层与已有客户端争用，或将 RGB 界面往返转换为 YUV。
 * [早期离屏验证](RESULTS-0.3.md) 只证明了特定 NV12 缩放路径，其他格式及 TDP 的独立探针有失败记录。该结果不能推断厂商内部 TDP 链路也失败。宿主复用现有显示对象，不另行调用全局媒体池初始化或释放。
 
 ## 验证与回退

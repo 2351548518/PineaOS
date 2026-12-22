@@ -1,4 +1,5 @@
 #pragma once
+#include "agent/models/registry.hpp"
 #include "store.hpp"
 #include <dirent.h>
 #include <sys/wait.h>
@@ -14,7 +15,7 @@ static const map<string,string> apps={
     {"face_emotion","表情识别"},{"gesture_classifier","手势分类"},
     {"human_pose_classifier","姿态分类"},{"tracker_counter","跟踪计数"},{"yolo_obb","旋转框检测"}
 };
-static const Args models={"MiniCPM5-2B","MiniCPM5-1B","MiniCPM-V-4.7-1B","MiniCPM-V-4.7-35B-A3B","MiniCPM-OCR-1.0","MiniCPM-OCR-Jev","VoxCPM2"};
+static const Args models={pinea_models::reason,pinea_models::text,"MiniCPM-V-4.7-1B",pinea_models::vision,pinea_models::ocr,"MiniCPM-OCR-Jev",pinea_models::synthesis};
 static Json metrics(){
     auto out=obj();
     ifstream f("/proc/meminfo");string name,unit;long kb;
@@ -129,7 +130,7 @@ static string enqueue(Store& db,const string& sid,const string& kind,const strin
     db.log(sid,"queue","#"+id+" "+kind+" "+(privateJob?"智能体任务":clip(text,120)));
     return id;
 }
-#include "agent/queue.hpp"
+#include "agent/runtime/queue.hpp"
 // A list never needs the full terminal transcript. Only opt-in local UI
 // requests use projections. Details and old clients keep their existing API.
 static string jobSelect(const Json& j,bool admin){
@@ -301,10 +302,10 @@ static Json action(Store& db,const string& path,const Json& j,bool admin,bool ha
                 db.log(sid,"tool","#"+id+" 已批准");add(out,"message","已加入执行队列");
             }
         }else if(op=="add"){
-            string kind=need(j,"kind"),text=get(j,"text"),model=get(j,"model","MiniCPM5-2B");
+            string kind=need(j,"kind"),text=get(j,"text"),model=get(j,"model",pinea_models::reason);
             if(model=="auto"){
                 bool simple=(text.rfind("翻译",0)==0||text.rfind("润色",0)==0||text.rfind("摘要",0)==0||text.rfind("改写",0)==0);
-                model=simple && text.size()<2400 && get(j,"image").empty()?"MiniCPM5-1B":"MiniCPM5-2B";
+                model=simple && text.size()<2400 && get(j,"image").empty()?pinea_models::text:pinea_models::reason;
             }
             long delay=number(j,"delay",0,31536000),period=number(j,"period",0,31536000);
             check(!period||period>=60,"周期最短 60 秒");
@@ -332,7 +333,7 @@ static Json action(Store& db,const string& path,const Json& j,bool admin,bool ha
                     auto reply=agent_queue::route(db,sid,req,hasKey);
                     add(reply,"native","yes");return reply;
                 }
-                if(model=="VoxCPM2")check(text.size()<=1600&&!period,"语音文本过长或不允许周期合成");
+                if(model==pinea_models::synthesis)check(text.size()<=1600&&!period,"语音文本过长或不允许周期合成");
                 check(visual==!image.empty(),"图片必须使用视觉或 OCR 模型");
                 if(visual){
                     check(admin&&image.size()<2800000&&image.rfind("/9j/",0)==0&&!delay&&!period,"请用面板提交 JPEG");
@@ -353,15 +354,15 @@ static Json action(Store& db,const string& path,const Json& j,bool admin,bool ha
                         check(db.query("SELECT 1 FROM turn_answers WHERE sid=? AND request_id=?",{sid,key}).empty(),"消息标识已使用");
                     }
                     bool personal=get(j,"agent")=="yes";
-                    if(personal)check(admin&&!period&&!visual&&model!="VoxCPM2"&&get(j,"verify")!="yes"&&get(j,"extension")!="yes","智能体只接受板端单次任务");
+                    if(personal)check(admin&&!period&&!visual&&model!=pinea_models::synthesis&&get(j,"verify")!="yes"&&get(j,"extension")!="yes","智能体只接受板端单次任务");
                     id=enqueue(db,sid,kind,text,model,delay,period,state,personal||media);
                     if(personal)db.query("UPDATE jobs SET verify=3 WHERE id=?",{id});
                     if(get(j,"extension")=="yes"){
-                        check((admin||state=="review")&&!period&&!delay&&!visual&&model!="VoxCPM2"&&get(j,"verify")!="yes","扩展任务需本机单次确认");
+                        check((admin||state=="review")&&!period&&!delay&&!visual&&model!=pinea_models::synthesis&&get(j,"verify")!="yes","扩展任务需本机单次确认");
                         db.query("UPDATE jobs SET verify=2 WHERE id=?",{id});
                     }
                     if(get(j,"verify")=="yes"){
-                        check(model=="MiniCPM-OCR-1.0"&&admin,"只能核验 OCR 任务");
+                        check(model==pinea_models::ocr&&admin,"只能核验 OCR 任务");
                         db.query("UPDATE jobs SET verify=1 WHERE id=?",{id});
                     }
                     if(media)turns63::accept(db,sid,id,key,text.substr(0,text.find('\n')));

@@ -2,6 +2,7 @@
 import importlib.util,json,sys,types,unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]/"frameworks/PineaSDK/app"))
 app=Path(__file__).resolve().parents[1]/"app"
 spec=importlib.util.spec_from_file_location("stream_adapter",app/"stream_adapter.py")
 s=importlib.util.module_from_spec(spec)

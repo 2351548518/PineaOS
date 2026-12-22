@@ -14,6 +14,9 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
+from pinea_models import REMOTE
+
+
 class Port:
     def __init__(self, sock, owner):
         self.sock = sock
@@ -279,7 +282,7 @@ def playback(port, task, sid):
     selected(sid, harness.call("timeline", op="probe"))
     info = harness.call("tasks", op="get", id=task, _sid=sid)
     if (str(info.get("id")) != task or str(info.get("sid", sid)) != sid
-            or info.get("state") != "done" or info.get("model") != "VoxCPM2"):
+            or info.get("state") != "done" or info.get("model") != REMOTE["synthesis"]):
         raise ValueError("此任务没有可播放的语音")
     if background.remaining():
         raise ValueError("请先结束后台语音")

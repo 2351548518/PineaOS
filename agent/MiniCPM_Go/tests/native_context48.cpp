@@ -1,7 +1,7 @@
 // Standalone Linux test. Run as root; the assertions run unprivileged in a
 // disposable filesystem with synthetic snapshots and synthetic bundled skills.
 // g++ -std=c++17 -O2 -I native/agent tests/native_context48.cpp -lcjson -o /tmp/native_context48
-#include "context.hpp"
+#include "../native/agent/context/context.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>

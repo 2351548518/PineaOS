@@ -1,5 +1,6 @@
 """MaixCAM2 YOLO11 + ByteTrack. The Rust page owns counting and overlays."""
 from itertools import islice
+from pinea_hal import models
 from pinea_vision import VisionAdapter
 
 
@@ -18,10 +19,11 @@ class ObjectAdapter(VisionAdapter):
         try:
             if value != "tracker yolo11s":
                 raise ValueError("unknown tracker")
+            self._acquire()
             from maix import camera, nn, tracker, image
             self._image = image
             self._method = "tracker"
-            self._detector = model = nn.YOLO11(model="/root/models/yolo11s.mud", dual_buff=True)
+            self._detector = model = nn.YOLO11(model=models.model_path("yolo11s"), dual_buff=True)
             self._camera = camera.Camera(model.input_width(), model.input_height(), model.input_format())
             self._tracks = tracker.ByteTracker(120, .4, .6, .8, 10)
             self._object = tracker.Object

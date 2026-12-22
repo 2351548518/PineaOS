@@ -1,5 +1,5 @@
 // Native answer projection. All records are synthetic; no device or model.
-#include "../runtime/receipts.hpp"
+#include "../verification/receipts.hpp"
 #include <cassert>
 
 using namespace native_agent;

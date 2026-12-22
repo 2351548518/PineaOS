@@ -6,6 +6,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]/"frameworks/PineaSDK/app"))
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"app"))
 import settings_adapter
 import settings_wireless as wifi

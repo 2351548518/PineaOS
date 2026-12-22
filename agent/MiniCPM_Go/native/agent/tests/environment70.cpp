@@ -1,6 +1,6 @@
 // Default: /tmp fixtures only. --live: read-only verification of the reference
 // board's 52 launcher entries; never print the registry, prompt, or sensor data.
-#include "../runtime/environment.hpp"
+#include "../context/environment.hpp"
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>

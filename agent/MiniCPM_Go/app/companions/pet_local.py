@@ -133,6 +133,8 @@ def work(link,slot,mode,model):
     import resource
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     sys.path.insert(0,str(HERE))
+    from pinea_device import acquire,release
+    leases=()
     engine=cam=None
     error="无法启动本地视觉"
     try:
@@ -146,6 +148,7 @@ def work(link,slot,mode,model):
         link.settimeout(5)
         if link.recv(1)!=b"N":return
         error="模型不可用，试试别的型号"
+        leases=acquire("camera","npu")
         engine=module.Engine(mode,model=model)
         error="镜头忙或不可用，请稍后重试"
         cam=camera.Camera(640,480,image.Format.FMT_RGB888,fps=30,buff_num=3)
@@ -170,7 +173,9 @@ def work(link,slot,mode,model):
         try:
             if cam is not None:cam.close()
         finally:
-            if engine is not None:engine.close()
+            try:
+                if engine is not None:engine.close()
+            finally:release(leases)
 
 if __name__=="__main__":
     mode,model,control,mem=sys.argv[1:]

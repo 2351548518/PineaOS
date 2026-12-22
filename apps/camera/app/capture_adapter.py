@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from pinea_hal import camera as capture, device
 
 SIZES=((1280,720),(1920,1080),(2560,1440))
 OPTIONS={
@@ -77,7 +78,7 @@ def _valid_movie(path):
             f.seek(start+length)
     return {b"ftyp",b"mdat",b"moov"}<=kinds
 
-class CaptureAdapter:
+class CaptureAdapter(capture.CameraOwner):
     def __init__(self,roots=None):
         self.roots=roots
         self.options={k:0 for k in OPTIONS}
@@ -93,6 +94,7 @@ class CaptureAdapter:
         self._base_luma=None
         self.last_check=0
         self.capture_attempted=False
+        self._mic_lease=None
 
     def _diag(self,e):
         tb=e.__traceback__
@@ -117,12 +119,8 @@ class CaptureAdapter:
         index=self.options["resolution"]
         try:
             w,h=SIZES[index]
-            self.primary=camera.Camera(w,h,image.Format.FMT_YVU420SP,fps=30,buff_num=3,
-                                       raw=bool(self.options["raw"]))
-            sw,sh=self.primary.get_sensor_size()
-            if w>sw or h>sh or (self.primary.width(),self.primary.height())!=(w,h):
-                raise ValueError("Resolution not native")
-            self.preview=self.primary.add_channel(512,288,image.Format.FMT_RGB888)
+            self._acquire(npu=False)
+            self.primary,self.preview=capture.open_capture(camera,image,w,h,bool(self.options["raw"]))
             self._base_luma=self.primary.luma()
             for key in ("iso","wb","ev"):
                 if self.options[key] or (key=="iso" and self.options["shutter"]):self._control(key)
@@ -141,6 +139,7 @@ class CaptureAdapter:
                 try:ch.close()
                 except Exception as exc:self._diag(exc)
         self._base_luma=None
+        self._release()
 
     def _control(self,key):
         from maix import camera
@@ -282,11 +281,13 @@ class CaptureAdapter:
                 image.Format.FMT_YVU420SP,video.VideoType.VIDEO_H264_CBR,30,30,rate)
             if self.options["audio"] and not self.interval:
                 try:
+                    self._mic_lease=device.acquire("microphone")
                     from maix import audio
                     self.pcm=(self.root/"audio.pcm").open("xb")
                     self.mic=audio.Recorder(sample_rate=48000,channel=1,block=False)
                 except Exception as exc:
                     self._diag(exc)
+                    self._drop_mic()
                     self.mic_failed=True
         except Exception:
             self._discard()
@@ -307,7 +308,7 @@ class CaptureAdapter:
                 if pcm:self.pcm.write(bytes(pcm))
             except Exception as exc:
                 self._diag(exc)
-                self.mic=None
+                self._drop_mic()
                 self.mic_failed=True
         if self.stream is not None:
             if encoded and encoded.is_valid():
@@ -316,8 +317,17 @@ class CaptureAdapter:
                 self.next_frame=now+self.interval
         else:self.written+=1
 
+    def _drop_mic(self):
+        mic,self.mic=self.mic,None
+        if mic is not None and hasattr(mic,"close"):
+            try:mic.close()
+            except Exception as exc:self._diag(exc)
+        del mic
+        lease,self._mic_lease=self._mic_lease,None
+        if lease is not None:device.release(lease)
+
     def _release_encoder(self):
-        self.mic=None
+        self._drop_mic()
         self.encoder=None
         for name in ("pcm","stream"):
             f=getattr(self,name)

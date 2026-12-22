@@ -1,11 +1,12 @@
 """UI protocol and bounded background work for foreground system utilities."""
 import threading, time
 from pathlib import Path
+from pinea_hal import camera as capture
 
 def safe(v,n=140):
     return ''.join(ch if ch.isprintable() else ' ' for ch in str(v)[:n]).strip()
 
-class Tool:
+class Tool(capture.CameraOwner):
     def __init__(self):
         self.task=None
         self.choice=[]
@@ -66,10 +67,15 @@ class Tool:
         if cam:
             try:cam.close()
             except Exception:pass
+        self._release()
     def preview(self,title,sub,action=None,size=(640,480)):
         from maix import camera,image
         self.end_camera()
-        self.camera=camera.Camera(*size,image.Format.FMT_RGB888,buff_num=3)
+        self._acquire(npu=False)
+        try:self.camera=camera.Camera(*size,image.Format.FMT_RGB888,buff_num=3)
+        except Exception:
+            self.end_camera()
+            raise
         self.scanning=not action
         self.next=time.monotonic()+.1
         self.expire=time.monotonic()+60

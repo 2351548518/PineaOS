@@ -1,6 +1,6 @@
 # MiniCPM Go · 松果 CAM
 
-本模块位于 `agent/MiniCPM_Go`。请连同 PineaOS 仓库一起检出。Rust 前台直接使用 [PineaSDK](../../frameworks/PineaSDK/)，[PineaDesk](../../desktop/PineaDesk/) 负责窗口与输入。模型执行器的主入口在 [native/agent](native/agent/main.cpp)。
+本模块位于 `agent/MiniCPM_Go`。请连同 PineaOS 仓库一起检出。Rust 前台直接使用 [PineaUI](../../frameworks/PineaUI/) 和 [PineaInput](../../frameworks/PineaInput/)，[PineaDesk](../../desktop/PineaDesk/) 负责窗口与输入。模型执行器的主入口在 [native/agent](native/agent/main.cpp)。
 
 [离线构建与回归](tools/offline70/README.md) · [当前设备上下文与任务验收](docs/QA70.md) · [本地资源与部署](#电脑工作台与部署)
 
@@ -136,7 +136,7 @@
 | 默认语音、工具对话、视频 | minicpm-o5-realtime，MAP WebSocket FC 双工 v5。名称中的 o5 是云端模型。 |
 | 轻聊 | MiniCPM-o-4.5-Realtime，独立语音会话，不使用工具。 |
 | 旧版自动文字模式 | 短翻译、润色、摘要、改写可选用 MiniCPM5-1B。 |
-| 普通聊天的文字 Agent | MiniCPM5-2B 处理简单消息或媒体任务首轮，MiniCPM-V-4.7-35B-A3B 处理代码、跨应用等复杂决策。可用能力见[本轮工具定义](native/agent/session.hpp)。 |
+| 普通聊天的文字 Agent | MiniCPM5-2B 处理简单消息或媒体任务首轮，MiniCPM-V-4.7-35B-A3B 处理代码、跨应用等复杂决策。可用能力见[本轮工具定义](native/agent/runtime/session.hpp)。 |
 | 任务内检查附件 | MiniCPM-V-4.7-35B-A3B 识图，MiniCPM-o 5 接收指定的 PCM 和可选 JPEG。O5 前台可提交整句目标给文字任务同一个执行器。 |
 | 智能团队、文字插件 | MiniCPM5-2B 做规划、复核和汇总，MiniCPM5-1B 执行成员任务和单个插件。 |
 | 悬浮读屏 | MiniCPM-V-4.7-35B-A3B，单帧及问题由用户确认后发出。离线选点不发请求。 |
@@ -179,7 +179,7 @@
 ```powershell
 Set-Location agent/MiniCPM_Go
 python -IB tools/layout.py check
-python -IB tools/rust_build.py
+python -IB tools/rust_build.py --offline --tests
 python -IB tools/build_ui53.py --test
 python -IB tools/deploy.py --check
 ```

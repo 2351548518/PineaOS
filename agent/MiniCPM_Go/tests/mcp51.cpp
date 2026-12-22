@@ -1,6 +1,6 @@
 // Build with g++ -std=c++17 tests/mcp51.cpp -lcjson -lsqlite3 -o /tmp/test-mcp51
 // Run as minicpm-go, not root. No model calls, user files or sensor access.
-#include "../native/agent/mcp51.hpp"
+#include "../native/agent/tools/mcp51.hpp"
 #include <cassert>
 int main(){
     using namespace native_agent;

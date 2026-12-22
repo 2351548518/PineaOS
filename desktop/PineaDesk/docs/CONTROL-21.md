@@ -14,8 +14,8 @@ Android 的[窗口焦点说明](https://developer.android.com/reference/android/
 
 ## 实现与边界
 
-* [C++ 会话管理器](../native/session_manager.cpp) 由 systemd 启动，在正常会话直接执行 [ARM64 前端](../native/frontend21.c)。[构建器](../native/compile21.py) 把 29 个桌面模块和 native_blit 通过 Cython 编译为内置模块。构建清单记录源文件、可执行文件与 libpython 的 SHA-256。
-* [Rust 手势与合成](../native/shade.rs) 根据按下位置决定本次触摸的归属，处理短拉、回拉、侧滑、速度、松手缓动和遮罩。面板和底层分别持有图像，拖动时只混合露出的区域。展开时保留应用最新帧，停止向显示层提交被完全遮挡的内容。
+* [C++ 会话管理器](../launcher/session_manager.cpp) 由 systemd 启动，在正常会话直接执行 [ARM64 前端](../native/frontend21.c)。[构建器](../native/compile21.py) 把 29 个桌面模块和 native_blit 通过 Cython 编译为内置模块。构建清单记录源文件、可执行文件与 libpython 的 SHA-256。
+* [Rust 手势与合成](../control_center/shade.rs) 根据按下位置决定本次触摸的归属，处理短拉、回拉、侧滑、速度、松手缓动和遮罩。面板和底层分别持有图像，拖动时只混合露出的区域。展开时保留应用最新帧，停止向显示层提交被完全遮挡的内容。
 * [控制中心](../app/shade.py) 只接管显示和输入。[桌面](../app/main.py) 继续处理应用消息、共享帧和确认应答。[设置与相册](../../../frameworks/PineaSDK/app/pinea_runtime.py) 在同一个页面实例上继续轮询，退出面板不会重建导航栈。面板内容按[分区缓存](../app/quick_panel.py)生成，设备状态定期更新。
 * 前端仍动态链接 CPython 3.13，依赖 MaixPy、Pillow 及部分 Python 对象。个别独立工作进程与异常恢复也使用 Python。前端当前没有实现完全去掉 Python 运行时。外部独占显示或绕过桌面的程序不经过这层输入路由。
 * [MiniCPM Go](../../../agent/MiniCPM_Go/app/automation/background/gesture_runner.py) 仅将通过精确程序路径、工作目录、启动参数及触屏持有者校验的桌面识别为会话所有者。跑分选择器按当前应用库、入口及适配器校验版本。没有新增自动触控目标或扩大操作范围。

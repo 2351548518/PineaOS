@@ -88,3 +88,12 @@ Thumbs.db
 *.pdb
 *.temp
 *.tmp
+
+!/tools/build/
+!/tools/build/**
+*.mud
+*.pt
+*.tflite
+*.pth
+*.safetensors
+/model-data/

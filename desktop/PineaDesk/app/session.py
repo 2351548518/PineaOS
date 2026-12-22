@@ -40,6 +40,7 @@ ALLOWED={
 GO53_ELF="8bdc840f571ab545d1c556121f946a61c364d2ffc48b5d9ead6c6096a0f53eab"
 # The same UI rebuilt with rustc --remap-path-prefix for a relocatable checkout.
 GO53_PORTABLE_ELF="6400c74d6d79db374b90447e137abc06fa91d20b9d89ff8ae8965cec80795996"
+GO53_MODULAR_ELF="2b43807881ab61cf10cba58c4801bc26abbc5b5ae967f75530599e9dc84923db"
 GO53_ENTRY="e642f8da7caab155e3fb0b32a9f4770378ff5640e596feaff95b266d210a7b46"
 
 def warmable(name):
@@ -220,7 +221,7 @@ def go_native53(root):
             info.st_nlink!=1 or not 10000<info.st_size<=6*1024*1024):return False
         if not _pinned(root,root/"main.py",GO53_ENTRY):return False
         with binary.open("rb") as f:
-            return hashlib.file_digest(f,"sha256").hexdigest() in (GO53_ELF,GO53_PORTABLE_ELF)
+            return hashlib.file_digest(f,"sha256").hexdigest() in (GO53_ELF,GO53_PORTABLE_ELF,GO53_MODULAR_ELF)
     except (OSError,RuntimeError,ValueError):return False
 
 

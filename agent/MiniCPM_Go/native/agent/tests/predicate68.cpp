@@ -1,4 +1,4 @@
-#include "../runtime/predicate68.hpp"
+#include "../verification/predicate68.hpp"
 #include <cassert>
 using native_agent::runtime68::compareCount;
 int main(){

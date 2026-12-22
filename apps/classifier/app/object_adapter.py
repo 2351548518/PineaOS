@@ -1,5 +1,6 @@
 """Local mobilenetv2 inference with completed-frame timings. No file or network I/O."""
 import time
+from pinea_hal import models
 from pinea_vision import VisionAdapter
 
 
@@ -20,10 +21,11 @@ class ObjectAdapter(VisionAdapter):
         try:
             if value!="mobilenetv2":
                 raise ValueError("unexpected model")
+            self._acquire()
             from maix import nn, image, camera
             self._method = "mobilenetv2"
             self._image = image
-            self._detector = model = nn.Classifier(model="/root/models/mobilenetv2.mud",dual_buff=False)
+            self._detector = model = nn.Classifier(model=models.model_path("mobilenetv2"),dual_buff=False)
             self._labels = tuple(model.labels)
             self._camera = camera.Camera(640,480,model.input_format())
             return "vision","ready"

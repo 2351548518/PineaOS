@@ -17,6 +17,7 @@ import wave
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 import ambient_voice as voice
+import pinea_device
 
 
 def wave_data(rate=16000, frames=12000):
@@ -75,6 +76,31 @@ class PoseTests(unittest.TestCase):
 
 
 class SpeechTests(unittest.TestCase):
+    def setUp(self):
+        acquire = patch.object(pinea_device, "acquire")
+        release = patch.object(pinea_device, "release")
+        self.acquire = acquire.start()
+        self.release = release.start()
+        self.addCleanup(acquire.stop)
+        self.addCleanup(release.stop)
+
+    def test_full_duplex_releases_both_resources_after_interruption(self):
+        req = {"mode": "talk", "skin": 0, "video_fd": 3}
+        with patch.object(voice, "_run_with_audio", side_effect=TimeoutError) as talk:
+            with self.assertRaises(TimeoutError):
+                voice.run(req)
+        self.acquire.assert_called_once_with("microphone", "speaker")
+        talk.assert_called_once_with(req)
+        self.release.assert_called_once_with(self.acquire.return_value)
+
+    def test_busy_audio_stops_before_any_cloud_request(self):
+        self.acquire.side_effect = OSError("busy")
+        with patch.object(voice, "_run_with_audio") as run:
+            with self.assertRaisesRegex(voice.VoiceFailure, "voice_device"):
+                voice.run({"mode": "talk", "skin": 1, "video_fd": 3})
+        run.assert_not_called()
+        self.release.assert_not_called()
+
     def test_near_end_only_on_new_voice_after_quiet(self):
         gate = voice.NearEnd()
         self.assertFalse(gate.sample(.08, False, 0.0))
@@ -104,6 +130,7 @@ class SpeechTests(unittest.TestCase):
                     voice.run(data)
             speak.assert_not_called()
             chat.assert_not_called()
+            self.acquire.assert_not_called()
 
     def test_all_roles_say_without_mic(self):
         text = "今天一起打个盹吧！"
@@ -129,6 +156,8 @@ class SpeechTests(unittest.TestCase):
                 play.assert_called_with(16000, b"\x14\x00\x00\x00" * 6000)
                 self.assertTrue(conn.getresponse.return_value.closed)
             mic.assert_not_called()
+            self.assertEqual([call.args for call in self.acquire.call_args_list], [("speaker",)] * 6)
+            self.assertEqual([call.args for call in self.release.call_args_list], [(self.acquire.return_value,)] * 6)
             self.assertEqual(len(prompts), 6)
             self.assertEqual([call.args[0] for call in status.call_args_list], ["connecting", "speaking", "done"] * 6)
             self.assertEqual(conn.close.call_count, 6)

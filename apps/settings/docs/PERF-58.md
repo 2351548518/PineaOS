@@ -7,7 +7,7 @@
 | 部分 | 代码与设备接口 |
 | --- | --- |
 | 两页 16 个入口、返回、翻页、确认、状态刷新 | [Rust 页面和状态机](../src/settings.rs)。15 个子页，另有一个「桌面」入口打开控制中心 |
-| 文字和图标 | [Rust 图标](../src/icons.rs)、[静态字模与动态数字合成](../src/menu_labels.rs)、[Rust 画布](../../../frameworks/PineaSDK/src/canvas.rs)。宿主通过 ctypes 传递字模，未收录文字由 Pillow 排版 |
+| 文字和图标 | [Rust 图标](../src/icons.rs)、[静态字模与动态数字合成](../src/menu_labels.rs)、[Rust 画布](../../../frameworks/PineaUI/src/canvas.rs)。宿主通过 ctypes 传递字模，未收录文字由 Pillow 排版 |
 | 设备信息 | Rust 读取内存、温度、频率和开机时间，Python 查询存储 |
 | 网络 | [Rust 交互](../src/wifi.rs)，[适配器](../app/settings_adapter.py)查询地址，[无线驱动](../app/settings_wireless.py)按需处理扫描、配网、重连及扫码 |
 | 显示、桌面 | 宿主读写背光，桌面控制中心仍含 [Python 界面](../../../desktop/PineaDesk/app/quick_panel.py) 和原生合成 |

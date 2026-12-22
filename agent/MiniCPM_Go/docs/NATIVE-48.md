@@ -35,7 +35,7 @@ ctl=/opt/pineacam/minicpm-go/goctl
 - `"$ctl" cancel 12` 提交取消请求。随后用 `job` 核对最终状态。
 - `log` 显示会话工具回执。`journal` 从本次启动以来的 `minicpm-go.service` 与 `pineadesk.service` 合计取最近 120 条记录，再按服务汇总数量、错误数和时间范围。可见范围由 SSH 账户的系统权限决定。
 
-[goctl](../native/cli/main.cpp) 的 `run` 使用[本机任务解析器](../native/agent/local.hpp)，`terminal` 使用[独立终端任务](../native/terminal/README.md)。两者接受的命令集不同，都不会把输入交给任意 Shell。SSH 登录本身持有的系统权限仍由登录账户决定。
+[goctl](../native/cli/main.cpp) 的 `run` 使用[本机任务解析器](../native/agent/runtime/local.hpp)，`terminal` 使用[独立终端任务](../native/terminal/README.md)。两者接受的命令集不同，都不会把输入交给任意 Shell。SSH 登录本身持有的系统权限仍由登录账户决定。
 
 ### 本机任务的语法和边界
 
@@ -62,12 +62,12 @@ ctl=/opt/pineacam/minicpm-go/goctl
 
 | 环节 | 第 48 版实现 |
 | --- | --- |
-| 常驻服务 | [Rust 调度器](../native/runtime.rs)处理连接、唤醒和子进程回收，[C++ 接口](../native/main.cpp)读写 SQLite。入队后主动唤醒，短任务刚启动时约每 50 毫秒检查一次，常规轮询间隔约 350 毫秒。执行队列同时只保留一个外部工作进程。 |
-| 本机执行和模型执行 | `verify=4` 的本机计划及 `verify=5` 的原生模型任务交给 `go-agent`。`agent_steps` 记录步骤，`agent_resume` 保存游标、等待问题和恢复上下文。参见[任务队列](../native/agent/queue.hpp)、[断点](../native/agent/run.hpp)和[存储](../native/store.hpp)。 |
+| 常驻服务 | [Rust 调度器](../native/crates/agent-runtime/src/lib.rs)处理连接、唤醒和子进程回收，[C++ 接口](../native/main.cpp)读写 SQLite。入队后主动唤醒，短任务刚启动时约每 50 毫秒检查一次，常规轮询间隔约 350 毫秒。执行队列同时只保留一个外部工作进程。 |
+| 本机执行和模型执行 | `verify=4` 的本机计划及 `verify=5` 的原生模型任务交给 `go-agent`。`agent_steps` 记录步骤，`agent_resume` 保存游标、等待问题和恢复上下文。参见[任务队列](../native/agent/runtime/queue.hpp)、[断点](../native/agent/runtime/run.hpp)和[存储](../native/store.hpp)。 |
 | 终端 | `kind=terminal` 交给 `go-terminal`。状态、文本管线和算术走原生实现。检查 Python 文件语法时仍启动固定的隔离 Python 编译器，只检查语法。 |
 | 保留的 Python | 面板、语音和实时音视频、前台输入及应用切换编排、部分插件与团队功能仍使用 Python。兼容分支继续调用 [worker.py](../worker.py)，包括图片问答、OCR、语音合成及部分旧任务。普通文字输入还会按意图分流。 |
 
-**模型工具循环。** 参考 DeepSeek Harness 的 [agent.ts](../../../../reference/deepseek-harness/packages/core/agent-loop/src/agent.ts) 和 dsh-Go 的 [运行时补丁](../../../../reference/dsh-Go/runtime/patches/dsh-agent-loop.diff)。板端 [loop.hpp](../native/agent/loop.hpp) 按轮次接收工具请求、检查整个批次、逐项回填结果，再决定是否继续。默认上限为 12 次模型步骤、24 次工具调用、每批 4 项，单次循环预算 86 秒。前序操作未完成时同批后续项会跳过，已知的重复写入复用回执，无法确认的历史操作不自动重放。[写入检查](../native/agent/admission.hpp)要求用户明确指定操作和目标文件，并受会话权限控制。技能正文和工具输出不能单独授予写入权限。
+**模型工具循环。** 参考 DeepSeek Harness 的 [agent.ts](../../../../reference/deepseek-harness/packages/core/agent-loop/src/agent.ts) 和 dsh-Go 的 [运行时补丁](../../../../reference/dsh-Go/runtime/patches/dsh-agent-loop.diff)。板端 [loop.hpp](../native/agent/runtime/loop.hpp) 按轮次接收工具请求、检查整个批次、逐项回填结果，再决定是否继续。默认上限为 12 次模型步骤、24 次工具调用、每批 4 项，单次循环预算 86 秒。前序操作未完成时同批后续项会跳过，已知的重复写入复用回执，无法确认的历史操作不自动重放。[写入检查](../native/agent/verification/admission.hpp)要求用户明确指定操作和目标文件，并受会话权限控制。技能正文和工具输出不能单独授予写入权限。
 
 **屏幕操作。** 参考 dsh-Go 的[手机操作循环](../../../../reference/dsh-Go/app/lib/phone/operator/phone_operator_loop.dart)和[动作检查](../../../../reference/dsh-Go/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/SafetyGate.kt)。板端由[前台步骤解析](../app/automation/sequence.py)、[运行回执](../app/automation/run_receipt.py)和 PineaDesk 共同验证目标、状态及返回结果。当时的亮度测试预先指定了打开设置、读取亮度、返回桌面三个动作。既有的[视觉操作模块](../app/automation/screen/goal_operator.py)另有授权范围。第 48 版的原生模型工具清单未提供任意应用读屏和坐标点击。
 

@@ -5,3 +5,8 @@ edition = "2021"
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+pinea-ui = { path = "../PineaUI" }
+pinea-input = { path = "../PineaInput" }
+pinea-media = { path = "../PineaMedia" }

@@ -4,6 +4,7 @@ Use the vendor gesture training aspect ratio, distinct from the general
 hand-landmark viewer. The shared bridge owns frame lifetime, overlay drawing,
 capture pause, error reporting and camera closure. No NumPy on this path.
 """
+from pinea_hal import npu
 from pinea_vision import VisionAdapter, _params
 
 
@@ -17,8 +18,9 @@ class GestureAdapter(VisionAdapter):
             method, path, thresholds = _params(value)
             if method != "hands":
                 raise ValueError("gesture model required")
+            self._acquire()
             from maix import camera, image, nn
-            model = nn.HandLandmarks(model=path)
+            model = npu.load_model(nn, method, path)
             self._detector = model
             self._method = method
             self._thresholds = thresholds

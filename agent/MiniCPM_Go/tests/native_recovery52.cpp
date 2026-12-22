@@ -1,5 +1,5 @@
 // Unprivileged, synthetic, offline. No model, device, shell execution or server.
-#include "../native/agent/checkpoint51.hpp"
+#include "../native/agent/runtime/checkpoint51.hpp"
 #include <csignal>
 #include <sys/wait.h>
 using namespace native_agent;

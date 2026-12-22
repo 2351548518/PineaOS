@@ -33,6 +33,8 @@ def memory():
     # Retain uncompressed personal media in anonymous memory only.
     return os.fdopen(os.memfd_create("pinea-inference",os.MFD_CLOEXEC),"w+b")
 
+from pinea_hal import models
+
 class Adapter:
     def __init__(self,app_id):
         self.app=app_id
@@ -52,6 +54,10 @@ class Adapter:
         if cam is not None:
             try:cam.close()
             except Exception:pass
+        lease, self._camera_lease = getattr(self, "_camera_lease", None), None
+        if lease is not None:
+            from pinea_hal import device
+            device.release(lease)
 
     def _finish(self,kill=False):
         p,self.proc=self.proc,None
@@ -111,9 +117,9 @@ class Adapter:
                 hint=""
                 if low and self.app in ("local_vlm","local_chat","image_generation"):
                     hint="小内存版 · 当前使用离线算法，右上角切换模式"
-                elif self.app=="speech" and not Path("/root/models/lmS/lg_6m.sfst").is_file():
+                elif self.app=="speech" and not (Path(models.MODEL_ROOT)/"lmS/lg_6m.sfst").is_file():
                     hint="未安装普通话词库，请选择数字或唤醒词"
-                return "ready",("cloud" if not Path("/root/models/lmS/lg_6m.sfst").is_file() else "local")+"\n"+hint
+                return "ready",("cloud" if not (Path(models.MODEL_ROOT)/"lmS/lg_6m.sfst").is_file() else "local")+"\n"+hint
             if value=="clear":self.close();return
             if value=="cancel":
                 self._camera_off()
@@ -131,6 +137,8 @@ class Adapter:
                 self.pic=self.cache=None
                 self.generated=False
                 self._camera_off()
+                from pinea_hal import device
+                self._camera_lease = device.acquire("camera")
                 from maix import camera,image
                 w,h=(1280,720) if self.app=="map_ocr_cam2" else (640,480)
                 self.cam=camera.Camera(w,h,image.Format.FMT_RGB888,fps=30,buff_num=3)

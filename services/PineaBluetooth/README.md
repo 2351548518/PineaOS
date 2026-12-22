@@ -43,7 +43,7 @@ BLE 客户端应在已配对的加密连接中，先订阅 TX，再向 RX 写入
 ## 构建与部署
 
 - [服务实现](src/bt.cpp) 使用 C++17、GIO 和 BlueZ 的 D-Bus 接口。[配对与 GATT](src/profiles.hpp)、[设备控制](src/control.hpp)、[键盘交接](src/clipboard.hpp) 分离。Linux 上安装编译器、pkg-config 和 GIO 开发文件后执行 `make` 和 `build/pinea-bt --test`。浏览器客户端测试使用 `node --test tests/send.test.cjs`。
-- [原生蓝牙界面](../../apps/settings/src/bluetooth.rs) 和 [键盘](../../frameworks/PineaSDK/src/ime.rs) 用 Rust 实现。在 Windows 主机的 PineaOS 仓库根目录运行以下命令重建相关应用。更换 MiniCPM Go 可执行文件时，需同步桌面的二进制校验值并重建桌面。
+- [原生蓝牙界面](../../apps/settings/src/bluetooth.rs) 和 [键盘](../../frameworks/PineaInput/src/ime.rs) 用 Rust 实现。在 Windows 主机的 PineaOS 仓库根目录运行以下命令重建相关应用。更换 MiniCPM Go 可执行文件时，需同步桌面的二进制校验值并重建桌面。
 - BlueALSA 3.0.0 以单独服务提供 A2DP Source。Ubuntu Jammy ARM64 组件经发行版 InRelease、Packages 和软件包摘要校验后，部署到 /opt/pineacam/bluetooth 及其 lib 目录。没有替换系统的 BlueZ 和 ALSA 库。路由仅对使用 plughw:0,1 播放链路的新流生效。
 - 蓝牙管理通过 /run/pinea-bt/control 的 root 专用 socket 按需启动。剪贴内容仅存在服务进程，/run/pinea-bt/clip 只含代次编号。空闲且无需维持音频输出或文本时，管理进程约 33 秒后退出。BlueALSA 独立运行。
 

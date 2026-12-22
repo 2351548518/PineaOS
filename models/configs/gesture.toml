@@ -1,0 +1,10 @@
+[sdk]
+pose = "yolo11s_pose"
+classify = "yolo11n_pose"
+hands = "hand_landmarks"
+
+[local]
+hand_landmarks = "hand_landmarks.mud"
+yolo11n_pose = "yolo11n_pose.mud"
+yolo11s_pose = "yolo11s_pose.mud"
+yolov8n_pose = "yolov8n_pose.mud"

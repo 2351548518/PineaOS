@@ -1,4 +1,5 @@
 """Explicit UI-only local edits. Worker tools read a separate, published snapshot."""
+from pinea_models import REMOTE
 import json
 import os
 from pathlib import Path
@@ -116,7 +117,7 @@ def queue_guide(data,sid,selected,service):
         except FileNotFoundError:pass
     _publish(path,dict(command=text,guide=selected["text"],expires=time.time()+180))
     try:
-        return service("tasks",op="add",kind="chat",model="MiniCPM5-2B",
+        return service("tasks",op="add",kind="chat",model=REMOTE["reason"],
                        text=text+"\n#skill:"+token,_sid=str(sid))
     except Exception:
         path.unlink(missing_ok=True)

@@ -6,10 +6,10 @@
 
 本机是 1 GiB 的 MaixCAM2，Linux 4.19.125 aarch64，固件 1.1.12。屏幕逻辑分辨率 640 × 480。沿用厂商 Linux、内核、显示和传感器驱动。图形会话专用于 Maix 应用，未引入 X11 或 Wayland 桌面环境。
 
-1. systemd 按固件原有顺序运行 pineacam-boot。接着直接执行 [C++ 管理器](../native/session_manager.cpp)。[pineadesk.service](../tools/session12.service) 已启用。launcher.service 只是同一单元的别名，让启动引导与 MaixVision 的依赖关系继续有效。
+1. systemd 按固件原有顺序运行 pineacam-boot。接着直接执行 [C++ 管理器](../launcher/session_manager.cpp)。[pineadesk.service](../../../system/services/pineadesk.service) 已启用。launcher.service 只是同一单元的别名，让启动引导与 MaixVision 的依赖关系继续有效。
 2. C++ 进程在前台程序结束时处理应用切换，验证注册表、入口类型、路径及归属。桌面异常结束时自动重新创建前台。连续失败会停用预热和伴侣进入恢复模式。没有旧版 Unix 请求桥接进程。
 3. 桌面由 /usr/local/libexec/pineadesk/pineadesk-session 直接启动，已移除 app.info 中的 pinea_desk 条目。资源目录 /maixapp/apps/pinea_desk 仍供摄像头适配器和现有应用按固定路径读取。原厂 /maixapp/apps/launcher 运行目录已删除。
-4. 桌面负责物理显示和托管输入。[Rust 模块](../native/blit.rs)处理动画合成，Python 适配器通过共享内存与进程内通信转交画面。原生适配器仅接管显示。独立应用关闭后重建桌面，可能短暂黑屏。具体范围见[逐项清单](COMPATIBILITY.md)。
+4. 桌面负责物理显示和托管输入。[Rust 模块](../compositor/blit.rs)处理动画合成，Python 适配器通过共享内存与进程内通信转交画面。原生适配器仅接管显示。独立应用关闭后重建桌面，可能短暂黑屏。具体范围见[逐项清单](COMPATIBILITY.md)。
 5. 状态采集并入桌面，独立应用前台期间才额外启动短时状态进程。空闲时数据库连接查询后即关闭，最多缓存 3 秒。WAL 数据变化会提前刷新。壁纸与预热选项在用户更改时原子写入 /var/lib/pineadesk/options.json。
 6. 系统手势预留左右各 22 个像素、上下各 24 个像素。横向最小位移 60，纵向 58，主方向位移至少为另一方向的 1.25 倍。起点在屏幕中间的滑动由页面处理。授权 AI 的跨应用操作继续使用独立前台，以便核对目标进程和触屏持有者。
 

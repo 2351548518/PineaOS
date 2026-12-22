@@ -37,6 +37,7 @@ def durations(path):
 
 def child(mode,folder):
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+    sys.path.insert(0,"/opt/pineacam/apps16/sdk")
     from capture_adapter import CaptureAdapter
     from PIL import Image
     root=Path(folder)

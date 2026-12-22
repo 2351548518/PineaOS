@@ -206,7 +206,7 @@ class GalleryAdapter:
         self._epoch, self._job, self._proc = 0, None, None
         self._movie, self._play, self._paused = None, None, False
         self._speaker_factory = _speaker if speaker_factory is None else speaker_factory
-        self._speaker = self._pcm = None
+        self._speaker = self._pcm = self._speaker_lease = None
         self._sound_deadline = None
         self._muted = self._has_track = self._sound_error = False
         self._image, self._deadline, self._pos = None, None, -1
@@ -276,13 +276,34 @@ class GalleryAdapter:
         _terminate(self._pcm)
         self._silence()
 
+    def _open_speaker(self):
+        # Called with _cv held. Take ownership only on the first audible frame.
+        from pinea_hal import device
+        self._speaker_lease = device.acquire("speaker")
+        try:
+            self._speaker = self._speaker_factory()
+        except BaseException:
+            self._release_speaker()
+            raise
+
+    def _release_speaker(self):
+        lease, self._speaker_lease = self._speaker_lease, None
+        if lease is not None:
+            from pinea_hal import device
+            device.release(lease)
+
     def _silence(self):
         # Called under the condition lock. Immediately discard pre-pause audio.
         out, self._speaker = self._speaker, None
         if out is not None:
-            _terminate(out)
-            out.stdin.close()
-            out.wait()
+            try:
+                _terminate(out)
+                try:
+                    out.stdin.close()
+                finally:
+                    out.wait()
+            finally:
+                self._release_speaker()
 
     def _audio_status(self):
         if not self._has_track:
@@ -473,6 +494,7 @@ class GalleryAdapter:
             with self._cv:
                 if self._speaker is out:
                     self._speaker = None
+                    self._release_speaker()
 
     def _samples(self, item, epoch, at):
         # Exactly 1/FPS seconds of mono samples per decoded frame. Reading
@@ -559,7 +581,7 @@ class GalleryAdapter:
                     if pcm and not self._muted:
                         try:
                             if self._speaker is None:
-                                self._speaker = self._speaker_factory()
+                                self._open_speaker()
                             if self._speaker.stdin.write(pcm) != len(pcm):
                                 raise OSError("audio buffer full")
                         except Exception:

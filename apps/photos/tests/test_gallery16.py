@@ -11,6 +11,9 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+from unittest.mock import Mock, patch
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "frameworks/PineaSDK/app"))
+from pinea_hal import device
 from gallery_adapter import GalleryAdapter, _duration, _tracks, FRAME_BYTES
 
 
@@ -319,6 +322,35 @@ class AdapterTest(unittest.TestCase):
         self.adapter.close()
         self.assertTrue(all(o.closed and o.reaped for o in self.outputs))
         self.assertIsNotNone(active.poll())
+
+    def test_speaker_lease_denied_without_blocking_video(self):
+        self.movie.write_bytes(SOUND_MOVIE)
+        with patch.object(device, "acquire", side_effect=OSError) as grant:
+            self.adapter.request("video_play", str(self.movie))
+            self.wait_for("video_audio", "unavailable")
+            self.wait_for("video_pos")
+            grant.assert_called_once_with("speaker")
+            self.assertEqual(self.outputs, [])
+
+    def test_speaker_lease_follows_output_lifetime(self):
+        lease = object()
+        with patch.object(device, "acquire", return_value=lease) as grant, \
+                patch.object(device, "release") as release:
+            self.movie.write_bytes(SOUND_MOVIE)
+            self.play()
+            self.wait_for("video_pos")
+            grant.assert_called_once_with("speaker")
+            self.adapter.request("video_pause", "")
+            self.adapter.request("video_stop", "")
+            release.assert_called_once_with(lease)
+            self.assertTrue(self.outputs[0].reaped)
+
+    def test_speaker_open_error_releases(self):
+        self.adapter._speaker_factory = Mock(side_effect=FileNotFoundError)
+        with patch.object(device, "acquire") as grant, patch.object(device, "release") as release:
+            self.assertRaises(FileNotFoundError, self.adapter._open_speaker)
+            release.assert_called_once_with(grant.return_value)
+            self.assertIsNone(self.adapter._speaker_lease)
 
     def test_missing_audio_device_does_not_interrupt_video(self):
         self.movie.write_bytes(SOUND_MOVIE)

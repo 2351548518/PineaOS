@@ -1,5 +1,5 @@
 // Isolated host policy tests. No provider, app, file delivery, or sensor access.
-#include "../native/agent/session.hpp"
+#include "../native/agent/runtime/session.hpp"
 #include <cassert>
 #include <filesystem>
 using namespace native_agent;

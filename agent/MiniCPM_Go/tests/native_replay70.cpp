@@ -1,6 +1,6 @@
 // Regression only. These two failed inputs were collected AFTER the blind
 // comparison. No provider, IPC, foreground, personal database or camera.
-#include "../native/agent/session.hpp"
+#include "../native/agent/runtime/session.hpp"
 #include <cassert>
 #include <filesystem>
 using namespace native_agent;

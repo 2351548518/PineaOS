@@ -19,15 +19,18 @@ SUITE = (
     "receipts68", "windows68", "predicate68", "native_safety51", "runtime64", "loop",
     "native_binding66", "native_scratch65", "native_program53", "program66", "windows65",
     "provenance64", "evidence63", "discovery70", "native_recovery52", "operands70",
-    "list_condition70",
+    "list_condition70", "context_layers",
 )
 WORKER = "worker53"
+SERVICE = "native_service"
 
 
 def compile_one(name):
     source = Path("native/agent/tests") / (name + ".cpp")
     if name == WORKER:
         source = Path("native/agent/main.cpp")
+    elif name == SERVICE:
+        source = Path("native/main.cpp")
     elif not (ROOT / source).is_file():
         source = Path("tests") / (name + ".cpp")
     flags = [
@@ -38,7 +41,9 @@ def compile_one(name):
         "-Wl,-z,now", "-Wl,-z,relro", "-pthread", "-s", *(LIB/k for k in LIBS), "-lm", "-lc",
         "-Wno-unqualified-std-cast-call", "-Wall", "-Wextra",
     ]
-    if name != WORKER:
+    if name == SERVICE:
+        flags += [ROOT/"build/libruntime.a","-ldl"]
+    elif name != WORKER:
         flags += ["-O0", "-U_FORTIFY_SOURCE"]
     log = CACHE / (name + ".compile")
     with tempfile.TemporaryDirectory(dir=CACHE) as folder:
@@ -58,8 +63,8 @@ def compile_one(name):
 
 def main(names):
     names = names or (WORKER, *SUITE)
-    if len(names) != len(set(names)) or not set(names) <= {*SUITE, WORKER}:
-        raise SystemExit("Use distinct offline70 test names, worker53, or no arguments for all.")
+    if len(names) != len(set(names)) or not set(names) <= {*SUITE, WORKER, SERVICE}:
+        raise SystemExit("Use distinct offline70 test names, native_service, worker53, or no arguments for all.")
     if not ZIG.is_file() or not all((LIB / file).is_file() for file in (*LIBS, "sqlite3.h")):
         raise SystemExit("Missing Zig or local C++ SDK. See tools/offline70/README.md.")
     with ThreadPoolExecutor(max_workers=3) as pool:

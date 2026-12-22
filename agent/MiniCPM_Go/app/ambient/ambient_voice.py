@@ -21,14 +21,18 @@ import time
 import wave
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    here = Path(__file__).resolve().parent
+    sys.path.insert(0, str(here))
+    if here.name == "ambient" and here.parent.name == "app":
+        sys.path.insert(1, str(here.parent / "runtime"))
 
 from ambient_persona import persona
 from ambient_reply import read_key
+from pinea_models import REMOTE
 
 GO = Path("/maixapp/apps/minicpm_go")
 HOST = "api.modelbest.cn"
-REALTIME = "wss://api.modelbest.cn/v1/realtime?model=minicpm-o5-realtime&mode=video"
+REALTIME = "wss://api.modelbest.cn/v1/realtime?model=" + REMOTE["realtime"] + "&mode=video"
 MAX_JPEG = 128 * 1024
 MAX_AUDIO = 1_200_000
 MAX_SECONDS = 12
@@ -57,7 +61,7 @@ def validate(req):
 
 def tts_request(skin, text):
     validate({"mode": "say", "skin": skin, "text": text})
-    return {"model": "VoxCPM2", "response_format": "wav",
+    return {"model": REMOTE["synthesis"], "response_format": "wav",
             "input": f"({persona(skin)[2]}){text}"}
 
 
@@ -747,7 +751,20 @@ def status(value):
 
 
 def run(req):
+    from pinea_device import acquire, release
     validate(req)
+    paths = ("speaker",) if req["mode"] == "say" else ("microphone", "speaker")
+    try:
+        leases = acquire(*paths)
+    except OSError as exc:
+        raise VoiceFailure("voice_device") from exc
+    try:
+        _run_with_audio(req)
+    finally:
+        release(leases)
+
+
+def _run_with_audio(req):
     status("connecting")
     if req["mode"] == "say":
         rate, pcm = synthesize(req["skin"], req["text"])

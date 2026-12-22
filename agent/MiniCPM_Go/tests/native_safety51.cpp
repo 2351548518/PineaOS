@@ -1,5 +1,5 @@
 // Offline, unprivileged, in a new private scratch directory only.
-#include "../native/agent/session.hpp"
+#include "../native/agent/runtime/session.hpp"
 #include <cassert>
 using namespace native_agent;
 int main(){

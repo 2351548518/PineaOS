@@ -38,7 +38,7 @@
 
 ## 系统启动与回退
 
-[启动项工具](../tools/boot_repairs.py)只适配本板原始配置。关闭未配置网段的 ISC DHCPv4、DHCPv6 自启，保留 USB 两个 udhcpd 服务。networkd-dispatcher 仅在 networkd 有运行状态时启动，指定已验证可导入 GLib 和 D-Bus 的系统 Python 3.10。TEE 的内核探测仍报告 `optee: api uid mismatch`，没有 `/dev/teepriv*`。tee-supplicant 在缺少设备时跳过。未刷写可信固件，未恢复 TEE 能力。
+[启动项工具](../../../system/init/boot_repairs.py)只适配本板原始配置。关闭未配置网段的 ISC DHCPv4、DHCPv6 自启，保留 USB 两个 udhcpd 服务。networkd-dispatcher 仅在 networkd 有运行状态时启动，指定已验证可导入 GLib 和 D-Bus 的系统 Python 3.10。TEE 的内核探测仍报告 `optee: api uid mismatch`，没有 `/dev/teepriv*`。tee-supplicant 在缺少设备时跳过。未刷写可信固件，未恢复 TEE 能力。
 
 备份在板端 `/root/pineadesk-rollback/before-0.13.0.tar.gz`，SHA-256 为 `0e3c9b3abc655a13edb95b339b36ae11d0b6597e98b6c3a98369434b9c99e33e`。以下命令分别运行，检查不会执行回退。
 

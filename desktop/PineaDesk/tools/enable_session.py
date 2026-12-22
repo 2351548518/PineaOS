@@ -1,7 +1,7 @@
 """Install only the system session for a verified, already-installed PineaDesk pair."""
 from pathlib import Path
 import os,sys,time,socket,subprocess,stat
-from install import APP,STATE,BACKUP,STOCK,SRC,digest,install,require
+from install import app_source,APP,STATE,BACKUP,STOCK,SRC,digest,install,require
 
 LIB=Path("/usr/local/libexec/pineadesk")
 UNIT=Path("/etc/systemd/system/pineadesk.service")
@@ -12,7 +12,7 @@ def setup():
     for name in ("main.py","system_bar.py","exclusive_flag.py","navigation.py","exclusive_pet.py"):
         f=APP/name
         require(f.resolve()==f and f.stat().st_uid==0 and not f.stat().st_mode&0o022 and
-                digest(f)==digest(SRC/"app"/name),"Check renderer "+name)
+                digest(f)==digest(app_source(name,SRC)),"Check renderer "+name)
     for directory in (LIB.parent,LIB):
         directory.mkdir(mode=0o755,exist_ok=True)
         require(directory.resolve()==directory and directory.stat().st_uid==0 and

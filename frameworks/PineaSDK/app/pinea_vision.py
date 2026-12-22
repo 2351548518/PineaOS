@@ -7,15 +7,10 @@ import math
 import time
 from itertools import islice
 
-_MODELS={
-    "depth":"depth_anything_v2_vits",
-    "pose":"yolo11s_pose",
-    "classify":"yolo11n_pose",
-    "mask":"yolo11n_seg",
-    "obb":"yolo11n_obb",
-    "ocr":"pp_ocr",
-    "hands":"hand_landmarks",
-}
+from pinea_hal import camera as capture, models, npu
+
+_MODELS=models.MODEL_IDS
+_params=npu.params
 _LIMIT=48
 
 
@@ -39,15 +34,7 @@ def _ocr_row(obj):
     return _row(x,y,max(xs)-x,max(ys)-y,1,0,0,points,obj.char_str())
 
 
-def _params(spec):
-    method,name,a,b,c=spec.split()
-    if _MODELS.get(method)!=name:raise ValueError
-    thresholds=tuple(map(float,(a,b,c)))
-    if not all(0<=v<=1 for v in thresholds):raise ValueError
-    return method,"/root/models/"+name+".mud",thresholds
-
-
-class VisionAdapter:
+class VisionAdapter(capture.CameraOwner):
     def __init__(self):
         self.error=None
         self._image=None
@@ -74,13 +61,9 @@ class VisionAdapter:
         self.error=None
         try:
             method,path,thresholds=_params(value)
+            self._acquire()
             from maix import camera,image,nn
-            if method=="depth":model=nn.DepthAnything(model=path,dual_buff=True)
-            elif method=="hands":model=nn.HandLandmarks(model=path)
-            elif method=="ocr":model=nn.PP_OCR(path)
-            elif method=="classify":model=nn.YOLO11(model=path,dual_buff=False)
-            elif method=="obb":model=nn.YOLO11(model=path,dual_buff=True)
-            else:model=nn.YOLO11(model=path)
+            model=npu.load_model(nn,method,path)
             self._detector=model
             self._method=method
             self._thresholds=thresholds
@@ -156,17 +139,9 @@ class VisionAdapter:
             return "vision","error"
 
     def media(self,path,w,h,zoom=False):
-        if path!="@camera" or self._frame is None or not (1<=w<=640 and 1<=h<=480):return None
+        if path!="@camera":return None
         try:
-            img=self._frame
-            rgb=self._image.Format.FMT_RGB888
-            if img.format()!=rgb:img=img.to_format(rgb)
-            if (img.width(),img.height())!=(w,h):
-                fit=self._image.Fit.FIT_COVER if zoom else self._image.Fit.FIT_FILL
-                img=img.resize(w,h,fit)
-            raw=img.to_bytes()
-            if len(raw)!=w*h*3:raise ValueError
-            return w,h,raw if isinstance(raw,bytes) else bytes(raw)
+            return capture.rgb(self._frame,self._image,w,h,zoom)
         except Exception as exc:
             self._diagnose(exc)
             return None
@@ -184,3 +159,4 @@ class VisionAdapter:
             try:camera.close()
             except Exception as exc:
                 if self.error is None:self._diagnose(exc)
+        self._release()

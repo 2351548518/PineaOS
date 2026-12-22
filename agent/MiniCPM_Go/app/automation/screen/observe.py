@@ -15,6 +15,7 @@ READER=Path(__file__).with_name("libobserve.so")
 BENCHMARK="1e452c5b11881d410a90bc2e780908c77b250d0876b50f7c1aaac2b6fd2484af"
 BENCH_SO="be53f4acca09ba8ebdfa150dd3aaf7513e878073f97f9830fae5eb2feb86ec87"
 BENCH_PORTABLE_SO="70af69e9e77a8124c8b5e25c23154eab17f07d53aec232badeb55fd0185e09b2"
+BENCH_MODULAR_SO="c72d96a453c6ae215f21afd6932f6f61a541063179e7068729c534aadcc29168"
 BENCH_ADAPTER="883bc3bd9659f91ddabdaa4d78d3b22e92bd54fde56498bd78bad90e00971c0f"
 LIVE=Path("/opt/pineacam/apps16")
 ENTRY=Path("/maixapp/apps/benchmark/main.py")
@@ -36,7 +37,7 @@ def benchmark_guard(pid):
     files=(ENTRY,page,adapter,script)
     stamps=tuple(trusted(p) for p in files)
     if any(s[2]>4*1024**2 for s in stamps):raise ValueError("应用文件异常")
-    for path,digest in zip(files,(BENCHMARK,(BENCH_SO,BENCH_PORTABLE_SO),BENCH_ADAPTER)):
+    for path,digest in zip(files,(BENCHMARK,(BENCH_SO,BENCH_PORTABLE_SO,BENCH_MODULAR_SO),BENCH_ADAPTER)):
         verify_file(path,digest)
     def valid():
         if (LIVE.resolve(strict=True)!=root or (folder/"disabled").exists()

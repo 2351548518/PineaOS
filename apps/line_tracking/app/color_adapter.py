@@ -152,6 +152,7 @@ class ColorAdapter(VisionAdapter):
             self.binary = False
             self.values = _load(self._config)
             try:
+                self._acquire(npu=False)
                 from maix import camera, image
                 self._image = image
                 self._camera = camera.Camera(320, 240, image.Format.FMT_RGB888)

@@ -11,11 +11,16 @@ import struct
 import sys
 import time
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from pinea_models import REMOTE
+
 MODES = {
     "fast": ("MiniCPM-V-4.7-1B", "用简洁中文描述画面，突出主要物体和位置。"),
-    "deep": ("MiniCPM-V-4.7-35B-A3B", "分析这张图片或图表，给出关键细节、数字和结论，模糊处标注不确定。"),
-    "ocr": ("MiniCPM-OCR-1.0", "将这份文档解析成 Markdown"),
-    "verify": ("MiniCPM-OCR-1.0", "识别单段文字并用 Jev 核验"),
+    "deep": (REMOTE["vision"], "分析这张图片或图表，给出关键细节、数字和结论，模糊处标注不确定。"),
+    "ocr": (REMOTE["ocr"], "将这份文档解析成 Markdown"),
+    "verify": (REMOTE["ocr"], "识别单段文字并用 Jev 核验"),
 }
 
 
@@ -120,11 +125,16 @@ def viewfinder(channel):
         slot = bytearray(RGB_SIZE)
         preview = Preview(slot)
         _check_link(channel)
-        cam = camera.Camera(640, 480, image.Format.FMT_RGB888, fps=30, buff_num=3)
+        from pinea_device import acquire, release
+        leases = acquire("camera")
         try:
-            photo = _preview_loop(channel, cam, image, preview, slot)
+            cam = camera.Camera(640, 480, image.Format.FMT_RGB888, fps=30, buff_num=3)
+            try:
+                photo = _preview_loop(channel, cam, image, preview, slot)
+            finally:
+                cam.close()
         finally:
-            cam.close()
+            release(leases)
     # The UI sees the completion packet only after the media lease is free.
     if photo is not None:
         channel.sendall(HEADER.pack(b"J", len(photo)))
@@ -210,7 +220,6 @@ def handle(request, call):
 def main():
     import resource
     resource.setrlimit(resource.RLIMIT_CORE, (0,0))
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     if sys.argv[1:]==["--viewfinder"]:
         if "GO54_NO_CAPTURE" in os.environ:
             raise SystemExit(2)

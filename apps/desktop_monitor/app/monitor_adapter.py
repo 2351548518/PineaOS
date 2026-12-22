@@ -114,6 +114,10 @@ class MonitorAdapter:
         if camera:
             try:camera.close()
             except Exception:pass
+        lease, self._camera_lease = getattr(self, "_camera_lease", None), None
+        if lease is not None:
+            from pinea_hal import device
+            device.release(lease)
         self.due=0
 
     def close(self):
@@ -126,6 +130,8 @@ class MonitorAdapter:
         self._stop()
         if value=="scan":
             try:
+                from pinea_hal import device
+                self._camera_lease = device.acquire("camera")
                 from maix import camera,image
                 self.cam=camera.Camera(320,240,image.Format.FMT_RGB888)
                 self.mode="scan"

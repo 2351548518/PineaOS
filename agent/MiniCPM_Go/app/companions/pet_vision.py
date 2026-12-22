@@ -3,12 +3,8 @@ import math
 import time
 
 MODES = {"hand": "手势玩伴", "face": "表情互动", "pose": "姿势挑战", "smile": "笑脸挑战"}
-MODELS = {
-    "hand": ("hand_landmarks",),
-    "face": ("yolov8n_face", "yolo11s_face"),
-    "pose": ("yolo11n_pose", "yolo11s_pose", "yolov8n_pose"),
-    "smile": ("yolov8n_face", "yolo11s_face"),
-}
+from pinea_models import COMPANION, model_path
+MODELS = {k: COMPANION[k] for k in MODES}
 # The second field is a sprite() pose. Neither text nor score implies identity.
 _EVENTS = {
     "palm": ("和你击掌", "play"), "wave": ("挥手打招呼", "wake"),
@@ -217,8 +213,7 @@ class Engine:
         self._prev_time = None
         self._reset()
         self._detector = self._landmarks = self._classifier = None
-        root = "/root/models/"
-        path = root + self.model + ".mud"
+        path = model_path(self.model)
         try:
             if mode == "hand":
                 self._detector = nn.HandLandmarks(model=path)
@@ -226,11 +221,11 @@ class Engine:
                 detector = nn.YOLO11 if self.model.startswith("yolo11") else nn.YOLOv8
                 self._detector = detector(model=path, dual_buff=False)
                 if mode == "face":
-                    self._landmarks = nn.FaceLandmarks(model=root + "face_landmarks.mud")
+                    self._landmarks = nn.FaceLandmarks(model=model_path("face_landmarks"))
                 elif mode == "smile":
                     # Maix's alignment helper with an empty path loads no landmark model.
                     self._landmarks = nn.FaceLandmarks(model="")
-                    self._classifier = nn.Classifier(model=root + "face_emotion.mud", dual_buff=False)
+                    self._classifier = nn.Classifier(model=model_path("face_emotion"), dual_buff=False)
         except Exception:
             self.close()
             raise
