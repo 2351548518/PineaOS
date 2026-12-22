@@ -40,7 +40,7 @@ impl Drop for Claim<'_> {
 impl State {
     fn reserve(&self, bits: u8) -> Option<Claim<'_>> {
         self.mask
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
                 (used & bits == 0).then_some(used | bits)
             })
             .ok()?;
@@ -126,7 +126,7 @@ pub fn serve(kind: Role) -> io::Result<()> {
         };
         if state
             .connected
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
                 (n < 12).then_some(n + 1)
             })
             .is_err()
