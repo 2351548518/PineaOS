@@ -109,8 +109,9 @@ def staged(scope):
         blobs[p] = raw
     ui_sha = v.sha(blobs[r.A / "go-ui53"])
     assert any(
-        (key + '="' + ui_sha + '"').encode() in blobs[r.D / "session.py"].splitlines()
-        for key in ("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF")
+        (key + sep + '"' + ui_sha + '"').encode() in blobs[r.D / "session.py"].splitlines()
+        for sep in ("=", " = ")
+        for key in ("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF", "GO_FRONTEND_ELF")
     )
     return blobs
 

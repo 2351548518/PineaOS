@@ -87,12 +87,17 @@ def test_matching_desktop_checks_both_pins():
     if not session.is_file():
         return
     code = session.read_text("utf8")
-    assert 'if app_id=="minicpm_go":return go_native53(APPS/app_id)' in code
-    assert 'if name=="minicpm_go":return False' in code
-    for keys, f in (
-        (("GO53_ENTRY",), "app/main.py"),
-        (("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF"), "build/ui53/go-ui53"),
+    functions = {
+        node.name: node for node in ast.parse(code).body if isinstance(node, ast.FunctionDef)
+    }
+    for name, check in (
+        ("verified", 'if app_id == "minicpm_go": return go_native53(APPS / app_id)'),
+        ("warmable", 'if name == "minicpm_go": return False'),
     ):
+        expected = ast.dump(ast.parse(check).body[0])
+        assert any(ast.dump(stmt) == expected for stmt in functions[name].body)
+    pins = layout.frontend_pins(code)
+    for f, keys in layout.FRONTEND_PINS.items():
         if (ROOT / f).is_file():
             h = hashlib.sha256((ROOT / f).read_bytes()).hexdigest()
-            assert any(key + '="' + h + '"' in code.splitlines() for key in keys)
+            assert any(pins.get(key) == h for key in keys)

@@ -98,10 +98,16 @@ def grade(index, answer, trace, steps, foreground, question):
     check(normalized(answer) == normalized(expected), "answer-mismatch")
 
 
+def rust_tokens(path):
+    """Ignore layout outside string literals, keeping the text shown on screen intact."""
+    tokens = re.findall(r'"(?:\\.|[^"\\])*"|//[^\n]*|[^\s"/]+|/', path.read_text(encoding="utf-8"))
+    return "".join(t for t in tokens if not t.startswith("//"))
+
+
 def check_sources():
     """Cross-check IDs, headers and public option names in the local Rust tree."""
     projects = HERE.parents[2] / "apps"
-    studio = (projects / "local_chat/src/studio.rs").read_text(encoding="utf-8")
+    studio = rust_tokens(projects / "local_chat/src/studio.rs")
     for app, feature in [
         (ART, "Art"),
         (DOC, "Ocr"),
@@ -109,15 +115,16 @@ def check_sources():
         (VISION, "Vista"),
         (LOCAL, "Vision"),
     ]:
-        src = (projects / app / "src/lib.rs").read_text(encoding="utf-8")
+        src = rust_tokens(projects / app / "src/lib.rs")
         check(f'Studio,"{app}",Studio::new(Feature::{feature})' in src, "studio-binding")
         check(f'{feature}=>("{TITLE[app]}",' in studio, "studio-header")
-        row = next(
-            line for line in studio.splitlines() if line.strip().startswith(feature + "=>&[(")
-        )
+        # Match only the options array, not the separate prompt list.
+        group = re.search(rf"\b{feature}=>&\[(\(.+?)\]", studio)
+        check(group is not None, "missing-studio-options")
+        row = group.group(1)
         check(tuple(re.findall(r'\("[^"]+","([^"]+)",', row)) == CHOICES[app], "studio-options")
     check('c.header("选择模式","返回")' in studio, "menu-header")
-    dash = (projects / DASH / "src/lib.rs").read_text(encoding="utf-8")
+    dash = rust_tokens(projects / DASH / "src/lib.rs")
     check(
         f'Monitor,"{DASH}",' in dash
         and f'c.header("{TITLE[DASH]}","切换设备")' in dash

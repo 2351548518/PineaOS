@@ -235,6 +235,7 @@ def pump(
                 channel.settimeout(0.012 if stream else 0.05)
                 sent = None
                 forced = None
+                at_exit = 0
                 lift_due = retry_at = None
 
                 def feedback(now):

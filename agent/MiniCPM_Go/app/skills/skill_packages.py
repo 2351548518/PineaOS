@@ -105,11 +105,12 @@ def _scalar(raw):
 
 def _fields(lines):
     fields = {}
+    block = None
     for line in lines:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if line.startswith(" "):
-            _require(fields)
+            _require(block is not None)
             block.append(line.strip())
             continue
         match = re.fullmatch(r"([A-Za-z][\w-]*):(?:[ \t]+(.*))?", line)

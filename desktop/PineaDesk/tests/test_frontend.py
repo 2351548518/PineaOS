@@ -34,6 +34,23 @@ class Sources(unittest.TestCase):
         self.assertEqual(ns["result"], "/maixapp/apps/pinea_desk/example.py")
         self.assertEqual(ns["__doc__"], "intro")
 
+    def test_build_uses_syntax_not_literal_substitutions(self):
+        for line in ("a,b=offsets[i:i+2]", "a, b = offsets[i : i + 2]"):
+            source = f'notice = "{line}"\n{line}\nfor x in (1,) if ok else (1,2): pass\n'
+            result = front.prepare("sample", source.encode())
+            self.assertIn(f'notice = "{line}"', result)
+            self.assertIn("tuple(offsets[", result)
+            self.assertIn("if ok else [", result)
+            compile(result, "sample.py", "exec")
+
+    def test_multiline_slice_with_utf8_offsets(self):
+        sample = "左, 右 = span[\n    i:i + 2\n]\n"
+        compiled = front.prepare("example", sample.encode())
+        self.assertIn("tuple(span[", compiled)
+        env = {"i": 1, "span": b"abc"}
+        exec(compiled, env)
+        self.assertEqual((env["左"], env["右"]), (98, 99))
+
     def test_scope(self):
         inputs = front.inputs()
         expected = {
@@ -105,16 +122,19 @@ for pose in ("wave","joy"):
         compile(program, "frontend21 renderer self-test", "exec")
         self.assertIn("import buddy_ui", program)
         self.assertIn("u.detail(", program)
-        self.assertEqual(raw.count("check()"), 1)
-        self.assertIn('checking=argc==2 && strcmp(argv[1],"--check")==0', raw)
-        self.assertIn("checking ? check() : desktop()", raw)
-        self.assertIn("c.parse_argv=0", raw)
-        self.assertNotIn("execv(", raw)
-        self.assertIn("PyConfig_InitIsolatedConfig", raw)
-        self.assertIn("PyImport_ExtendInittab", raw)
-        self.assertIn("install_signal_handlers=1", raw)
-        self.assertIn("write_bytecode=0", raw)
-        self.assertIn('strcmp(argv[1],ENTRY)', raw)
+        # Accept C layout differences while keeping string contents significant.
+        tokens = re.findall(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/|[^\s"/]+|/', raw, re.S)
+        code = "".join(t for t in tokens if not t.startswith(("//", "/*")))
+        self.assertEqual(code.count("check()"), 1)
+        self.assertIn('checking=argc==2&&strcmp(argv[1],"--check")==0', code)
+        self.assertIn("checking?check():desktop()", code)
+        self.assertIn("c.parse_argv=0", code)
+        self.assertNotIn("execv(", code)
+        self.assertIn("PyConfig_InitIsolatedConfig", code)
+        self.assertIn("PyImport_ExtendInittab", code)
+        self.assertIn("install_signal_handlers=1", code)
+        self.assertIn("write_bytecode=0", code)
+        self.assertIn('strcmp(argv[1],ENTRY)', code)
 
     @unittest.skipUnless(front.PRODUCT.is_file(), "Build native/frontend21 first")
     def test_release(self):

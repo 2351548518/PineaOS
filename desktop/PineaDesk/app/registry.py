@@ -21,6 +21,7 @@ def _valid_id(value):
 def _sections(stream):
     # Read one section at a time. A malformed section must not change the
     # preceding app's metadata or prevent later installed apps from loading.
+    app_id = ""
     fields = None
     for line in stream:
         line = line.strip()

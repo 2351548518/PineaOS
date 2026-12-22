@@ -78,6 +78,7 @@ class CameraHotPath(unittest.TestCase):
                     self.assertEqual(len(raw), w * h * 3 // 2)
                     pic = Picture(w, h, raw)
                     self.a.primary.read.return_value = pic
+                    rows = None
                     for i in range(2):
                         expected = reference(pic.raw, w, h, instant.strftime("%Y-%m-%d  %H:%M:%S"))
                         self.assertTrue(self.a._read_full() == (w, h, 9, expected))

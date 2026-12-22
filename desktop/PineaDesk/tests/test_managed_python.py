@@ -49,16 +49,26 @@ class VerifiedRoutes(unittest.TestCase):
 
     def test_only_pinned_go_builds_and_one_launcher(self):
         self.assertEqual(
-            len({session.GO53_ELF, session.GO53_PORTABLE_ELF, session.GO53_MODULAR_ELF}), 3
+            len(
+                {
+                    session.GO53_ELF,
+                    session.GO53_PORTABLE_ELF,
+                    session.GO53_MODULAR_ELF,
+                    session.GO_FRONTEND_ELF,
+                }
+            ),
+            4,
         )
         for pin in (
             session.GO53_ELF,
             session.GO53_PORTABLE_ELF,
             session.GO53_MODULAR_ELF,
+            session.GO_FRONTEND_ELF,
             session.GO53_ENTRY,
         ):
             self.assertRegex(pin, "^[0-9a-f]{64}$")
         old, portable, modular = b"legacy" * 2000, b"portable" * 2000, b"modular" * 2000
+        normalized = b"normalized" * 2000
         root = session.APPS / "minicpm_go"
 
         def check(blob, *, mode=0o100755, links=1, entry=b"main"):
@@ -74,6 +84,7 @@ class VerifiedRoutes(unittest.TestCase):
                     GO53_ENTRY=hashlib.sha256(b"main").hexdigest(),
                     GO53_ELF=hashlib.sha256(old).hexdigest(),
                     GO53_PORTABLE_ELF=hashlib.sha256(portable).hexdigest(),
+                    GO_FRONTEND_ELF=hashlib.sha256(normalized).hexdigest(),
                     GO53_MODULAR_ELF=hashlib.sha256(modular).hexdigest(),
                 ),
                 patch.object(Path, "resolve", lambda path: path),
@@ -83,7 +94,7 @@ class VerifiedRoutes(unittest.TestCase):
             ):
                 return session.go_native53(root)
 
-        for data in (old, portable, modular):
+        for data in (old, portable, modular, normalized):
             self.assertTrue(check(data))
             self.assertFalse(check(data[:-1] + b"x"))
             self.assertFalse(check(data, mode=0o100775))

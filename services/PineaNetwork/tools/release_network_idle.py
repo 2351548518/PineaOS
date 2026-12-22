@@ -104,9 +104,9 @@ def staged(scope):
         elif not src.startswith("system/"):
             assert raw[:6] == b"\x7fELF\x02\x01" and raw[18:20] == b"\xb7\x00"
         blobs[p] = raw
-    assert ('GO53_ELF="' + v.sha(blobs[r.A / "go-ui53"]) + '"').encode() in blobs[
-        r.D / "session.py"
-    ]
+    digest = v.sha(blobs[r.A / "go-ui53"])
+    lines = blobs[r.D / "session.py"].splitlines()
+    assert any(f'GO53_ELF{sep}"{digest}"'.encode() in lines for sep in ("=", " = "))
     return blobs
 
 

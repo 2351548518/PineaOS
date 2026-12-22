@@ -21,6 +21,28 @@ PATHS = {
 
 
 class AgentModules(unittest.TestCase):
+    def test_frontend_pins_ignore_whitespace_but_require_literal_assignments(self):
+        read = LAYOUT["frontend_pins"]
+        digest = "a" * 64
+        for sep in ("=", " = "):
+            statement = f'GO53_ENTRY{sep}"{digest}"'
+            self.assertEqual(read(statement), {"GO53_ENTRY": digest})
+            self.assertEqual(read("# " + statement), {})
+            self.assertEqual(read("def inner():\n    " + statement), {})
+            with self.assertRaises(ValueError):
+                read(statement + "\n" + statement)
+        for value in ('"short"', 'get_pin()', '"a" * 64', 'None'):
+            with self.assertRaises(ValueError):
+                read("GO53_ENTRY = " + value)
+
+    def test_matching_desktop_exports_all_frontend_pins(self):
+        path = ROOT.parents[1] / "desktop/PineaDesk/app/session.py"
+        if not path.is_file():
+            self.skipTest("standalone agent checkout")
+        pins = LAYOUT["frontend_pins"](path.read_bytes())
+        for group in LAYOUT["FRONTEND_PINS"].values():
+            self.assertTrue(set(group) <= pins.keys())
+
     def test_release_covers_agent_headers_and_local_includes(self):
         actual = {p.relative_to(ROOT).as_posix() for p in (ROOT / "native/agent").rglob("*.hpp")}
         staged = {s for s in PATHS if s.startswith("native/agent/") and s.endswith(".hpp")}

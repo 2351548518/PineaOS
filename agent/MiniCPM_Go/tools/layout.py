@@ -1,6 +1,8 @@
 """Host-only source inventory and legacy board layout. See docs/LAYOUT.md."""
 
 import argparse
+import ast
+import re
 import hashlib
 from importlib.util import spec_from_file_location
 import os
@@ -14,6 +16,35 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+FRONTEND_PINS = {
+    "app/main.py": ("GO53_ENTRY",),
+    "build/ui53/go-ui53": ("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF", "GO_FRONTEND_ELF"),
+}
+
+
+def frontend_pins(source):
+    """Read literal desktop pins without importing the desktop or executing any code."""
+    tree = ast.parse(source)
+    fields = {key for keys in FRONTEND_PINS.values() for key in keys}
+    result = {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+            continue
+        target = node.targets[0]
+        if not isinstance(target, ast.Name) or target.id not in fields:
+            continue
+        value = node.value
+        if (
+            target.id in result
+            or not isinstance(value, ast.Constant)
+            or not isinstance(value.value, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", value.value)
+        ):
+            raise ValueError(f"Invalid or duplicate desktop pin: {target.id}")
+        result[target.id] = value.value
+    return result
+
 
 # Only named artifacts may leave app/. Never glob credentials, notebooks,
 # host libraries or caches into a release. Keep __file__-relative assets nearby.

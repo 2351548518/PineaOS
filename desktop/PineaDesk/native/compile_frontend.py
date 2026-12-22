@@ -54,29 +54,49 @@ def inputs():
     return {name: modules[name] for name in sorted(modules, key=lambda s: (s == "native_blit", s))}
 
 
+def prepare_loops(text, tree):
+    """Adapt slice unpacking and varying tuple lengths for Cython 3.2.9.
+
+    Select syntax nodes instead of replacing snippets of Python source. Byte
+    columns from ast remain valid for lines containing multibyte characters.
+    """
+    lines = text.encode("utf8").splitlines(keepends=True)
+    edits = []
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Tuple)
+            and isinstance(node.value, ast.Subscript)
+            and isinstance(node.value.slice, ast.Slice)
+            and isinstance(node.value.value, ast.Name)
+            and node.value.value.id in {"run", "span", "offsets"}
+        ):
+            rhs = node.value
+            edits.append((rhs.end_lineno, rhs.end_col_offset, 0, b")"))
+            edits.append((rhs.lineno, rhs.col_offset, 0, b"tuple("))
+        if not isinstance(node, ast.For) or not isinstance(node.iter, ast.IfExp):
+            continue
+        left, right = node.iter.body, node.iter.orelse
+        if (
+            isinstance(left, ast.Tuple)
+            and isinstance(right, ast.Tuple)
+            and len(left.elts) != len(right.elts)
+        ):
+            for branch in (left, right):
+                edits.append((branch.lineno, branch.col_offset, 1, b"["))
+                edits.append((branch.end_lineno, branch.end_col_offset - 1, 1, b"]"))
+    for lineno, col, size, value in sorted(edits, reverse=True):
+        line = lines[lineno - 1]
+        lines[lineno - 1] = line[:col] + value + line[col + size :]
+    return b"".join(lines).decode("utf8")
+
+
 def prepare(name, data):
     """Keep logical .py locations stable even for inittab modules without a file loader."""
     text = data.decode("utf-8-sig").replace("\r\n", "\n")
-    # Cython 3.2.9 can trip an assertion when it tries to infer individual
-    # indices during unpacking from a variable-offset slice. Materialising
-    # only these tiny tuples preserves Python unpacking order and lengths.
-    for assignment in (
-        "r, g, b, _ = run[i:i + 4]",
-        "start,end=offsets[i:i+2]",
-        "r,g,b = span[i:i+3]",
-    ):
-        lhs, rhs = assignment.split("=")
-        text = text.replace(assignment, lhs + "=tuple(" + rhs + ")")
-    # Cython interprets the varying-length tuple literals as incompatible
-    # fixed-length C tuples. Only these constant iteration ranges need lists.
-    text = text.replace(
-        '((-1,1) if dance or pose=="joy" else (1,))', '([-1,1] if dance or pose=="joy" else [1])'
-    )
-    text = text.replace(
-        '((0,) if settings.get("quiet") is True or pose == "rest" else (0, 2))',
-        '([0] if settings.get("quiet") is True or pose == "rest" else [0, 2])',
-    )
     tree = ast.parse(text, name + ".py")
+    text = prepare_loops(text, tree)
     line = 0
     for node in tree.body:
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and not line:

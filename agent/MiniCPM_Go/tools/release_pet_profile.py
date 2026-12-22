@@ -61,10 +61,11 @@ def check(data, expected):
             assert raw[:6] == b"\x7fELF\x02\x01" and raw[18:20] == b"\xb7\0", name
     assert 10000 < len(data["go-ui53"]) <= 6 * 1024 * 1024
     lines = data["session.py"].splitlines()
-    assert ('GO53_ENTRY="' + ENTRY + '"').encode() in lines
+    assert any(('GO53_ENTRY' + sep + '"' + ENTRY + '"').encode() in lines for sep in ("=", " = "))
     assert any(
-        (key + '="' + expected["go-ui53"] + '"').encode() in lines
-        for key in ("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF")
+        (key + sep + '"' + expected["go-ui53"] + '"').encode() in lines
+        for sep in ("=", " = ")
+        for key in ("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF", "GO_FRONTEND_ELF")
     )
 
 

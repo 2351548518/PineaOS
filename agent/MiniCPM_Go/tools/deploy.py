@@ -25,7 +25,7 @@ def run(t, cmd):
 
 def release_inputs(*, offline=False):
     """Validate every file before contacting a board. Keep legacy destination names."""
-    from layout import source_path
+    from layout import FRONTEND_PINS, frontend_pins, source_path
     from node_setup import ensure
     from hashlib import sha256
 
@@ -283,13 +283,10 @@ def release_inputs(*, offline=False):
             )
     # Keep the unit at the old staging location expected by tools/install.py.
     sources["minicpm-go.service"] = ROOT.parents[1] / "system/services/minicpm-go.service"
-    pins = (ROOT.parents[1] / "desktop/PineaDesk/app/session.py").read_text(encoding="utf8")
-    for name, keys in (
-        ("app/main.py", ("GO53_ENTRY",)),
-        ("build/ui53/go-ui53", ("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF")),
-    ):
+    pins = frontend_pins((ROOT.parents[1] / "desktop/PineaDesk/app/session.py").read_bytes())
+    for name, keys in FRONTEND_PINS.items():
         digest = hashlib.sha256(sources[name].read_bytes()).hexdigest()
-        if not any(key + '="' + digest + '"' in pins.splitlines() for key in keys):
+        if not any(pins.get(key) == digest for key in keys):
             raise ValueError("Native frontend release pins disagree: " + name)
     missing = [name for name, src in sources.items() if not src.is_file()]
     if missing:
