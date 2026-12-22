@@ -23,6 +23,6 @@ MaixCAM2，固件 1.1.12。先固定为 200 毫秒测 6 秒，再以 50 毫秒�
 
 板载模型回放用公开手掌样例合成 6 组 100 到 400 毫秒的往返轨迹，时间戳间隔为模拟的 50 毫秒。6 组均命中一次，静止、轻微抖动及两个方向的单向移动共 4 组都未触发。模拟首个有效位置到事件约 100 至 250 毫秒，实际模型单步平均耗时约 11.9 毫秒。回放已对齐首帧，不能据此保证任何 100 毫秒的真人快速动作都能检出。
 
-[真机采样脚本](../../../desktop/PineaDesk/tests/buddy_speed.py) · [动态回放](../tests/ambient_wave_samples.py) · [感知调度](../app/ambient_sensor.py) · [手部轨迹](../app/pet_vision.py) · [桌面反馈](../../../desktop/PineaDesk/app/buddy.py)
+[真机采样脚本](../../../desktop/PineaDesk/tests/buddy_speed.py) · [动态回放](../tests/ambient_wave_samples.py) · [感知调度](../app/ambient/ambient_sensor.py) · [手部轨迹](../app/companions/pet_vision.py) · [桌面反馈](../../../desktop/PineaDesk/app/buddy.py)
 
 升级前应用备份位于板端 `/root/pineadesk-rollback/before-0.10.2.tar.gz`。

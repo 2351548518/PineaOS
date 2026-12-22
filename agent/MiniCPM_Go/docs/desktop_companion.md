@@ -56,7 +56,7 @@
 ## 开发定位
 
 * [桌面生命周期和交互](../../../desktop/PineaDesk/app/buddy.py) · [资源锁和限额](../../../desktop/PineaDesk/app/buddy_io.py) · [界面](../../../desktop/PineaDesk/app/buddy_ui.py)
-* [本地感知](../app/ambient_sensor.py) · [云端妙语](../app/ambient_reply.py) · [Go 音视频交接](../app/live.py)
+* [本地感知](../app/ambient/ambient_sensor.py) · [云端妙语](../app/ambient/ambient_reply.py) · [Go 音视频交接](../app/voice/live.py)
 * [同板帧率对照](../../../desktop/PineaDesk/tests/buddy_rate.py) · [桌面到聊天交接测试](../../../desktop/PineaDesk/tests/buddy_live.py) · [板载模型回放](../tests/ambient_samples.py)
 
 本板升级前的应用备份位于 `/root/pineadesk-rollback/before-0.10.0.tar.gz`。该备份只供本设备回退应用，未复制个人 Key 和会话。测试会暂时接管前台，日常使用无需运行这些脚本。

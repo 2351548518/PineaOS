@@ -1,6 +1,6 @@
 # 松果 CAM 桌面宠物的 CPU、NPU 与取帧开销
 
-本文按 [感知循环](../app/ambient_sensor.py) 和 [手势识别](../app/pet_vision.py) 的 640×480 RGB888、50 毫秒调度路径分析。引用的 MaixCDK 源码固定在 `2bfcbdb`。板上二进制可能来自不同版本，以下计算和候选方案均需与实装版本核对。已有板测见 [调度复测](ambient_performance.md) 和 [挥手回放](WAVE.md)。
+本文按 [感知循环](../app/ambient/ambient_sensor.py) 和 [手势识别](../app/companions/pet_vision.py) 的 640×480 RGB888、50 毫秒调度路径分析。引用的 MaixCDK 源码固定在 `2bfcbdb`。板上二进制可能来自不同版本，以下计算和候选方案均需与实装版本核对。已有板测见 [调度复测](ambient_performance.md) 和 [挥手回放](WAVE.md)。
 
 新一轮[真机结果与复测步骤](compute_and_display.md)已覆盖相机路径、ISP、两路虚拟 NPU 和桌面显示。下文保留源码分析及未采用方案，用于后续更换 SDK 时复核。
 

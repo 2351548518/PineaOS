@@ -5,7 +5,7 @@
 从 `main` 创建短期分支，例如 `feat/settings-wifi` 或 `fix/agent-receipts`。每次提交聚焦一个可验证的改动，共同影响 SDK、桌面和应用的接口变更可原子提交。并行工作使用独立的 Git worktree，避免共享生成目录。
 
 1. 先读相关模块的 README 和测试，复现问题。
-2. 修改源码后更新对应测试。新增应用时同步更新 `project.toml`、Cargo 工作区锁文件、[应用索引](apps/README.md) 及 [Agent 应用目录](agent/MiniCPM_Go/native/agent/runtime/board_catalog.hpp)。
+2. 修改源码后更新对应测试。新增应用时同步更新 `project.toml`、Cargo 工作区锁文件、[应用索引](apps/README.md) 及 [Agent 应用目录](agent/MiniCPM_Go/native/agent/context/board_catalog.hpp)。
 3. 用 `git add <具体文件>` 和 `git diff --cached` 复核提交内容。检查新路径、工作区锁文件、临时输出及敏感信息。
 4. 在 PR 中列出测试、未测项及回退办法。合并后以同一提交打包。
 

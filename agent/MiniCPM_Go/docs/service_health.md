@@ -2,7 +2,7 @@
 
 ## 分层和当前瓶颈
 
-systemd 以 minicpm-go 账号运行[后台服务](../../../system/services/minicpm-go.service)，限制服务可写入的目录。[Rust 运行时](../native/crates/agent-runtime/src/lib.rs)监听回环端口 18766，负责本地请求、定时唤醒和单个模型或终端子进程。[C++ 调度器](../native/main.cpp)管理任务状态，[数据层](../native/store.hpp)使用 SQLite WAL。前台退出不会清除已排队的任务。语音、触摸和文本通过[工具入口](../app/harness.py)调用服务，会话编号随请求传递，文字任务还携带运行中的父任务编号。
+systemd 以 minicpm-go 账号运行[后台服务](../../../system/services/minicpm-go.service)，限制服务可写入的目录。[Rust 运行时](../native/crates/agent-runtime/src/lib.rs)监听回环端口 18766，负责本地请求、定时唤醒和单个模型或终端子进程。[C++ 调度器](../native/main.cpp)管理任务状态，[数据层](../native/store.hpp)使用 SQLite WAL。前台退出不会清除已排队的任务。语音、触摸和文本通过[工具入口](../app/runtime/harness.py)调用服务，会话编号随请求传递，文字任务还携带运行中的父任务编号。
 
 **板端限制**　这台 4.19.125 系统的内核没有启用 CONFIG_MEMCG 和 CONFIG_CGROUP_PIDS。服务配置中的 MemoryMax=80M 和 TasksMax=10 没有生效。运行[系统巡检](../../../desktop/PineaDesk/tests/system_health.py)可核对请求值和实际控制器。单任务调度仍生效。新版已安装，安装前备份为 `service25-dtg31g_0`。使用发布脚本前需要确认后台空闲并由桌面主动释放陪伴镜头占用，避免手工移除忙标记。
 

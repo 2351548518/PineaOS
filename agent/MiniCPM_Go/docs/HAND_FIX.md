@@ -21,4 +21,4 @@
 * 真板 25 项视觉、17 项环境识别和 34 项桌面陪伴测试通过。9 组公开素材回放通过，包括挥手、点赞、握拳、比耶、摊掌、微笑、杯子和猫等。Windows 两个项目共 493 项，478 项通过，15 项因环境跳过。
 * 20 秒桌面常驻采样，单核满载为 100%。识别进程平均 CPU 18.31%，PSS 30.5 MiB。桌面平均 CPU 4.73%，PSS 47.6 MiB。后台服务平均 CPU 0.20%。轻量预热进程 PSS 27 MiB。Linux 可用内存约 254 MiB。旧版 6.68% 的数据发生在错误的相机设置下，不应作为正常识别的性能基线。
 
-相关代码见 [感知调度](../app/ambient_sensor.py)、[手部关键点处理](../app/pet_vision.py)、[本机传输](../../../desktop/PineaDesk/app/buddy_io.py)、[桌面互动](../../../desktop/PineaDesk/app/buddy.py)和[真机交接测试](../../../desktop/PineaDesk/tests/buddy_live.py)。本次升级前的应用备份位于板端 `/root/pineadesk-rollback/before-0.10.1.tar.gz`。
+相关代码见 [感知调度](../app/ambient/ambient_sensor.py)、[手部关键点处理](../app/companions/pet_vision.py)、[本机传输](../../../desktop/PineaDesk/app/buddy_io.py)、[桌面互动](../../../desktop/PineaDesk/app/buddy.py)和[真机交接测试](../../../desktop/PineaDesk/tests/buddy_live.py)。本次升级前的应用备份位于板端 `/root/pineadesk-rollback/before-0.10.1.tar.gz`。

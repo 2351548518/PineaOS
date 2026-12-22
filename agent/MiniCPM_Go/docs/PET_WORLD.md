@@ -6,7 +6,7 @@
 
 ## 17 种探索玩法
 
-下表只列 [pet_world.py](../app/pet_world.py) 提供的玩法。手势、表情、笑脸和人体姿势见 [pet_vision.py](../app/pet_vision.py)。相机画面由 [pet_local.py](../app/pet_local.py) 的短时进程提供，每轮只启用一套识别流程。界面由 [pet_lab.py](../app/pet_lab.py) 负责。
+下表只列 [pet_world.py](../app/companions/pet_world.py) 提供的玩法。手势、表情、笑脸和人体姿势见 [pet_vision.py](../app/companions/pet_vision.py)。相机画面由 [pet_local.py](../app/companions/pet_local.py) 的短时进程提供，每轮只启用一套识别流程。界面由 [pet_lab.py](../tests/fixtures/legacy_ui/pet_lab.py) 负责。
 
 | 分组 | 玩法 | 怎么玩和适用范围 |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # 桌面宠物常驻识别性能复测
 
-本轮保留 [50 毫秒挥手检测](WAVE.md) 的模型、阈值、调度和消息格式。[感知进程](../app/ambient_sensor.py) 直接取 [识别引擎](../app/pet_vision.py) 的手势或人脸状态，跳过游戏积分、提示和手部绘图框的计算。只有打开本地取景面板时才生成预览。预览通过同一条私有套接字发送头部和像素，减少 Python 端的临时拼接。发送期间保留缩略图对象，遵守 [MaixPy 图像缓冲区生命周期](https://wiki.sipeed.com/maixpy/api/maix/image.html#to_bytes)。
+本轮保留 [50 毫秒挥手检测](WAVE.md) 的模型、阈值、调度和消息格式。[感知进程](../app/ambient/ambient_sensor.py) 直接取 [识别引擎](../app/companions/pet_vision.py) 的手势或人脸状态，跳过游戏积分、提示和手部绘图框的计算。只有打开本地取景面板时才生成预览。预览通过同一条私有套接字发送头部和像素，减少 Python 端的临时拼接。发送期间保留缩略图对象，遵守 [MaixPy 图像缓冲区生命周期](https://wiki.sipeed.com/maixpy/api/maix/image.html#to_bytes)。
 
 ## 松果 CAM 真机短测
 

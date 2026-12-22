@@ -93,7 +93,7 @@ python -I -B tools/node_pack.py examples/duration demo-offline.node.json
 
 ## 隔离和验证
 
-[Python 控制器](../app/node_plugins.py)按次创建隔离目录。包内文件始终写在 plugin 子目录，固定路径只放必要运行时与只读依赖。每轮结束清理临时目录。[原生启动器](../native/node_guard.c)以 chroot 改变根目录，清空附加组，降到 UID/GID 65534，设置 no_new_privs、ARM64 seccomp 系统调用名单和资源上限。Node 关闭 JIT 与原生扩展。没有挂载真实 /proc、/dev、用户目录或设备凭据。若隔离初始化失败，调用中止。限制包括 3 秒 CPU、6 秒进程闹钟、96 MiB 数据段上限、18 MiB V8 老生代、常规请求 16,384 字节与输出 64,000 字节。手动选文件后的内置摘要回调请求另限 264,000 字节，包含 Base64 编码开销。数据段上限不等于进程总内存。
+[Python 控制器](../app/addons/node/node_plugins.py)按次创建隔离目录。包内文件始终写在 plugin 子目录，固定路径只放必要运行时与只读依赖。每轮结束清理临时目录。[原生启动器](../native/node_guard.c)以 chroot 改变根目录，清空附加组，降到 UID/GID 65534，设置 no_new_privs、ARM64 seccomp 系统调用名单和资源上限。Node 关闭 JIT 与原生扩展。没有挂载真实 /proc、/dev、用户目录或设备凭据。若隔离初始化失败，调用中止。限制包括 3 秒 CPU、6 秒进程闹钟、96 MiB 数据段上限、18 MiB V8 老生代、常规请求 16,384 字节与输出 64,000 字节。手动选文件后的内置摘要回调请求另限 264,000 字节，包含 Base64 编码开销。数据段上限不等于进程总内存。
 
 在项目根目录执行以下离线检查。Windows 使用本机 Node 运行仓库内固定示例和测试代码，跳过 ARM 专用隔离检查。ARM64 上只在本机已安装 node、node-guard 且能创建隔离目录时执行引擎测试。测试中的工作区是临时或内存替身，不写入用户记录。
 
