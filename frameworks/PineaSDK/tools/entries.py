@@ -1,36 +1,93 @@
 """PC tool. Verify the exact snapshot before replacing or restoring a named application."""
-import argparse,base64,hashlib,json,sys,tarfile
+
+import argparse, base64, hashlib, json, sys, tarfile
 from pathlib import Path
 import backup_apps
 from assemble import sdk_sources
 
-ROOT=Path(__file__).resolve().parents[3]
-ELIGIBLE=["mono_depth_estimation","human_pose","human_pose_classifier","yolo11_seg","yolo_obb","ocr","hand_landmarks","face_landmarks","face_emotion","gesture_classifier","tracker_counter","self_learn_tracker","self_learn_classifier","benchmark","photos","camera","classifier","detector","find_blobs","line_tracking","imu_ahrs","scan_qrcode","desktop_monitor","http_file_browser"]
-NATIVE_MODES={"camera":0o775,"classifier":0o644,"detector":0o775,"find_blobs":0o644,
-              "line_tracking":0o644,"settings":0o775,"photos":0o775,
-              "app_store":0o775,"thermal_camera":0o644,"tof_camera":0o644}
-EXTRAS={"desktop_monitor":["desktop_monitor/"+s+".py" for s in ("scanner","i18n","util")]
-        +["desktop_monitor/__pycache__/"+s+".cpython-313.pyc" for s in ("scanner","i18n","util")],
-        "http_file_browser":["index.html","script.js","style.css"],
-        "classifier":["build/classifier","dist/classifier_release/classifier"],
-        "human_pose_classifier":["PoseEstimation.py"],
-        "gesture_classifier":["LinearSVC.py","__pycache__/LinearSVC.cpython-313.pyc"],
-        "benchmark":[
-            f"benchmarks/{stem}.py" for stem in
-            ("__init__","benchmark_base","benchmark_cv","benchmark_display","benchmark_npu",
-             "benchmark_stress","stress_run_npu","widgets")
-        ] + [
-            f"benchmarks/__pycache__/{stem}.cpython-313.pyc" for stem in
-            ("__init__","benchmark_cv","benchmark_display","benchmark_npu","benchmark_stress","widgets")
-        ]}
-MAX_HEADER=256*1024
-MAX_FILE=8*1024*1024
-MAX_TOTAL=32*1024*1024
-CHUNK=64*1024
-PIN="fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
+ROOT = Path(__file__).resolve().parents[3]
+ELIGIBLE = [
+    "mono_depth_estimation",
+    "human_pose",
+    "human_pose_classifier",
+    "yolo11_seg",
+    "yolo_obb",
+    "ocr",
+    "hand_landmarks",
+    "face_landmarks",
+    "face_emotion",
+    "gesture_classifier",
+    "tracker_counter",
+    "self_learn_tracker",
+    "self_learn_classifier",
+    "benchmark",
+    "photos",
+    "camera",
+    "classifier",
+    "detector",
+    "find_blobs",
+    "line_tracking",
+    "imu_ahrs",
+    "scan_qrcode",
+    "desktop_monitor",
+    "http_file_browser",
+]
+NATIVE_MODES = {
+    "camera": 0o775,
+    "classifier": 0o644,
+    "detector": 0o775,
+    "find_blobs": 0o644,
+    "line_tracking": 0o644,
+    "settings": 0o775,
+    "photos": 0o775,
+    "app_store": 0o775,
+    "thermal_camera": 0o644,
+    "tof_camera": 0o644,
+}
+EXTRAS = {
+    "desktop_monitor": ["desktop_monitor/" + s + ".py" for s in ("scanner", "i18n", "util")]
+    + [
+        "desktop_monitor/__pycache__/" + s + ".cpython-313.pyc" for s in ("scanner", "i18n", "util")
+    ],
+    "http_file_browser": ["index.html", "script.js", "style.css"],
+    "classifier": ["build/classifier", "dist/classifier_release/classifier"],
+    "human_pose_classifier": ["PoseEstimation.py"],
+    "gesture_classifier": ["LinearSVC.py", "__pycache__/LinearSVC.cpython-313.pyc"],
+    "benchmark": [
+        f"benchmarks/{stem}.py"
+        for stem in (
+            "__init__",
+            "benchmark_base",
+            "benchmark_cv",
+            "benchmark_display",
+            "benchmark_npu",
+            "benchmark_stress",
+            "stress_run_npu",
+            "widgets",
+        )
+    ]
+    + [
+        f"benchmarks/__pycache__/{stem}.cpython-313.pyc"
+        for stem in (
+            "__init__",
+            "benchmark_cv",
+            "benchmark_display",
+            "benchmark_npu",
+            "benchmark_stress",
+            "widgets",
+        )
+    ],
+}
+MAX_HEADER = 256 * 1024
+MAX_FILE = 8 * 1024 * 1024
+MAX_TOTAL = 32 * 1024 * 1024
+CHUNK = 64 * 1024
+PIN = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
 # Only known shipped code may be retired. Keep data, models, icons and registry.
-RULES=f"NATIVE_MODES={NATIVE_MODES!r}\nEXTRAS={EXTRAS!r}\nMAX_HEADER={MAX_HEADER}\nMAX_FILE={MAX_FILE}\nMAX_TOTAL={MAX_TOTAL}\nCHUNK={CHUNK}\n"
-REMOTE=RULES+r"""
+RULES = f"NATIVE_MODES={NATIVE_MODES!r}\nEXTRAS={EXTRAS!r}\nMAX_HEADER={MAX_HEADER}\nMAX_FILE={MAX_FILE}\nMAX_TOTAL={MAX_TOTAL}\nCHUNK={CHUNK}\n"
+REMOTE = (
+    RULES
+    + r"""
 import base64,sys,os,json,hashlib,stat
 from pathlib import Path
 sys.path.insert(0,"tools")
@@ -196,11 +253,14 @@ else:
             raise
         for name in records:print(mode,name,flush=True)
 """
+)
 
 # Source code is fixed. Only a short metadata frame and (on restore only)
 # bounded binary file contents travel on stdin. Never interpolate them into
 # a shell argument, generated Python source, traceback or progress output.
-RECEIVER=RULES+r"""
+RECEIVER = (
+    RULES
+    + r"""
 import json,sys,hashlib
 def fail(kind,error,tb):
     while tb and tb.tb_next:tb=tb.tb_next
@@ -229,95 +289,128 @@ if mode=="restore":
             f["raw"]=raw
 if sys.stdin.buffer.read(1):raise ValueError("Unexpected data")
 """
+)
 
 
-def pack(names,restore=False):
-    if not names or len(set(names))!=len(names) or not set(names)<=set(ELIGIBLE):
+def pack(names, restore=False):
+    if not names or len(set(names)) != len(names) or not set(names) <= set(ELIGIBLE):
         raise ValueError("Not accepted")
-    manifest=backup_apps.DEST/"manifest.json"
-    archive=backup_apps.DEST/backup_apps.NAME
-    if hashlib.sha256(manifest.read_bytes()).hexdigest()!=PIN:raise RuntimeError("Unknown snapshot")
-    meta=backup_apps.verify(archive,manifest)
-    data={}
-    total=0
+    manifest = backup_apps.DEST / "manifest.json"
+    archive = backup_apps.DEST / backup_apps.NAME
+    if hashlib.sha256(manifest.read_bytes()).hexdigest() != PIN:
+        raise RuntimeError("Unknown snapshot")
+    meta = backup_apps.verify(archive, manifest)
+    data = {}
+    total = 0
     if not restore:
-        sdk={"sdk/"+p.name:hashlib.sha256(p.read_bytes()).hexdigest()
-             for p in sdk_sources(ROOT/"frameworks/PineaSDK/app")}
-    with tarfile.open(archive,"r:gz") as ar:
+        sdk = {
+            "sdk/" + p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sdk_sources(ROOT / "frameworks/PineaSDK/app")
+        }
+    with tarfile.open(archive, "r:gz") as ar:
         for name in names:
-            row=data[name]=dict(files={},expected={})
+            row = data[name] = dict(files={}, expected={})
             if not restore:
-                row["entry"]=base64.b64encode((ROOT/"apps"/name/"app/main.py").read_bytes()).decode()
-            for rel in [name if name in NATIVE_MODES else "main.py",*EXTRAS.get(name,[])]:
-                path="maixapp/apps/"+name+"/"+rel
-                it=ar.getmember(path)
-                total+=it.size
-                if (not it.isfile() or it.issparse() or it.uid or it.gid or it.size>MAX_FILE
-                        or total>MAX_TOTAL or it.mode!=NATIVE_MODES.get(name,0o644)):
+                row["entry"] = base64.b64encode(
+                    (ROOT / "apps" / name / "app/main.py").read_bytes()
+                ).decode()
+            for rel in [name if name in NATIVE_MODES else "main.py", *EXTRAS.get(name, [])]:
+                path = "maixapp/apps/" + name + "/" + rel
+                it = ar.getmember(path)
+                total += it.size
+                if (
+                    not it.isfile()
+                    or it.issparse()
+                    or it.uid
+                    or it.gid
+                    or it.size > MAX_FILE
+                    or total > MAX_TOTAL
+                    or it.mode != NATIVE_MODES.get(name, 0o644)
+                ):
                     raise ValueError("Unexpected snapshot program")
-                f=row["files"][rel]=dict(sha=meta["files"][path],mode=it.mode)
+                f = row["files"][rel] = dict(sha=meta["files"][path], mode=it.mode)
                 if restore:
-                    with ar.extractfile(it) as stream:raw=stream.read(MAX_FILE+1)
-                    if len(raw)!=it.size or hashlib.sha256(raw).hexdigest()!=f["sha"]:
+                    with ar.extractfile(it) as stream:
+                        raw = stream.read(MAX_FILE + 1)
+                    if len(raw) != it.size or hashlib.sha256(raw).hexdigest() != f["sha"]:
                         raise ValueError("Unexpected program digest")
-                    f["raw"]=raw
+                    f["raw"] = raw
             if not restore:
                 row["expected"].update(sdk)
-                files=[ROOT/"apps"/name/"build/libapp.so",*(ROOT/"apps"/name/"app").glob("*_adapter.py")]
-                if name=="settings":files.append(ROOT/"apps"/name/"app/settings_wireless.py")
+                files = [
+                    ROOT / "apps" / name / "build/libapp.so",
+                    *(ROOT / "apps" / name / "app").glob("*_adapter.py"),
+                ]
+                if name == "settings":
+                    files.append(ROOT / "apps" / name / "app/settings_wireless.py")
                 for p in files:
-                    row["expected"][name+"/"+p.name]=hashlib.sha256(p.read_bytes()).hexdigest()
+                    row["expected"][name + "/" + p.name] = hashlib.sha256(
+                        p.read_bytes()
+                    ).hexdigest()
     return data
 
-def frames(mode,rows):
-    metadata={}
-    blocks=[]
-    total=0
-    for name,row in rows.items():
-        fields=metadata[name]=dict(row,files={})
-        for rel,info in row["files"].items():
-            header=fields["files"][rel]={k:info[k] for k in ("sha","mode")}
-            if mode=="restore":
-                raw=info["raw"]
-                total+=len(raw)
-                if len(raw)>MAX_FILE or total>MAX_TOTAL:raise ValueError("Too much data")
-                header["size"]=len(raw)
+
+def frames(mode, rows):
+    metadata = {}
+    blocks = []
+    total = 0
+    for name, row in rows.items():
+        fields = metadata[name] = dict(row, files={})
+        for rel, info in row["files"].items():
+            header = fields["files"][rel] = {k: info[k] for k in ("sha", "mode")}
+            if mode == "restore":
+                raw = info["raw"]
+                total += len(raw)
+                if len(raw) > MAX_FILE or total > MAX_TOTAL:
+                    raise ValueError("Too much data")
+                header["size"] = len(raw)
                 blocks.append(raw)
-    header=json.dumps([mode,metadata],separators=(",",":")).encode("ascii")
-    if len(header)>MAX_HEADER:raise ValueError("Too much metadata")
-    yield len(header).to_bytes(4,"big")
-    for block in [header,*blocks]:
-        for i in range(0,len(block),CHUNK):
-            yield block[i:i+CHUNK]
+    header = json.dumps([mode, metadata], separators=(",", ":")).encode("ascii")
+    if len(header) > MAX_HEADER:
+        raise ValueError("Too much metadata")
+    yield len(header).to_bytes(4, "big")
+    for block in [header, *blocks]:
+        for i in range(0, len(block), CHUNK):
+            yield block[i : i + CHUNK]
 
 
-def execute(transport,mode,names,desk):
-    import shlex,re
-    if mode not in ("check","restore","replace"):raise ValueError
-    rows=pack(names,mode=="restore")
-    transfer=frames(mode,rows)
-    prefix=next(transfer)
+def execute(transport, mode, names, desk):
+    import shlex, re
+
+    if mode not in ("check", "restore", "replace"):
+        raise ValueError
+    rows = pack(names, mode == "restore")
+    transfer = frames(mode, rows)
+    prefix = next(transfer)
     with transport.open_session() as channel:
         channel.settimeout(90)
         channel.set_combine_stderr(True)
-        channel.exec_command("cd "+shlex.quote(desk)+" && python3 -I -B -c "+shlex.quote(RECEIVER+REMOTE))
+        channel.exec_command(
+            "cd " + shlex.quote(desk) + " && python3 -I -B -c " + shlex.quote(RECEIVER + REMOTE)
+        )
         channel.sendall(prefix)
-        for block in transfer:channel.sendall(block)
+        for block in transfer:
+            channel.sendall(block)
         channel.shutdown_write()
-        status=channel.makefile("rb").read(4097)
-        if len(status)>4096:raise RuntimeError("Unexpected board reply")
+        status = channel.makefile("rb").read(4097)
+        if len(status) > 4096:
+            raise RuntimeError("Unexpected board reply")
         if channel.recv_exit_status():
-            match=re.search(rb"(?m)^refused ([A-Za-z]{1,48}) ([0-9]{1,5})$",status)
-            where=" at step "+match[2].decode("ascii") if match else ""
-            raise RuntimeError("Board rejected operation"+where)
+            match = re.search(rb"(?m)^refused ([A-Za-z]{1,48}) ([0-9]{1,5})$", status)
+            where = " at step " + match[2].decode("ascii") if match else ""
+            raise RuntimeError("Board rejected operation" + where)
         # Report only local, approved IDs. No board log text goes to the console.
-        print(mode,"verified",*rows)
-if __name__=="__main__":
-    p=argparse.ArgumentParser()
-    p.add_argument("mode",choices=["check","replace","restore"])
-    p.add_argument("apps",nargs="+",choices=ELIGIBLE)
-    p.add_argument("--desk",default="/root/pinea-v016-72e9/desk")
-    opts=p.parse_args()
-    sys.path.insert(0,str(ROOT/"agent/MiniCPM_Go/tools"))
+        print(mode, "verified", *rows)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("mode", choices=["check", "replace", "restore"])
+    p.add_argument("apps", nargs="+", choices=ELIGIBLE)
+    p.add_argument("--desk", default="/root/pinea-v016-72e9/desk")
+    opts = p.parse_args()
+    sys.path.insert(0, str(ROOT / "agent/MiniCPM_Go/tools"))
     import board
-    with board.connect() as tr:execute(tr,opts.mode,opts.apps,opts.desk)
+
+    with board.connect() as tr:
+        execute(tr, opts.mode, opts.apps, opts.desk)

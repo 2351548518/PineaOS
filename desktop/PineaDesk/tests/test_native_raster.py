@@ -4,6 +4,7 @@ Run python -IB tests/test_native_raster.py. Add --bench for paired host timings.
 Unit tests check both sides of the scanout with canaries. Benchmarks allocate
 a fresh bytes object as in the production built-in. No sensors or live frames.
 """
+
 import ctypes as C
 from contextlib import contextmanager
 from pathlib import Path
@@ -26,8 +27,17 @@ import motion
 
 SCREEN = 640 * 480 * 3
 MASK = 192 * 144
-DEFAULTS = dict(status="on", cloud=True, opened=True, message="", source="local",
-                pose="idle", frame=0, skin=0, quota=5)
+DEFAULTS = dict(
+    status="on",
+    cloud=True,
+    opened=True,
+    message="",
+    source="local",
+    pose="idle",
+    frame=0,
+    skin=0,
+    quota=5,
+)
 GUARD = b"X" * 32
 
 
@@ -39,7 +49,7 @@ class Probe:
         lib.test_panel29.argtypes = [C.c_void_p, C.c_char_p, C.c_char_p, C.c_char_p]
         lib.test_panel35.argtypes = [C.c_void_p, C.c_char_p, C.c_char_p, C.c_char_p, C.c_char_p]
         lib.test_panel35.restype = None
-        lib.test_panel36.argtypes = [C.c_void_p]+[C.c_char_p]*5
+        lib.test_panel36.argtypes = [C.c_void_p] + [C.c_char_p] * 5
         lib.test_panel36.restype = None
         lib.test_waiting29.argtypes = [C.c_void_p, C.c_char_p, C.c_double]
         lib.test_waiting29.restype = lib.test_panel29.restype = None
@@ -54,20 +64,20 @@ class Probe:
         self.lib.test_waiting29(self.ptr, base, seconds)
         return C.string_at(self.ptr, SCREEN)
 
-    def call(self,base,preview,mask,pet):
-        assert len(base)==SCREEN and len(preview) in (0,MASK*3)
-        assert len(mask)==MASK and len(pet)==140*144*3
-        self.lib.test_panel35(self.ptr,base,preview or None,mask,pet)
-        return C.string_at(self.ptr,SCREEN)
+    def call(self, base, preview, mask, pet):
+        assert len(base) == SCREEN and len(preview) in (0, MASK * 3)
+        assert len(mask) == MASK and len(pet) == 140 * 144 * 3
+        self.lib.test_panel35(self.ptr, base, preview or None, mask, pet)
+        return C.string_at(self.ptr, SCREEN)
 
-    def caption(self,base,preview,mask,pet,text):
-        assert len(base)==SCREEN and len(preview) in (0,MASK*3)
-        assert len(mask)==MASK and len(pet)==140*144*3 and len(text) in (0,640*101*3)
-        self.lib.test_panel36(self.ptr,base,preview or None,mask,pet,text or None)
-        return C.string_at(self.ptr,SCREEN)
+    def caption(self, base, preview, mask, pet, text):
+        assert len(base) == SCREEN and len(preview) in (0, MASK * 3)
+        assert len(mask) == MASK and len(pet) == 140 * 144 * 3 and len(text) in (0, 640 * 101 * 3)
+        self.lib.test_panel36(self.ptr, base, preview or None, mask, pet, text or None)
+        return C.string_at(self.ptr, SCREEN)
 
     def check(self):
-        if self.out[:len(GUARD)] != GUARD or self.out[-len(GUARD)-1:-1] != GUARD:
+        if self.out[: len(GUARD)] != GUARD or self.out[-len(GUARD) - 1 : -1] != GUARD:
             raise AssertionError("scanout bounds")
 
 
@@ -87,16 +97,32 @@ def native():
         # Zig/MinGW at -Os links a size-first memcpy even for a full frame.
         # The Linux production binary imports memcpy from libc.
         opt = "-O2" if windows else "-Os"
-        subprocess.run(cmd + [opt, "-std=c11", "-shared", "-fPIC", "-fno-sanitize=all",
-                              "-Wall", "-Wextra",
-                              "-Werror", str(ROOT/"tests"/"native_raster_probe.c"), "-lm",
-                              "-o", str(dll)], cwd=tmp, check=True)
+        subprocess.run(
+            cmd
+            + [
+                opt,
+                "-std=c11",
+                "-shared",
+                "-fPIC",
+                "-fno-sanitize=all",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                str(ROOT / "tests" / "native_raster_probe.c"),
+                "-lm",
+                "-o",
+                str(dll),
+            ],
+            cwd=tmp,
+            check=True,
+        )
         lib = C.CDLL(str(dll))
         try:
             yield Probe(lib)
         finally:
             if windows:
                 import _ctypes
+
                 _ctypes.FreeLibrary(lib._handle)
 
 
@@ -111,13 +137,13 @@ class NativeRasterTest(unittest.TestCase):
 
     def test_pulse_rgb_and_time_boundaries(self):
         rng = random.Random(29)
-        seconds = [-1, 0, 1e-10, .1, .4, .8, 1.2, 2.4, 86400.01]
+        seconds = [-1, 0, 1e-10, 0.1, 0.4, 0.8, 1.2, 2.4, 86400.01]
         seconds.extend(i / 333 for i in range(401))
         base = bytearray(rng.randbytes(SCREEN))
         off = (390 * 640 + 320) * 3
         for i, dt in enumerate(seconds):
             if i % 3 == 0:
-                base[off:off+3] = rng.randbytes(3)
+                base[off : off + 3] = rng.randbytes(3)
             rgb = bytes(base)
             expected = motion.waiting_rgb(rgb, dt)
             self.assertTrue(self.probe.waiting(rgb, dt) == expected, dt)
@@ -129,42 +155,53 @@ class NativeRasterTest(unittest.TestCase):
             self.assertIs(motion.waiting_rgb(rgb, 0), rgb)
 
     def test_two_tiles_with_and_without_camera(self):
-        rng=random.Random(35)
-        rgb=rng.randbytes(SCREEN)
-        for tile in (b"",rng.randbytes(3*MASK)):
-            for mask in (rng.randbytes(MASK),ui._rounded(192,144,13).tobytes(),b"\xff"*MASK):
-                pet=rng.randbytes(140*144*3)
-                expected=Image.frombytes("RGB",(640,480),rgb)
+        rng = random.Random(35)
+        rgb = rng.randbytes(SCREEN)
+        for tile in (b"", rng.randbytes(3 * MASK)):
+            for mask in (rng.randbytes(MASK), ui._rounded(192, 144, 13).tobytes(), b"\xff" * MASK):
+                pet = rng.randbytes(140 * 144 * 3)
+                expected = Image.frombytes("RGB", (640, 480), rgb)
                 if tile:
-                    expected.paste(Image.frombytes("RGB",(192,144),tile),(35,91),
-                                   Image.frombytes("L",(192,144),mask))
-                expected.paste(Image.frombytes("RGB",(140,144),pet),(237,91))
-                self.assertTrue(self.probe.call(rgb,tile,mask,pet)==expected.tobytes())
+                    expected.paste(
+                        Image.frombytes("RGB", (192, 144), tile),
+                        (35, 91),
+                        Image.frombytes("L", (192, 144), mask),
+                    )
+                expected.paste(Image.frombytes("RGB", (140, 144), pet), (237, 91))
+                self.assertTrue(self.probe.call(rgb, tile, mask, pet) == expected.tobytes())
                 self.probe.check()
 
     def test_caption_generation_and_clear_never_affect_other_rows(self):
-        rng=random.Random(36)
-        rgb,mask,pet=rng.randbytes(SCREEN),rng.randbytes(MASK),rng.randbytes(140*144*3)
-        for preview in (b"",rng.randbytes(3*MASK)):
-            raw=self.probe.call(rgb,preview,mask,pet)
-            for band in (b"",rng.randbytes(640*101*3),bytes(640*101*3),b""):
-                expected=raw[:259*1920]+band+raw[360*1920:] if band else raw
-                self.assertTrue(self.probe.caption(rgb,preview,mask,pet,band)==expected)
+        rng = random.Random(36)
+        rgb, mask, pet = rng.randbytes(SCREEN), rng.randbytes(MASK), rng.randbytes(140 * 144 * 3)
+        for preview in (b"", rng.randbytes(3 * MASK)):
+            raw = self.probe.call(rgb, preview, mask, pet)
+            for band in (b"", rng.randbytes(640 * 101 * 3), bytes(640 * 101 * 3), b""):
+                expected = raw[: 259 * 1920] + band + raw[360 * 1920 :] if band else raw
+                self.assertTrue(self.probe.caption(rgb, preview, mask, pet, band) == expected)
                 self.probe.check()
 
     def test_panel_every_channel_and_custom_masks(self):
         rng = random.Random(129)
         rgb = rng.randbytes(SCREEN)
         tile = rng.randbytes(MASK * 3)
-        masks = [bytes(MASK), bytes([255]) * MASK, rng.randbytes(MASK),
-                 bytes(range(256)) * (MASK // 256), ui._rounded(192,144,13).tobytes()]
+        masks = [
+            bytes(MASK),
+            bytes([255]) * MASK,
+            rng.randbytes(MASK),
+            bytes(range(256)) * (MASK // 256),
+            ui._rounded(192, 144, 13).tobytes(),
+        ]
         hole = bytearray(masks[1])
-        hole[MASK//2+7] = 0
+        hole[MASK // 2 + 7] = 0
         masks.append(bytes(hole))
         for i, mask in enumerate(masks):
-            image = Image.frombytes("RGB", (640,480), rgb)
-            image.paste(Image.frombytes("RGB", ui._SIZE, tile), ui._PREVIEW_XY,
-                        Image.frombytes("L", ui._SIZE, mask))
+            image = Image.frombytes("RGB", (640, 480), rgb)
+            image.paste(
+                Image.frombytes("RGB", ui._SIZE, tile),
+                ui._PREVIEW_XY,
+                Image.frombytes("L", ui._SIZE, mask),
+            )
             self.assertTrue(self.probe.panel(rgb, tile, mask) == image.tobytes(), i)
 
     def test_live_panel_with_skin_changes_and_no_cached_sensor_frame(self):
@@ -172,8 +209,9 @@ class NativeRasterTest(unittest.TestCase):
         with patch.object(ui, "_panel29", self.probe.panel):
             for i, hand in enumerate((*ui._HANDS, *ui._GUIDE)):
                 for skin in range(4):
-                    opts = dict(DEFAULTS, hand=hand, skin=skin, waves=i,
-                                preview=rng.randbytes(MASK * 3))
+                    opts = dict(
+                        DEFAULTS, hand=hand, skin=skin, waves=i, preview=rng.randbytes(MASK * 3)
+                    )
                     ref = ui.render(None, **opts).tobytes()
                     self.assertTrue(ui.render(None, packed=True, **opts) == ref, (hand, skin))
             ui._panel_surface.cache_clear()
@@ -186,7 +224,7 @@ class NativeRasterTest(unittest.TestCase):
             self.assertNotEqual(old, blank)
             self.assertTrue(ui.render(None, preview=tile, packed=True, **DEFAULTS) == old)
             lost = ui.render(None, preview=None, **DEFAULTS).tobytes()
-            for bad in (None, bytearray(tile), tile[1:], tile+b"!", b""):
+            for bad in (None, bytearray(tile), tile[1:], tile + b"!", b""):
                 self.assertTrue(ui.render(None, preview=bad, packed=True, **DEFAULTS) == lost)
 
 
@@ -194,24 +232,29 @@ def bench():
     # The private buffer from PyBytes_FromStringAndSize(NULL, size) is filled
     # before any other consumer can see it. Avoid a second 921,600 byte copy.
     allocate = C.PYFUNCTYPE(C.py_object, C.c_void_p, C.c_ssize_t)(
-        ("PyBytes_FromStringAndSize", C.pythonapi))
+        ("PyBytes_FromStringAndSize", C.pythonapi)
+    )
     address = C.PYFUNCTYPE(C.c_void_p, C.py_object)(("PyBytes_AsString", C.pythonapi))
+
     def emit(fn, *args):
         out = allocate(None, SCREEN)
         fn(address(out), *args)
         return out
 
     rng = random.Random(329)
-    img = Image.frombytes("RGB", (640,480), rng.randbytes(SCREEN))
+    img = Image.frombytes("RGB", (640, 480), rng.randbytes(SCREEN))
     rgb = img.tobytes()
     frames = [rng.randbytes(MASK * 3) for _ in range(8)]
     with native() as lib, patch.object(ui, "_panel29", lambda *a: emit(lib.lib.test_panel29, *a)):
         old = ui._PanelRaster(img)
         fast = ui._NativePanelRaster(img)
         for name, ref, alt in (
-            ("panel", lambda i: old.frame(frames[i%8]), lambda i: fast.frame(frames[i%8])),
-            ("waiting", lambda i: motion.waiting_rgb(rgb, .01+i/60),
-             lambda i: emit(lib.lib.test_waiting29, rgb, .01+i/60)),
+            ("panel", lambda i: old.frame(frames[i % 8]), lambda i: fast.frame(frames[i % 8])),
+            (
+                "waiting",
+                lambda i: motion.waiting_rgb(rgb, 0.01 + i / 60),
+                lambda i: emit(lib.lib.test_waiting29, rgb, 0.01 + i / 60),
+            ),
         ):
             timings = [[], []]
             for j in (0, 1, 1, 0):
@@ -222,10 +265,18 @@ def bench():
                 for i in range(96):
                     start = time.perf_counter_ns()
                     fn(i)
-                    timings[j].append((time.perf_counter_ns()-start)/1e6)
+                    timings[j].append((time.perf_counter_ns() - start) / 1e6)
             for label, data in zip(("reference", "C probe"), timings):
-                print(name, label, "n", len(data), "median_ms", round(statistics.median(data),4),
-                      "p95_ms", round(sorted(data)[int(len(data)*.95)],4))
+                print(
+                    name,
+                    label,
+                    "n",
+                    len(data),
+                    "median_ms",
+                    round(statistics.median(data), 4),
+                    "p95_ms",
+                    round(sorted(data)[int(len(data) * 0.95)], 4),
+                )
         lib.check()
 
 

@@ -1,4 +1,5 @@
 """Offline profile contract for the Rust picker. No camera, API, or device ID."""
+
 import json
 
 import pytest
@@ -10,25 +11,30 @@ import companion54 as pets
 @pytest.fixture()
 def companion(monkeypatch, tmp_path):
     monkeypatch.setattr(background, "UI", tmp_path)
+
     def serve(path, **kwargs):
-        assert path == "timeline" and kwargs == {"_sid":"7"}
-        return {"session":{"id":7},"jobs":[],"events":[]}
+        assert path == "timeline" and kwargs == {"_sid": "7"}
+        return {"session": {"id": 7}, "jobs": [], "events": []}
+
     def visit(op="home", arg="", text="", confirmed=False):
-        return pets.handle("7","pet."+op,arg,text,confirmed,serve)
+        return pets.handle("7", "pet." + op, arg, text, confirmed, serve)
+
     return visit
 
 
 def assert_home(screen, skin):
     assert screen["refresh"] == "pet.home"
-    version,selected,night,food,energy,xp = screen["refresh_arg"].split(":")
-    assert version == "v1" and selected == str(skin) and night in ("0","1")
-    assert int(food)<=100 and int(energy)<=100 and int(xp)<50
+    version, selected, night, food, energy, xp = screen["refresh_arg"].split(":")
+    assert version == "v1" and selected == str(skin) and night in ("0", "1")
+    assert int(food) <= 100 and int(energy) <= 100 and int(xp) < 50
     rows = screen["rows"]
-    assert [r["label"] for r in rows if r["op"]=="pet.skin"] == list(pets.NAMES)
-    assert [r["arg"] for r in rows if r["hint"]=="当前伙伴"] == [str(skin)]
-    assert len([r for r in rows if r["op"]=="pet.show"])==16
+    assert [r["label"] for r in rows if r["op"] == "pet.skin"] == list(pets.NAMES)
+    assert [r["arg"] for r in rows if r["hint"] == "当前伙伴"] == [str(skin)]
+    assert len([r for r in rows if r["op"] == "pet.show"]) == 16
     assert len(screen["_pixels"]) == 76800
-    assert {"pet.touch","pet.rest","pet.feed","pet.focus","pet.lab","pet.settings"} <= {r["op"] for r in rows}
+    assert {"pet.touch", "pet.rest", "pet.feed", "pet.focus", "pet.lab", "pet.settings"} <= {
+        r["op"] for r in rows
+    }
 
 
 def test_direct_picker_reaction_matrix(companion, tmp_path):
@@ -36,35 +42,35 @@ def test_direct_picker_reaction_matrix(companion, tmp_path):
     for skin in range(6):
         page = companion("skin", str(skin))
         assert_home(page, skin)
-        assert json.loads((tmp_path/"pet-skin.json").read_bytes()) == {"skin":skin}
-        previous = (tmp_path/"pet.json").read_bytes()
+        assert json.loads((tmp_path / "pet-skin.json").read_bytes()) == {"skin": skin}
+        previous = (tmp_path / "pet.json").read_bytes()
         for item in page["rows"]:
             if item["op"] != "pet.show":
                 continue
             frame = companion("show", item["arg"])
             assert_home(frame, skin)
-            night = frame["refresh_arg"].split(":")[2]=="1"
+            night = frame["refresh_arg"].split(":")[2] == "1"
             assert frame["_pixels"] == pets.sprite(skin, item["arg"], night)
-            assert [r["label"] for r in frame["rows"] if r["hint"]=="当前表情"]==[item["label"]]
+            assert [r["label"] for r in frame["rows"] if r["hint"] == "当前表情"] == [item["label"]]
         # Looking at the "eat" and "nap" sprites does not change progress.
-        assert (tmp_path/"pet.json").read_bytes()==previous
+        assert (tmp_path / "pet.json").read_bytes() == previous
 
 
 def test_care_and_reloads_use_saved_state(companion, tmp_path):
     companion("skin", "5")
     assert_home(companion("touch"), 5)
-    meal=companion("feed")
+    meal = companion("feed")
     assert_home(meal, 5)
-    assert meal["refresh_arg"].split(":")[3]=="100"
+    assert meal["refresh_arg"].split(":")[3] == "100"
     assert_home(companion("rest"), 5)
     assert_home(companion("rest"), 5)
     reloaded = companion("home", "v1:0:0:1:1:1")
-    assert_home(reloaded,5)
-    assert reloaded["refresh_arg"].split(":")[3]=="100"
-    assert json.loads((tmp_path/"pet.json").read_bytes())["xp"]==6
-    for op,arg in [("show","__invalid"),("skin","6"),("skin","-1")]:
+    assert_home(reloaded, 5)
+    assert reloaded["refresh_arg"].split(":")[3] == "100"
+    assert json.loads((tmp_path / "pet.json").read_bytes())["xp"] == 6
+    for op, arg in [("show", "__invalid"), ("skin", "6"), ("skin", "-1")]:
         with pytest.raises(ValueError):
-            companion(op,arg)
+            companion(op, arg)
 
 
 @pytest.fixture()
@@ -79,9 +85,12 @@ def catch_profile(monkeypatch, tmp_path):
     path = tmp_path / "pet.json"
 
     def seed(food=94, energy=7):
-        path.write_text(json.dumps(dict(at=start, seen=0, skin=3, food=food,
-                                        energy=energy, xp=33, rounds=2)), encoding="utf8")
+        path.write_text(
+            json.dumps(dict(at=start, seen=0, skin=3, food=food, energy=energy, xp=33, rounds=2)),
+            encoding="utf8",
+        )
         return clock, path
+
     return seed
 
 
@@ -97,9 +106,16 @@ def assert_catch(page, *, ready=False, wake_in=None):
     return game["hint"]
 
 
-@pytest.mark.parametrize("food,energy,reason", [
-    (94, 7, "累"), (5, 9, "累"), (4, 10, "饿"), (4, 9, "饿"), (5, 10, ""),
-])
+@pytest.mark.parametrize(
+    "food,energy,reason",
+    [
+        (94, 7, "累"),
+        (5, 9, "累"),
+        (4, 10, "饿"),
+        (4, 9, "饿"),
+        (5, 10, ""),
+    ],
+)
 def test_catch_thresholds_and_score(companion, catch_profile, food, energy, reason):
     _, path = catch_profile(food, energy)
     before = path.read_bytes()

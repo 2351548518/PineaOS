@@ -1,4 +1,5 @@
 """Validate the Rust vision request against the installed model catalogue."""
+
 from contextlib import contextmanager
 from pinea_hal import device, models
 

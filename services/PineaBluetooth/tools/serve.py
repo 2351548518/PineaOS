@@ -1,11 +1,14 @@
 """Local launcher. Serves one HTML response only. No pairing or scanning here."""
+
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import webbrowser
 import time
 
+
 class Page(BaseHTTPRequestHandler):
     timeout = 4
+
     def log_message(self, *_):
         pass
 
@@ -23,6 +26,7 @@ class Page(BaseHTTPRequestHandler):
         self.wfile.write(body)
         self.server.opened = True
 
+
 if __name__ == '__main__':
     with HTTPServer(('127.0.0.1', 0), Page) as server:
         server.opened = False
@@ -31,5 +35,5 @@ if __name__ == '__main__':
         print(url, flush=True)
         webbrowser.open(url)
         while not server.opened and time.monotonic() < timeout:
-            server.timeout = max(0.1, timeout-time.monotonic())
+            server.timeout = max(0.1, timeout - time.monotonic())
             server.handle_request()

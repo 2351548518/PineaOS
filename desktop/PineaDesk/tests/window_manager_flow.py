@@ -6,6 +6,7 @@ Run inside the private, trusted staging directory:
 The library is loaded into this test process only. No hardware entry points,
 driver settings, session files, application data or external services are used.
 """
+
 import ctypes as C
 from pathlib import Path
 import random
@@ -74,9 +75,20 @@ def exercise(lib):
         previous = current
 
     assert [count(i) for i in range(1, 5)] == [sent, held, replay, rejected]
-    print("PASS WM bindings", len(owners), "panel events", len(owners) * 96,
-          "direct decisions", sent, "coalesced", held, "replays", replay,
-          "stale rejects", rejected)
+    print(
+        "PASS WM bindings",
+        len(owners),
+        "panel events",
+        len(owners) * 96,
+        "direct decisions",
+        sent,
+        "coalesced",
+        held,
+        "replays",
+        replay,
+        "stale rejects",
+        rejected,
+    )
 
 
 if __name__ == "__main__":

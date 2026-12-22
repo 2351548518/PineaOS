@@ -1,4 +1,5 @@
 """Run the host suites in separate interpreters. Never start board scripts."""
+
 from pathlib import Path
 import argparse
 import subprocess
@@ -24,13 +25,14 @@ def offline(event, args):
 def suites(names):
     for name in names:
         root = ROOT / project_path(name)
-        yield from sorted((root/"tests").glob("test_*.py"))
+        yield from sorted((root / "tests").glob("test_*.py"))
         if name == "PineaSDK":
-            yield SDK/"tools"/"test_original_projects.py"
+            yield SDK / "tools" / "test_original_projects.py"
 
 
 def child(path):
     import unittest
+
     sys.addaudithook(offline)
     suite = unittest.defaultTestLoader.discover(str(path.parent), pattern=path.name)
     result = unittest.TextTestRunner().run(suite)
@@ -57,11 +59,19 @@ def main():
     failed = []
     for path in files:
         label = path.relative_to(ROOT)
-        cmd = [sys.executable, "-B", "-X", "utf8", str(Path(__file__).resolve()),
-               "--suite", str(path)]
+        cmd = [
+            sys.executable,
+            "-B",
+            "-X",
+            "utf8",
+            str(Path(__file__).resolve()),
+            "--suite",
+            str(path),
+        ]
         try:
-            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True,
-                                  encoding="utf8", errors="replace", timeout=90)
+            proc = subprocess.run(
+                cmd, cwd=ROOT, capture_output=True, encoding="utf8", errors="replace", timeout=90
+            )
         except subprocess.TimeoutExpired:
             print("TIMEOUT", label, flush=True)
             failed.append(label)

@@ -1,4 +1,5 @@
 """Offline ledger, isolation and timing checks using synthetic redacted receipts."""
+
 import importlib.util
 import json
 from pathlib import Path
@@ -6,14 +7,23 @@ import tempfile
 import unittest
 
 
-spec = importlib.util.spec_from_file_location("audit64", Path(__file__).resolve().parents[1]/"tools"/"audit_results.py")
+spec = importlib.util.spec_from_file_location(
+    "audit64", Path(__file__).resolve().parents[1] / "tools" / "audit_results.py"
+)
 audit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audit)
 SUITE = {size: digest for digest, size in audit.SUITES.items()}
 
 
 def result(i, job, posts, total=None, **fields):
-    row = dict(case=i, job=job, outcome="ok", state="done", posts=posts, total=posts if total is None else total)
+    row = dict(
+        case=i,
+        job=job,
+        outcome="ok",
+        state="done",
+        posts=posts,
+        total=posts if total is None else total,
+    )
     row.update(fields)
     return row
 
@@ -29,9 +39,13 @@ class Audit64(unittest.TestCase):
         self.root = Path(directory.name)
 
     def batch(self, rows, name="first", sid="11", size=6):
-        path = self.root/(name+".jsonl")
-        path.with_suffix(".json").write_text(json.dumps(dict(suite=SUITE[size], sid=sid)), encoding="utf8")
-        path.write_text("".join(json.dumps(dict(batch=name, **r))+"\n" for r in rows), encoding="utf8")
+        path = self.root / (name + ".jsonl")
+        path.with_suffix(".json").write_text(
+            json.dumps(dict(suite=SUITE[size], sid=sid)), encoding="utf8"
+        )
+        path.write_text(
+            "".join(json.dumps(dict(batch=name, **r)) + "\n" for r in rows), encoding="utf8"
+        )
         return path
 
     def summary(self, path):
@@ -51,11 +65,13 @@ class Audit64(unittest.TestCase):
 
     def test_caps_for_every_case(self):
         for n, ten in ((6, (5, 6)), (10, (5, 6, 8, 10)), (15, (5, 6, 11, 14))):
-            for i in range(1, n+1):
+            for i in range(1, n + 1):
                 limit = 10 if i in ten else 8
-                self.assertEqual(self.summary(self.batch([result(i, 41, limit)], size=n))["posts"], limit)
+                self.assertEqual(
+                    self.summary(self.batch([result(i, 41, limit)], size=n))["posts"], limit
+                )
                 with self.assertRaisesRegex(ValueError, "post count"):
-                    self.summary(self.batch([result(i, 41, limit+1)], size=n))
+                    self.summary(self.batch([result(i, 41, limit + 1)], size=n))
 
     def test_zero_requests(self):
         with self.assertRaisesRegex(ValueError, "unconfirmed completion"):
@@ -65,7 +81,10 @@ class Audit64(unittest.TestCase):
         self.assertEqual(summary["incomplete"], 1)
 
     def test_partial_and_resumed(self):
-        rows = [result(1, 41, 1, elapsed=2.25), dict(attempted=1, passed=1, held=5, unverified=0, cap=52, posts=1)]
+        rows = [
+            result(1, 41, 1, elapsed=2.25),
+            dict(attempted=1, passed=1, held=5, unverified=0, cap=52, posts=1),
+        ]
         self.assertTrue(self.summary(self.batch(rows))["final_summary"])
         rows.append(result(2, 42, 2, 3, outcome="wrong-answer", elapsed=7))
         summary = self.summary(self.batch(rows))
@@ -96,7 +115,7 @@ class Audit64(unittest.TestCase):
         self.assertIsNone(summary["posts"])
         self.assertEqual((summary["posts_lower"], summary["posts_upper"]), (1, 9))
         with self.assertRaisesRegex(ValueError, "non-contiguous"):
-            self.summary(self.batch(rows+[result(3, 43, 1, 11)]))
+            self.summary(self.batch(rows + [result(3, 43, 1, 11)]))
 
     def test_single_multi_and_per_job(self):
         extra = [dict(job=41, posts=1, state="failed"), dict(job=42, posts=3, state="failed")]
@@ -110,16 +129,22 @@ class Audit64(unittest.TestCase):
                 path.with_suffix(suffix).write_text(json.dumps(extra[0]), encoding="utf8")
                 path.with_suffix(".42.ledger").write_text(json.dumps(extra[1]), encoding="utf8")
             summary = self.summary(path)
-            self.assertEqual((summary["posts"], summary["supplemented"], summary["incomplete"]), (6, 2, 2))
+            self.assertEqual(
+                (summary["posts"], summary["supplemented"], summary["incomplete"]), (6, 2, 2)
+            )
             meta, rows, jobs, total = audit.audit(path)
-            self.assertEqual((meta["sid"], rows[2]["total"], jobs, total), ("11", 4, {41, 42, 43}, 6))
+            self.assertEqual(
+                (meta["sid"], rows[2]["total"], jobs, total), ("11", 4, {41, 42, 43}, 6)
+            )
 
     def test_conflicting_or_foreign_supplement(self):
         path = self.batch([stopped(1, 41)])
         extra = dict(job=41, state="failed", posts=2)
         path.with_suffix(".ledger").write_text(json.dumps(extra), encoding="utf8")
         for field, value in (("job", 42), ("posts", 4), ("sid", 12), ("batch", "other")):
-            path.with_suffix(".41.ledger").write_text(json.dumps({**extra, field: value}), encoding="utf8")
+            path.with_suffix(".41.ledger").write_text(
+                json.dumps({**extra, field: value}), encoding="utf8"
+            )
             with self.assertRaises(ValueError):
                 self.summary(path)
 

@@ -44,9 +44,9 @@
 
 ## 实现与离线验证
 
-参考本地 dsh-Go 的[子代理和团队指南](../../../../reference/dsh-Go/docs/guide/zh/15-agents.md)、[成员与信箱接口](../../../../reference/dsh-Go/packages/dsh_client/lib/src/agents_api.dart)及[团队任务板](../../../../reference/dsh-Go/packages/dsh_client/lib/src/agent_team_api.dart)。另对照 [dsh-agent-loop 补丁](../../../../reference/dsh-Go/runtime/patches/dsh-agent-loop.diff)、[调度鉴权补丁](../../../../reference/dsh-Go/runtime/patches/dsh-schedule.diff)和[授权界面](../../../../reference/dsh-Go/app/lib/ui/features/schedule_editor/schedule_authorization.dart)的输入接收、取消和调度边界。板上按会话管理文字角色，支持普通接力和[限次自主交付](../app/agent_loop.py)。自主交付的工具范围为指定输入、可选板况与新建结果文件，不能控制终端、任意应用、摄像头、其他主机或派生新授权。
+参考本地 dsh-Go 的[子代理和团队指南](../../../../reference/dsh-Go/docs/guide/zh/15-agents.md)、[成员与信箱接口](../../../../reference/dsh-Go/packages/dsh_client/lib/src/agents_api.dart)及[团队任务板](../../../../reference/dsh-Go/packages/dsh_client/lib/src/agent_team_api.dart)。另对照 [dsh-agent-loop 补丁](../../../../reference/dsh-Go/runtime/patches/dsh-agent-loop.diff)、[调度鉴权补丁](../../../../reference/dsh-Go/runtime/patches/dsh-schedule.diff)和[授权界面](../../../../reference/dsh-Go/app/lib/ui/features/schedule_editor/schedule_authorization.dart)的输入接收、取消和调度边界。板上按会话管理文字角色，支持普通接力和[限次自主交付](../app/runtime/agents/agent_loop.py)。自主交付的工具范围为指定输入、可选板况与新建结果文件，不能控制终端、任意应用、摄像头、其他主机或派生新授权。
 
-[板端页面](../app/agents_ui.py)通过[角色存储](../app/agents.py)访问受限目录 `/var/lib/minicpm-go-ui/agents.sqlite3`。批准时把本次所需资料写入本地任务队列。队列记录和角色数据库均为本地明文，请避免录入密码或密钥。服务使用 `verify=3` 标识任务，限制语音工具查看内容。[工作进程](../worker.py)只接收已批准的快照，完成后写回结果和用量，不把问答并入主聊天历史。每次打开任务板时按队列记录恢复状态。
+[板端页面](../tests/fixtures/legacy_ui/agents_ui.py)通过[角色存储](../app/runtime/agents/agents.py)访问受限目录 `/var/lib/minicpm-go-ui/agents.sqlite3`。批准时把本次所需资料写入本地任务队列。队列记录和角色数据库均为本地明文，请避免录入密码或密钥。服务使用 `verify=3` 标识任务，限制语音工具查看内容。[工作进程](../worker.py)只接收已批准的快照，完成后写回结果和用量，不把问答并入主聊天历史。每次打开任务板时按队列记录恢复状态。
 
 在项目目录执行 `python -I -B -m unittest discover -s tests -p "test_agent*.py" -v`，使用临时目录、模拟队列与模型回复，不使用硬件和网络。
 

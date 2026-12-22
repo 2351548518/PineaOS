@@ -4,6 +4,7 @@ Run as a standalone single-threaded process with python3 -I -B. Each simulated
 warm-up iteration decompresses synthetic bytes, hashes them and parses JSON.
 Misses are synthetic 59.27 Hz deadlines, not observed panel scanouts.
 """
+
 import argparse
 import hashlib
 import json
@@ -32,7 +33,7 @@ def synthetic_frame(native):
         raise RuntimeError("native blit library unavailable")
     page = bytes(range(256)) * 3600
     draw = native_blit.prepare_paging(page, page[::-1], 1)
-    for p in (.16, .47, .72, .92):
+    for p in (0.16, 0.47, 0.72, 0.92):
         if len(draw(p)) != 640 * 480 * 3:
             raise RuntimeError("unexpected RGB frame size")
     return draw
@@ -76,7 +77,7 @@ def measure(draw, start, slots, clock=time.monotonic_ns, sleep=time.sleep):
         if remaining > 0:
             sleep(remaining / 1e9)
         before = clock()
-        draw((slot % 12 + .5) / 12)  # Never take the endpoint fast path.
+        draw((slot % 12 + 0.5) / 12)  # Never take the endpoint fast path.
         after = clock()
         wake.append(max(0, before - target))
         compute.append(after - before)
@@ -131,8 +132,10 @@ def trial(case, draw, slots):
 def summarize(trials, slots):
     wake = [v for w, _, _, _ in trials for v in w]
     compute = [v for _, c, _, _ in trials for v in c]
+
     def ms(samples, pct):
         return round(sorted(samples)[(len(samples) * pct - 1) // 100] / 1e6, 3)
+
     return {
         "frames": len(wake),
         "wake_p50_ms": ms(wake, 50),
@@ -158,17 +161,25 @@ def run(native, quick=False):
             raise TimeoutError("benchmark time budget exhausted")
         rows[case].append(trial(case, draw, slots))
     rounds = 1 if quick else 2
-    return {"hz": HZ, "rounds": rounds, "slots_per_case": slots * rounds,
-            "cases": {k: summarize(v, slots) for k, v in rows.items()}}
+    return {
+        "hz": HZ,
+        "rounds": rounds,
+        "slots_per_case": slots * rounds,
+        "cases": {k: summarize(v, slots) for k, v in rows.items()},
+    }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native", type=Path, default=Path(__file__).resolve().parents[1] / "native")
+    parser.add_argument(
+        "--native", type=Path, default=Path(__file__).resolve().parents[1] / "native"
+    )
     parser.add_argument("--quick", action="store_true", help="one 32-slot pass per case")
     args = parser.parse_args()
+
     def expired(*_):
         raise TimeoutError("benchmark timeout")
+
     linux = sys.platform.startswith("linux")
     if linux:
         previous = signal.signal(signal.SIGALRM, expired)

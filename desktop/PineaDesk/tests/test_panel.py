@@ -1,4 +1,5 @@
 """Control surface redraw tests. No physical devices, images or live metrics."""
+
 from datetime import datetime
 from pathlib import Path
 import sys
@@ -14,23 +15,33 @@ from desktop_ui import Desktop
 
 class PanelRefresh(unittest.TestCase):
     def setUp(self):
-        self.now = 10.
+        self.now = 10.0
         timer = patch.object(shade, "time", SimpleNamespace(monotonic=lambda: self.now))
         timer.start()
         self.addCleanup(timer.stop)
-        self.metrics = dict(available=330, celsius=51., ghz=1.2, hz=59.3,
-                            state="预热就绪  ·  点此刷新")
-        self.light = 75.
+        self.metrics = dict(
+            available=330, celsius=51.0, ghz=1.2, hz=59.3, state="预热就绪  ·  点此刷新"
+        )
+        self.light = 75.0
         self.host = SimpleNamespace(
-            ui=Desktop(), apps=[dict(id="camera", name="相机")], period=1/60,
-            screen=SimpleNamespace(get_backlight=lambda: self.light,
-                                   set_backlight=lambda v: setattr(self, "light", v)),
-            stats=Mock(side_effect=self.metrics.copy), buddy=None, home=Mock(),
-            buffer=b"base", format=b"R", output=Mock())
+            ui=Desktop(),
+            apps=[dict(id="camera", name="相机")],
+            period=1 / 60,
+            screen=SimpleNamespace(
+                get_backlight=lambda: self.light, set_backlight=lambda v: setattr(self, "light", v)
+            ),
+            stats=Mock(side_effect=self.metrics.copy),
+            buddy=None,
+            home=Mock(),
+            buffer=b"base",
+            format=b"R",
+            output=Mock(),
+        )
         self.host.ui.clock = lambda: datetime(2026, 6, 1, 11, 35)
-        self.sheet = shade.Sheet(self.host, Mock(), SimpleNamespace(state=[0]*13))
-        self.sheet.speaker = SimpleNamespace(read=lambda: 45,
-                                             write=Mock(side_effect=AssertionError("Volume changed")))
+        self.sheet = shade.Sheet(self.host, Mock(), SimpleNamespace(state=[0] * 13))
+        self.sheet.speaker = SimpleNamespace(
+            read=lambda: 45, write=Mock(side_effect=AssertionError("Volume changed"))
+        )
         self.sheet.present = Mock()
 
     def expand(self, app=False):
@@ -58,15 +69,19 @@ class PanelRefresh(unittest.TestCase):
             self.assertIsNone(self.sheet.steps)
             self.assertIsNone(self.sheet.pixels)
             self.assertTrue(self.sheet.draw())
-            self.assertEqual(len(self.sheet.pixels), 640*480*3)
+            self.assertEqual(len(self.sheet.pixels), 640 * 480 * 3)
 
     def test_static_telemetry_resamples_without_render_or_flip(self):
         s = self.expand(True)
         first = s.pixels
         with patch.object(quick_panel, "render_plan", side_effect=AssertionError("redraw")):
             for i in range(1, 11):
-                self.metrics.update(celsius=51.+i*.004, hz=59.3-i*.004,
-                                    ghz=1.2+i*.002, available=330+i*.05)
+                self.metrics.update(
+                    celsius=51.0 + i * 0.004,
+                    hz=59.3 - i * 0.004,
+                    ghz=1.2 + i * 0.002,
+                    available=330 + i * 0.05,
+                )
                 self.refresh()
                 self.assertIs(s.pixels, first)
                 self.assertEqual(s.metrics["celsius"], self.metrics["celsius"])
@@ -81,17 +96,19 @@ class PanelRefresh(unittest.TestCase):
         self.refresh()
         s.present.assert_called_once_with(480)
         self.assertNotEqual(first, s.pixels)
-        self.assertEqual(first[:228*1920], s.pixels[:228*1920])
-        self.assertEqual(first[314*1920:], s.pixels[314*1920:])
+        self.assertEqual(first[: 228 * 1920], s.pixels[: 228 * 1920])
+        self.assertEqual(first[314 * 1920 :], s.pixels[314 * 1920 :])
 
     def test_theme_layout_and_status_changes_invalidate_stable_sheet(self):
         s = self.expand()
-        for change in (lambda: self.host.apps.append(dict(id="minicpm_go")),
-                       lambda: setattr(self.host.ui, "theme", 3),
-                       lambda: setattr(self.host.ui, "warm", False),
-                       lambda: setattr(self.host.ui, "clock", lambda: datetime(2026, 6, 1, 11, 36)),
-                       lambda: self.metrics.update(state="会话已挂起"),
-                       lambda: self.metrics.update(available=None)):
+        for change in (
+            lambda: self.host.apps.append(dict(id="minicpm_go")),
+            lambda: setattr(self.host.ui, "theme", 3),
+            lambda: setattr(self.host.ui, "warm", False),
+            lambda: setattr(self.host.ui, "clock", lambda: datetime(2026, 6, 1, 11, 36)),
+            lambda: self.metrics.update(state="会话已挂起"),
+            lambda: self.metrics.update(available=None),
+        ):
             first = s.pixels
             s.present.reset_mock()
             change()
@@ -109,7 +126,7 @@ class PanelRefresh(unittest.TestCase):
         s.present.reset_mock()
         self.refresh()
         s.present.assert_not_called()
-        self.light = 75.
+        self.light = 75.0
         self.refresh()
         s.present.assert_called_once_with(480)
         self.assertEqual(s.pixels, first)

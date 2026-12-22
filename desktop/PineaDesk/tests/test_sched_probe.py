@@ -1,4 +1,5 @@
 """Deterministic host tests. No real scheduling changes, fork or native library."""
+
 from contextlib import ExitStack
 from pathlib import Path
 import sys
@@ -13,13 +14,16 @@ class Scheduling(unittest.TestCase):
     def simulate(self, costs, slots, extra=0):
         now = 0
         costs = iter(costs)
+
         def wait(seconds):
             nonlocal now
             now += round(seconds * 1e9) + extra
+
         def draw(progress):
             nonlocal now
             self.assertTrue(0 < progress < 1)
             now += next(costs)
+
         return probe.measure(draw, probe.PERIOD, slots, lambda: now, wait)
 
     def test_absolute_deadlines_do_not_drift(self):
@@ -39,8 +43,7 @@ class Scheduling(unittest.TestCase):
 
     def test_p95_and_background_rate_pool_both_passes(self):
         values = [v * 1_000_000 for v in range(1, 21)]
-        trials = [(values[:10], [2_000_000] * 10, 0, 50),
-                  (values[10:], [2_000_000] * 10, 3, 70)]
+        trials = [(values[:10], [2_000_000] * 10, 0, 50), (values[10:], [2_000_000] * 10, 3, 70)]
         result = probe.summarize(trials, 12)
         self.assertEqual(result["frames"], 20)
         self.assertEqual(result["wake_p95_ms"], 19)
@@ -51,8 +54,10 @@ class Scheduling(unittest.TestCase):
 
     def test_parent_restores_affinity_and_reaps_on_draw_failure(self):
         with ExitStack() as ctx:
+
             def mock(owner, key, **kw):
                 return ctx.enter_context(patch.object(owner, key, create=True, **kw))
+
             host, peer = MagicMock(), MagicMock()
             host.recv.return_value = b"ready"
             mock(probe.socket, "SOCK_SEQPACKET", new=5)
@@ -71,8 +76,10 @@ class Scheduling(unittest.TestCase):
     def test_worker_only_lowers_own_priority_or_pins_itself(self):
         for mode in probe.CASES[1:]:
             with self.subTest(mode=mode), ExitStack() as ctx:
+
                 def mock(owner, key, **kw):
                     return ctx.enter_context(patch.object(owner, key, create=True, **kw))
+
                 mock(probe.signal, "SIGALRM", new=14)
                 mock(probe.signal, "signal")
                 alarm = mock(probe.signal, "alarm")
@@ -83,19 +90,23 @@ class Scheduling(unittest.TestCase):
                 peer.recv.return_value = b"0"
                 probe.worker(peer, mode, 1)
                 self.assertEqual(nice.call_args_list, [call(8)] if mode == "bg_nice8" else [])
-                self.assertEqual(affinity.call_args_list,
-                                 [call(0, {0})] if mode == "main1_bg0" else [])
+                self.assertEqual(
+                    affinity.call_args_list, [call(0, {0})] if mode == "main1_bg0" else []
+                )
                 alarm.assert_called_once_with(2)
                 self.assertEqual(peer.sendall.call_args_list, [call(b"ready"), call(b"1")])
 
     def test_balanced_order_and_budget(self):
-        with patch.object(probe.sys, "platform", "linux"), \
-             patch.object(probe.os, "sched_getaffinity", create=True, return_value={0, 1}), \
-             patch.object(probe, "synthetic_frame"), \
-             patch.object(probe, "trial", return_value=([1], [2], 0, 1)) as trial:
+        with (
+            patch.object(probe.sys, "platform", "linux"),
+            patch.object(probe.os, "sched_getaffinity", create=True, return_value={0, 1}),
+            patch.object(probe, "synthetic_frame"),
+            patch.object(probe, "trial", return_value=([1], [2], 0, 1)) as trial,
+        ):
             data = probe.run(None)
-            self.assertEqual(tuple(c.args[0] for c in trial.call_args_list),
-                             probe.CASES + probe.CASES[::-1])
+            self.assertEqual(
+                tuple(c.args[0] for c in trial.call_args_list), probe.CASES + probe.CASES[::-1]
+            )
             self.assertEqual(data["slots_per_case"], 128)
             self.assertEqual(probe.run(None, True)["slots_per_case"], 32)
             with patch.object(probe.time, "monotonic", side_effect=[0, 17.1]):

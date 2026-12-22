@@ -1,4 +1,5 @@
 """Offline recovery of one pinned MaixCAM2 kernel. No drive scan or write by default."""
+
 import argparse
 import ctypes
 import hashlib
@@ -33,8 +34,10 @@ def check(condition, reason):
 
 def regular(path, directory=False):
     st = path.lstat()
-    check(not getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT,
-          "reparse point refused")
+    check(
+        not getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT,
+        "reparse point refused",
+    )
     if directory:
         check(stat.S_ISDIR(st.st_mode), "expected directory")
     else:
@@ -59,8 +62,11 @@ def verify_source():
     entries = {}
     for line in data.decode("ascii").splitlines():
         sha, name = line.split("  ", 1)
-        check(name not in entries and all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", p)
-                                        for p in name.split("/")), "invalid manifest path")
+        check(
+            name not in entries
+            and all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", p) for p in name.split("/")),
+            "invalid manifest path",
+        )
         path = FW / name
         for parent in path.parents:
             if parent == FW:
@@ -69,7 +75,7 @@ def verify_source():
         check(digest(path) == sha, "firmware file mismatch")
         entries[name] = sha
     check(len(entries) == 38 and entries.get("boot/kernel.img") == KERNEL, "kernel mismatch")
-    check(all(entries.get("boot/"+k) == v for k, v in MARKERS.items()), "marker mismatch")
+    check(all(entries.get("boot/" + k) == v for k, v in MARKERS.items()), "marker mismatch")
     return FW / "boot/kernel.img"
 
 
@@ -79,10 +85,14 @@ def parse_drive(value):
 
 
 def validate_media(info):
-    check(info["type"] == "Removable" and info["bus"] in ("USB", "SD", "MMC"),
-          "removable card reader required")
-    check(info["fs"] in ("FAT", "FAT16", "FAT32") and info["first"] == 1
-          and info["second"] is True, "unexpected card layout")
+    check(
+        info["type"] == "Removable" and info["bus"] in ("USB", "SD", "MMC"),
+        "removable card reader required",
+    )
+    check(
+        info["fs"] in ("FAT", "FAT16", "FAT32") and info["first"] == 1 and info["second"] is True,
+        "unexpected card layout",
+    )
     check(info["safe"] is True and info["volume"] and info["size"] > 0, "unsafe disk")
     return info
 
@@ -92,11 +102,16 @@ def media(letter):
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     root = letter + ":\\"
     buf = ctypes.create_unicode_buffer(32768)
-    check(0 < k.GetWindowsDirectoryW(buf, len(buf)) < len(buf)
-          and buf.value[:2].upper() != root[:2], "system volume refused")
+    check(
+        0 < k.GetWindowsDirectoryW(buf, len(buf)) < len(buf) and buf.value[:2].upper() != root[:2],
+        "system volume refused",
+    )
     check(k.GetDriveTypeW(root) == 2, "fixed or non-local volume refused")
-    check(k.QueryDosDeviceW(root[:2], buf, len(buf)) and
-          re.fullmatch(r"\\Device\\HarddiskVolume[0-9]+", buf.value), "virtual drive refused")
+    check(
+        k.QueryDosDeviceW(root[:2], buf, len(buf))
+        and re.fullmatch(r"\\Device\\HarddiskVolume[0-9]+", buf.value),
+        "virtual drive refused",
+    )
     check(0 < k.GetSystemDirectoryW(buf, len(buf)) < len(buf), "missing Windows system directory")
     shell = Path(buf.value) / "WindowsPowerShell/v1.0/powershell.exe"
     # Only a validated A-Z character is inserted. No serials or user labels are printed.
@@ -113,8 +128,12 @@ $other=Get-Partition -DiskNumber $p.DiskNumber -PartitionNumber 2
     $p.IsBoot -eq $false -and $p.IsSystem -eq $false -and $d.IsOffline -eq $false)
 } | ConvertTo-Json -Compress
 """.replace("LETTER", letter)
-    result = subprocess.run([str(shell), "-NoProfile", "-NonInteractive", "-Command", script],
-                            stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+    result = subprocess.run(
+        [str(shell), "-NoProfile", "-NonInteractive", "-Command", script],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=20,
+    )
     check(result.returncode == 0, "cannot verify disk identity")
     return Path(root), validate_media(json.loads(result.stdout))
 
@@ -122,8 +141,8 @@ $other=Get-Partition -DiskNumber $p.DiskNumber -PartitionNumber 2
 def inspect(root):
     regular(root, True)
     for name, sha in MARKERS.items():
-        check(digest(root/name) == sha, "wrong card or boot files changed")
-    return digest(root/"kernel.img")
+        check(digest(root / name) == sha, "wrong card or boot files changed")
+    return digest(root / "kernel.img")
 
 
 def copy_verified(src, dest, expected):
@@ -150,19 +169,26 @@ def recover(letter, write):
     if not write:
         print("Card verified. Kernel differs. Read-only mode.")
         return
-    target = root/"kernel.img"
-    check(shutil.disk_usage(root).free >= regular(source)+regular(target)+1024**2,
-          "insufficient free space")
+    target = root / "kernel.img"
+    check(
+        shutil.disk_usage(root).free >= regular(source) + regular(target) + 1024**2,
+        "insufficient free space",
+    )
     suffix = secrets.token_hex(8)
-    backup = root/("kernel-"+suffix+".bak")
-    pending = root/("kernel-"+suffix+".tmp")
+    backup = root / ("kernel-" + suffix + ".bak")
+    pending = root / ("kernel-" + suffix + ".tmp")
     check(media(letter) == original and inspect(root) == current, "card changed before backup")
     copy_verified(target, backup, current)
     print("Previous kernel backed up as", backup.name, flush=True)
     copy_verified(source, pending, KERNEL)
     # Leave both copies in place on error. Never delete an unknown file after a card swap.
-    check(media(letter) == original and inspect(root) == current and digest(backup) == current
-          and digest(pending) == KERNEL, "card or copy changed before replacement")
+    check(
+        media(letter) == original
+        and inspect(root) == current
+        and digest(backup) == current
+        and digest(pending) == KERNEL,
+        "card or copy changed before replacement",
+    )
     os.replace(pending, target)
     check(media(letter) == original and inspect(root) == KERNEL, "readback failed, keep backup")
     print("Restored kernel verified. Keep the backup and eject safely.")
@@ -171,7 +197,9 @@ def recover(letter, write):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--drive", help="Windows removable SD boot volume, e.g. E:")
-    parser.add_argument("--restore-kernel", action="store_true", help="back up and replace kernel.img")
+    parser.add_argument(
+        "--restore-kernel", action="store_true", help="back up and replace kernel.img"
+    )
     args = parser.parse_args()
     try:
         recover(parse_drive(args.drive) if args.drive is not None else None, args.restore_kernel)

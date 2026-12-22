@@ -1,4 +1,5 @@
 """Self-contained PC/board loopback integration, never contact a configured host."""
+
 import base64
 from contextlib import closing, redirect_stdout
 import hashlib
@@ -18,7 +19,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT/"tools"), str(ROOT/"app")]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "app")]
 import community as c
 import community_ui as board
 import community_page
@@ -31,7 +32,8 @@ PROMPT = {"title": "临时插件", "summary": "验证", "prompt": "总结关键�
 
 # Use the real client code and real HTTP endpoints, with a minimal DOM in
 # place of a graphical browser. No external dependencies or persisted logins.
-NODE = r"""
+NODE = (
+    r"""
 (()=>{
 const config=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
 const assert=require('node:assert/strict');
@@ -50,7 +52,9 @@ function fetch(path,opts){
  const origin='http://127.0.0.1:'+config.port;
  return globalThis.fetch(origin+path,{...opts,headers:{...opts.headers,Origin:origin}});
 }
-""" + community_page.JS + r"""
+"""
+    + community_page.JS
+    + r"""
 (async()=>{
  $('name').value=config.name;
  $('password').value=config.password;
@@ -79,6 +83,7 @@ function fetch(path,opts){
 })().catch(e=>{console.error(e.message);process.exitCode=1});
 })();
 """
+)
 
 
 def listener():
@@ -95,10 +100,10 @@ class EndToEnd(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.root.chmod(0o700)
-        self.db = self.root/"local.db"
+        self.db = self.root / "local.db"
         self.srv = c.server(self.db, 0)
         self.port = self.srv.server_port
-        thread = threading.Thread(target=self.srv.serve_forever, args=(.01,), daemon=True)
+        thread = threading.Thread(target=self.srv.serve_forever, args=(0.01,), daemon=True)
         thread.start()
         self.addCleanup(self.srv.community.close)
         self.addCleanup(self.srv.server_close)
@@ -107,16 +112,20 @@ class EndToEnd(unittest.TestCase):
 
     def api(self, op, fields=None, token="", status=200):
         with closing(HTTPConnection(LOOP, self.port, timeout=5)) as conn:
-            conn.request("GET" if fields is None else "POST", "/api/"+op,
-                         json.dumps(fields) if fields is not None else None,
-                         {"Content-Type":"application/json","Authorization":"Bearer "+token})
+            conn.request(
+                "GET" if fields is None else "POST",
+                "/api/" + op,
+                json.dumps(fields) if fields is not None else None,
+                {"Content-Type": "application/json", "Authorization": "Bearer " + token},
+            )
             res = conn.getresponse()
             self.assertEqual(res.status, status)
             return json.loads(res.read())
 
     def create(self, name):
-        return self.api("register", dict(name=name, password=TEST_PASSWORD,
-                                         invite=self.srv.community.invite))["token"]
+        return self.api(
+            "register", dict(name=name, password=TEST_PASSWORD, invite=self.srv.community.invite)
+        )["token"]
 
     def publish(self, token):
         preview = self.api("preview", PROMPT, token)
@@ -126,41 +135,46 @@ class EndToEnd(unittest.TestCase):
         def admin(action, subject):
             # Use a second database connection, as in an independent CLI.
             manager = c.Community(self.db)
-            with closing(manager), patch("builtins.input", return_value=subject), \
-                    patch("getpass.getpass", return_value="demo-replacement"), \
-                    patch.object(sys.stdin, "isatty", return_value=True), redirect_stdout(io.StringIO()):
+            with (
+                closing(manager),
+                patch("builtins.input", return_value=subject),
+                patch("getpass.getpass", return_value="demo-replacement"),
+                patch.object(sys.stdin, "isatty", return_value=True),
+                redirect_stdout(io.StringIO()),
+            ):
                 c.administer(manager, action, subject)
+
         old = self.srv.community.invite
         tok = self.create("tester")
         self.assertNotEqual(self.srv.community.invite, old)
-        credentials = dict(name="tester",password=TEST_PASSWORD)
+        credentials = dict(name="tester", password=TEST_PASSWORD)
         self.api("register", dict(credentials, name="replay", invite=old), status=403)
         for path in ("users", "session", "admin", "invite", "posts", "register"):
             self.api(path, status=404)
-        self.api("admin", {"action":"ban"}, tok, 404)
+        self.api("admin", {"action": "ban"}, tok, 404)
         uid = self.publish(tok)
         admin("hide-post", str(uid))
-        self.api(f"file/{uid}",status=404)
+        self.api(f"file/{uid}", status=404)
         self.assertFalse(self.api("feed")["items"])
         admin("unhide-post", str(uid))
         self.assertEqual(self.api("feed")["items"][0]["id"], uid)
         self.api(f"file/{uid}")
         admin("delete-post", str(uid))
         self.assertFalse(self.api("feed")["items"])
-        admin("logout","tester")
+        admin("logout", "tester")
         self.api("preview", PROMPT, tok, 401)
-        tok = self.api("login",credentials)["token"]
-        admin("ban","tester")
-        self.api("preview", PROMPT, tok, 401)
-        self.api("login", credentials, status=401)
-        admin("unban","tester")
         tok = self.api("login", credentials)["token"]
-        admin("reset","tester")
+        admin("ban", "tester")
         self.api("preview", PROMPT, tok, 401)
         self.api("login", credentials, status=401)
-        tok = self.api("login", dict(credentials,password="demo-replacement"))["token"]
+        admin("unban", "tester")
+        tok = self.api("login", credentials)["token"]
+        admin("reset", "tester")
+        self.api("preview", PROMPT, tok, 401)
+        self.api("login", credentials, status=401)
+        tok = self.api("login", dict(credentials, password="demo-replacement"))["token"]
         self.publish(tok)
-        admin("delete-user","tester")
+        admin("delete-user", "tester")
         self.assertFalse(self.api("feed")["items"])
         self.create("tester")
         self.api("preview", PROMPT, tok, 401)
@@ -169,10 +183,17 @@ class EndToEnd(unittest.TestCase):
     def test_two_pc_roles_with_web_client(self):
         for name, author in (("author", True), ("reader", False)):
             self.create(name)
-            data = dict(port=self.port, name=name, password=TEST_PASSWORD, author=author, post=PROMPT)
-            proc = subprocess.run([shutil.which("node"), "-e", NODE], capture_output=True, timeout=12,
-                                  input=json.dumps(data).encode(), cwd=self.root)
-            self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf8","replace")[:300])
+            data = dict(
+                port=self.port, name=name, password=TEST_PASSWORD, author=author, post=PROMPT
+            )
+            proc = subprocess.run(
+                [shutil.which("node"), "-e", NODE],
+                capture_output=True,
+                timeout=12,
+                input=json.dumps(data).encode(),
+                cwd=self.root,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf8", "replace")[:300])
 
     @unittest.skipUnless(os.name == "nt", "Windows OpenSSH integration")
     def test_pc_to_board_over_real_ssh_reverse_forward(self):
@@ -185,20 +206,23 @@ class EndToEnd(unittest.TestCase):
             import paramiko
         except ImportError:
             self.skipTest("Paramiko fixture unavailable")
-        tools = Path(os.environ["SystemRoot"])/"System32"/"OpenSSH"
-        if not (tools/"ssh.exe").is_file():
+        tools = Path(os.environ["SystemRoot"]) / "System32" / "OpenSSH"
+        if not (tools / "ssh.exe").is_file():
             self.skipTest("Windows OpenSSH is unavailable")
         with closing(listener()) as tmp:
             local = tmp.getsockname()[1]
         ssh = listener()
         self.addCleanup(ssh.close)
         key = paramiko.ECDSAKey.generate()
-        pin = "SHA256:" + base64.b64encode(hashlib.sha256(key.asbytes()).digest()).decode().rstrip("=")
-        trust = self.root/"hub_hosts"
+        pin = "SHA256:" + base64.b64encode(hashlib.sha256(key.asbytes()).digest()).decode().rstrip(
+            "="
+        )
+        trust = self.root / "hub_hosts"
         trust.write_bytes(hosts.match_pin(f"hub {key.get_name()} {key.get_base64()}".encode(), pin))
         host = hosts.Host("临时社区", LOOP, "fixture", ssh.getsockname()[1], pin)
         auth, served, faults = threading.Event(), threading.Event(), []
         target = self.port
+
         class Hub(paramiko.ServerInterface):
             def check_auth_none(self, username):
                 if username != "fixture":
@@ -223,7 +247,7 @@ class EndToEnd(unittest.TestCase):
                     with tr.accept(7) as ch, socket.socket() as api:
                         ch.settimeout(5)
                         api.settimeout(5)
-                        api.connect((LOOP,target))
+                        api.connect((LOOP, target))
                         head = b""
                         while b"\r\n\r\n" not in head and len(head) < 4096:
                             data = ch.recv(4096)
@@ -245,13 +269,24 @@ class EndToEnd(unittest.TestCase):
         thread = threading.Thread(target=serve, daemon=True)
         thread.start()
         args = hosts.command(tools, host, "relay", trust)
-        self.assertEqual(args[args.index("-L")+1], "127.0.0.1:18789:127.0.0.1:18789")
-        args[args.index("-L")+1] = f"{LOOP}:{local}:{LOOP}:{target}"
-        for option in ("BatchMode=yes","PubkeyAuthentication=no","PasswordAuthentication=no",
-                       "KbdInteractiveAuthentication=no","IdentityAgent=none","IdentityFile=none"):
+        self.assertEqual(args[args.index("-L") + 1], "127.0.0.1:18789:127.0.0.1:18789")
+        args[args.index("-L") + 1] = f"{LOOP}:{local}:{LOOP}:{target}"
+        for option in (
+            "BatchMode=yes",
+            "PubkeyAuthentication=no",
+            "PasswordAuthentication=no",
+            "KbdInteractiveAuthentication=no",
+            "IdentityAgent=none",
+            "IdentityFile=none",
+        ):
             args[1:1] = ["-o", option]
-        proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                stdout=subprocess.DEVNULL, cwd=self.root)
+        proc = subprocess.Popen(
+            args,
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            cwd=self.root,
+        )
         try:
             self.assertTrue(auth.wait(5), faults)
             # auth fires before ssh.exe binds -L. A bind probe can win that
@@ -264,7 +299,7 @@ class EndToEnd(unittest.TestCase):
                     try:
                         probe.connect((LOOP, local))
                     except ConnectionRefusedError:
-                        time.sleep(.02)
+                        time.sleep(0.02)
                         continue
                     self.assertEqual(probe.recv(1), b"R", faults)
                     break
@@ -284,8 +319,8 @@ class EndToEnd(unittest.TestCase):
             import paramiko
         except ImportError:
             self.skipTest("Paramiko fixture unavailable")
-        tools = Path(os.environ["SystemRoot"])/"System32"/"OpenSSH"
-        if not (tools/"ssh.exe").is_file():
+        tools = Path(os.environ["SystemRoot"]) / "System32" / "OpenSSH"
+        if not (tools / "ssh.exe").is_file():
             self.skipTest("Windows OpenSSH is unavailable")
         self.publish(self.create("author"))
         # Two random loopback ports substitute for the physical SSH listener
@@ -297,14 +332,18 @@ class EndToEnd(unittest.TestCase):
         board_port = forwarded.getsockname()[1]
         ready, faults = threading.Event(), []
         key = paramiko.ECDSAKey.generate()
-        pin = "SHA256:" + base64.b64encode(hashlib.sha256(key.asbytes()).digest()).decode().rstrip("=")
+        pin = "SHA256:" + base64.b64encode(hashlib.sha256(key.asbytes()).digest()).decode().rstrip(
+            "="
+        )
         config = hosts.Host("临时设备", LOOP, "fixture", ssh.getsockname()[1], pin)
-        trust = self.root/"fixture_hosts"
+        trust = self.root / "fixture_hosts"
         raw = f"local {key.get_name()} {key.get_base64()}".encode()
         trust.write_bytes(hosts.match_pin(raw, pin))
+
         class Fixture(paramiko.ServerInterface):
             def check_auth_none(self, username):
-                return paramiko.AUTH_SUCCESSFUL if username=="fixture" else paramiko.AUTH_FAILED
+                return paramiko.AUTH_SUCCESSFUL if username == "fixture" else paramiko.AUTH_FAILED
+
             def check_port_forward_request(self, address, port):
                 if (address, port) != (LOOP, board_port):
                     return False
@@ -313,12 +352,17 @@ class EndToEnd(unittest.TestCase):
 
         def bridge():
             try:
-                with ssh.accept()[0] as incoming, closing(paramiko.Transport(incoming)) as transport:
+                with (
+                    ssh.accept()[0] as incoming,
+                    closing(paramiko.Transport(incoming)) as transport,
+                ):
                     transport.add_server_key(key)
                     transport.start_server(server=Fixture())
                     with forwarded.accept()[0] as browser:
                         browser.settimeout(5)
-                        with transport.open_forwarded_tcpip_channel(browser.getpeername(), (LOOP, board_port)) as ch:
+                        with transport.open_forwarded_tcpip_channel(
+                            browser.getpeername(), (LOOP, board_port)
+                        ) as ch:
                             ch.settimeout(5)
                             head = b""
                             while b"\r\n\r\n" not in head and len(head) < 4096:
@@ -336,28 +380,45 @@ class EndToEnd(unittest.TestCase):
                                 browser.sendall(chunk)
             except Exception as exc:
                 faults.append(type(exc).__name__)
+
         thread = threading.Thread(target=bridge, daemon=True)
         thread.start()
         args = hosts.command(tools, config, "community", trust)
-        self.assertEqual(args[args.index("-R")+1], "127.0.0.1:18789:127.0.0.1:18789")
-        args[args.index("-R")+1] = f"{LOOP}:{board_port}:{LOOP}:{destination}"
-        for option in ("BatchMode=yes", "PubkeyAuthentication=no", "PasswordAuthentication=no",
-                       "KbdInteractiveAuthentication=no", "IdentityAgent=none", "IdentityFile=none"):
+        self.assertEqual(args[args.index("-R") + 1], "127.0.0.1:18789:127.0.0.1:18789")
+        args[args.index("-R") + 1] = f"{LOOP}:{board_port}:{LOOP}:{destination}"
+        for option in (
+            "BatchMode=yes",
+            "PubkeyAuthentication=no",
+            "PasswordAuthentication=no",
+            "KbdInteractiveAuthentication=no",
+            "IdentityAgent=none",
+            "IdentityFile=none",
+        ):
             args[1:1] = ["-o", option]
-        proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                stdout=subprocess.DEVNULL, cwd=self.root)
+        proc = subprocess.Popen(
+            args,
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            cwd=self.root,
+        )
         try:
             self.assertTrue(ready.wait(6), faults)
             connect = socket.create_connection
+
             def local_only(address, *a, **kw):
                 # Preserve the service Host header despite separate ephemeral ports.
                 self.assertEqual(address, (LOOP, self.port))
                 return connect((LOOP, board_port), *a, **kw)
-            with patch.object(board,"PORT",self.port), patch.object(socket,"create_connection",local_only):
+
+            with (
+                patch.object(board, "PORT", self.port),
+                patch.object(socket, "create_connection", local_only),
+            ):
                 rows, cursor = board.fetch()
-            self.assertEqual((len(rows),cursor), (1,0))
+            self.assertEqual((len(rows), cursor), (1, 0))
             self.assertEqual(rows[0]["instruction"], PROMPT["prompt"])
-            with patch.object(extensions,"STATE",self.root):
+            with patch.object(extensions, "STATE", self.root):
                 item = extensions.Library(None, "1")._import(rows[0])
                 self.assertFalse(item["enabled"])
         finally:

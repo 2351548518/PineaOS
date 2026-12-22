@@ -1,4 +1,5 @@
 """Compile public desktop assets and verify the flat device layouts."""
+
 import argparse
 import ast
 from pathlib import Path
@@ -23,28 +24,41 @@ def read(name):
 def palette(item):
     path = local(item["output"])
     table = read(item["path"])["colors"]
-    if (len(table) != item["rows"] or any(len(row) != item["cols"] for row in table)
-            or any(not re.fullmatch("#[0-9A-F]{6}", c) for row in table for c in row)):
+    if (
+        len(table) != item["rows"]
+        or any(len(row) != item["cols"] for row in table)
+        or any(not re.fullmatch("#[0-9A-F]{6}", c) for row in table for c in row)
+    ):
         raise ValueError("Invalid color table: " + item["path"])
     src = path.read_bytes()
-    node, = [n.value for n in ast.parse(src).body if isinstance(n, ast.Assign)
-             and getattr(n.targets[0], "id", None) == item["variable"]]
+    (node,) = [
+        n.value
+        for n in ast.parse(src).body
+        if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == item["variable"]
+    ]
     colors = tuple(map(tuple, table))
     if ast.literal_eval(node) == colors:
         return path, src
     lines = src.splitlines(keepends=True)
     compiled = "(\n" + "".join("    " + repr(row) + ",\n" for row in colors) + ")"
-    return path, (b"".join(lines[:node.lineno-1]) + lines[node.lineno-1][:node.col_offset]
-                  + compiled.encode() + lines[node.end_lineno-1][node.end_col_offset:]
-                  + b"".join(lines[node.end_lineno:]))
+    return path, (
+        b"".join(lines[: node.lineno - 1])
+        + lines[node.lineno - 1][: node.col_offset]
+        + compiled.encode()
+        + lines[node.end_lineno - 1][node.end_col_offset :]
+        + b"".join(lines[node.end_lineno :])
+    )
 
 
 def build(check):
     manifest = read("assets/manifest.toml")
     if manifest["schema"] != 1:
         raise ValueError("Unsupported asset schema")
-    outputs = [(local(path), local(row["path"]).read_bytes())
-               for row in manifest["source"] for path in row["outputs"]]
+    outputs = [
+        (local(path), local(row["path"]).read_bytes())
+        for row in manifest["source"]
+        for path in row["outputs"]
+    ]
     outputs.extend(palette(item) for item in manifest["palette"])
     if len(dict(outputs)) != len(outputs):
         raise ValueError("Duplicate asset output")
@@ -61,9 +75,11 @@ def private_audio():
     path = local(spec["path"])
     if path.exists():
         with wave.open(str(path)) as voice:
-            if ((voice.getnchannels(), voice.getsampwidth(), voice.getframerate()) !=
-                    (spec["channels"], spec["sample_width"], spec["sample_rate"])
-                    or not voice.getnframes()):
+            if (voice.getnchannels(), voice.getsampwidth(), voice.getframerate()) != (
+                spec["channels"],
+                spec["sample_width"],
+                spec["sample_rate"],
+            ) or not voice.getnframes():
                 raise ValueError("Incompatible local reference voice")
 
 

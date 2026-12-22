@@ -3,6 +3,7 @@
 Only case["goal"] is user input. Neither expected app IDs nor the evaluator
 are prompt data. This module has no desktop, network, file or subprocess API.
 """
+
 import json
 import re
 
@@ -65,31 +66,71 @@ _GOALS = {
 # observation. Both alternatives are plausible and the reference is retained
 # separately from the natural utterance. No answer is sent with the goal.
 _BRANCH = {
-    "branch_1": (("benchmark", "settings", "photos"), "selected", "CPU",
-                 "打开跑分，记住最初选中的项目，试选 NPU 后再还原。"
-                 "如果最初选的是 CPU，就去设置看一下显示页再退回设置首页，否则去相册把排序反过来再复原。做完回桌面。"),
-    "branch_2": (("photos", "desktop_monitor", "imu_ahrs"), "sort", "最新优先",
-                 "去相册看一眼初始排序，换个排序再恢复。"
-                 "如果原本是最新优先，就去桌面监视器看看设备选择页再切回本机，否则到姿态解算暂停并恢复显示。最后回桌面。"),
-    "branch_3": (("local_chat", "maixhub", "app_store"), "mode", "本机助手",
-                 "打开随身问答，看看模式列表里当前选的是哪种，保留原模式退回去。"
-                 "如果当前选的是本机助手，就去 MaixHub 往后翻一页再翻回来，否则去应用商店看看已安装列表再退回商店首页。结束回桌面。"),
+    "branch_1": (
+        ("benchmark", "settings", "photos"),
+        "selected",
+        "CPU",
+        "打开跑分，记住最初选中的项目，试选 NPU 后再还原。"
+        "如果最初选的是 CPU，就去设置看一下显示页再退回设置首页，否则去相册把排序反过来再复原。做完回桌面。",
+    ),
+    "branch_2": (
+        ("photos", "desktop_monitor", "imu_ahrs"),
+        "sort",
+        "最新优先",
+        "去相册看一眼初始排序，换个排序再恢复。"
+        "如果原本是最新优先，就去桌面监视器看看设备选择页再切回本机，否则到姿态解算暂停并恢复显示。最后回桌面。",
+    ),
+    "branch_3": (
+        ("local_chat", "maixhub", "app_store"),
+        "mode",
+        "本机助手",
+        "打开随身问答，看看模式列表里当前选的是哪种，保留原模式退回去。"
+        "如果当前选的是本机助手，就去 MaixHub 往后翻一页再翻回来，否则去应用商店看看已安装列表再退回商店首页。结束回桌面。",
+    ),
 }
 CASES = tuple(dict(id=k, app=k, apps=(k,), goal=v) for k, v in _GOALS.items()) + tuple(
-    dict(id=k, app=apps[0], apps=apps, goal=goal) for k, (apps, _, _, goal) in _BRANCH.items())
+    dict(id=k, app=apps[0], apps=apps, goal=goal) for k, (apps, _, _, goal) in _BRANCH.items()
+)
 BY_ID = {c["id"]: c for c in CASES}
 
-_MODES = frozenset(("image_generation", "local_chat", "local_vlm", "map_ocr_cam2",
-                    "map_omni_cam2", "map_vision_cam2", "map_voxcpm_cam2", "speech"))
-_DETAIL = {"settings": "显示", "app_store": "已安装", "picoclaw": "常用问题", "modelbest_update": "版本记录"}
-_SAMPLES = frozenset(("thermal_camera", "thermal160_camera", "thermal256_camera",
-                      "thermal256_night_vision", "tof_camera"))
+_MODES = frozenset(
+    (
+        "image_generation",
+        "local_chat",
+        "local_vlm",
+        "map_ocr_cam2",
+        "map_omni_cam2",
+        "map_vision_cam2",
+        "map_voxcpm_cam2",
+        "speech",
+    )
+)
+_DETAIL = {
+    "settings": "显示",
+    "app_store": "已安装",
+    "picoclaw": "常用问题",
+    "modelbest_update": "版本记录",
+}
+_SAMPLES = frozenset(
+    (
+        "thermal_camera",
+        "thermal160_camera",
+        "thermal256_camera",
+        "thermal256_night_vision",
+        "tof_camera",
+    )
+)
 _PREVIEW = frozenset(("face_recognizer", "face_tracking", "usb_hand_ctrl", "usb_pose_mario"))
 _STREAM = frozenset(("rtmp_live", "rtsp_stream", "webrtc_stream"))
 _SELECT = frozenset(("benchmark", "scan_qrcode", "http_file_browser"))
 _SIZES = ("640 × 480", "1280 × 720", "1920 × 1080", "2560 × 1440")
-_OPS = {"open_app": "open", "read_screen": "inspect", "tap_control": "tap",
-        "screen_back": "back", "return_home": "home"}
+_OPS = {
+    "open_app": "open",
+    "read_screen": "inspect",
+    "tap_control": "tap",
+    "screen_back": "back",
+    "return_home": "home",
+}
 
 
 class Reject(Exception):
@@ -121,12 +162,20 @@ def _validate_view(obs, name):
     _check(isinstance(obs, dict) and obs.get("app") == name, "wrong-app")
     _check(type(obs.get("rev")) is int and 0 < obs["rev"] < 1000, "no-revision")
     buttons = obs.get("buttons")
-    _check(isinstance(buttons, list) and len(buttons) <= 64 and
-           all(isinstance(v, str) and v for v in buttons) and len(set(buttons)) == len(buttons),
-           "bad-controls")
+    _check(
+        isinstance(buttons, list)
+        and len(buttons) <= 64
+        and all(isinstance(v, str) and v for v in buttons)
+        and len(set(buttons)) == len(buttons),
+        "bad-controls",
+    )
     selected = obs.get("selected", [])
-    _check(isinstance(selected, list) and len(selected) <= 1 and all(isinstance(s, str) and s for s in selected),
-           "bad-selection")
+    _check(
+        isinstance(selected, list)
+        and len(selected) <= 1
+        and all(isinstance(s, str) and s for s in selected),
+        "bad-selection",
+    )
     if "controls" in obs:
         controls = obs["controls"]
         _check(isinstance(controls, list) and len(controls) <= 24, "bad-controls")
@@ -134,16 +183,25 @@ def _validate_view(obs, name):
         for entry in controls:
             _check(isinstance(entry, (list, tuple)) and len(entry) == 4, "bad-control")
             label, x, y, enabled = entry
-            _check(isinstance(label, str) and label and type(x) is int and
-                   type(y) is int and 0 <= x < 640 and 0 <= y < 480 and enabled in (0, 1),
-                   "bad-control")
+            _check(
+                isinstance(label, str)
+                and label
+                and type(x) is int
+                and type(y) is int
+                and 0 <= x < 640
+                and 0 <= y < 480
+                and enabled in (0, 1),
+                "bad-control",
+            )
             _check(label not in labels or not enabled and not labels[label], "ambiguous-control")
             labels[label] = bool(enabled)
         # Some hosts retain selected controls in buttons for v52 clients.
         # Neither variant is authority to click a disabled entry.
         enabled_labels = {k for k, enabled in labels.items() if enabled}
-        _check(set(buttons) - set(selected) == enabled_labels and
-               not set(selected) & enabled_labels, "inconsistent-controls")
+        _check(
+            set(buttons) - set(selected) == enabled_labels and not set(selected) & enabled_labels,
+            "inconsistent-controls",
+        )
     if "paused" in obs:
         _check(type(obs["paused"]) is bool, "bad-pause-state")
         resume = {"继续", "继续显示", "继续预览", "继续识别", "继续检测", "恢复"}
@@ -163,13 +221,15 @@ def _target(obs, node):
     elif re.fullmatch(r"@(?:0|[1-9][0-9]{0,2}),(?:0|[1-9][0-9]{0,2})", node):
         x, y = map(int, node[1:].split(","))
         _check(x < 640 and y < 480, "outside-window")
-        candidates = [r for r in controls if (r[1]-x)**2 + (r[2]-y)**2 <= 12**2]
+        candidates = [r for r in controls if (r[1] - x) ** 2 + (r[2] - y) ** 2 <= 12**2]
         _check(len(candidates) == 1 and candidates[0][3], "ambiguous-control")
         label = candidates[0][0]
     else:
         label = node
-    _check(label not in obs.get("selected", []) and label in obs["buttons"] and
-           label != "back", "control-not-enabled")
+    _check(
+        label not in obs.get("selected", []) and label in obs["buttons"] and label != "back",
+        "control-not-enabled",
+    )
     if "controls" in obs:
         _check(sum(1 for r in controls if r[0] == label and r[3]) == 1, "disabled-control")
     return label
@@ -196,52 +256,92 @@ def _verify_visit(name, changes, last):
     main = orig["buttons"]
     if name in _MODES:
         _check(labels == ["选择模式", "back"] and after.get("title") == "选择模式", "no-mode-list")
-        _check(orig.get("mode") and _choice(after) == orig["mode"] == last.get("mode")
-               and "选择模式" in last["buttons"] and len(set(after["buttons"]) |
-               set(after.get("selected", []))) >= 2, "mode-not-restored")
+        _check(
+            orig.get("mode")
+            and _choice(after) == orig["mode"] == last.get("mode")
+            and "选择模式" in last["buttons"]
+            and len(set(after["buttons"]) | set(after.get("selected", []))) >= 2,
+            "mode-not-restored",
+        )
     elif name in _DETAIL:
         item = _DETAIL[name]
-        _check(labels == [item, "back"] and item not in after["buttons"] and item in last["buttons"],
-               "detail-not-restored")
+        _check(
+            labels == [item, "back"] and item not in after["buttons"] and item in last["buttons"],
+            "detail-not-restored",
+        )
         if name == "settings":
-            _check(after.get("title") == "显示" and last.get("title") == "设置", "wrong-settings-page")
+            _check(
+                after.get("title") == "显示" and last.get("title") == "设置", "wrong-settings-page"
+            )
     elif name == "desktop_monitor":
-        _check(labels in (["切换设备", "返回本机"], ["切换设备", "back"]) and
-               after.get("title") == "选择设备" and "返回本机" in after["buttons"] and
-               "切换设备" in last["buttons"], "monitor-not-restored")
+        _check(
+            labels in (["切换设备", "返回本机"], ["切换设备", "back"])
+            and after.get("title") == "选择设备"
+            and "返回本机" in after["buttons"]
+            and "切换设备" in last["buttons"],
+            "monitor-not-restored",
+        )
     elif name == "maixhub":
         a, total = _position(orig)
-        _check(labels == ["下一页", "上一页"] and total > a >= 1 and
-               _position(after) == (a+1, total) and _position(last) == (a, total), "wrong-page")
+        _check(
+            labels == ["下一页", "上一页"]
+            and total > a >= 1
+            and _position(after) == (a + 1, total)
+            and _position(last) == (a, total),
+            "wrong-page",
+        )
     elif name == "benchmark":
         # The tabs and the cycle button are both valid ways to select a mode.
         # Judge actual highlighted states, never require a particular route.
         observed = [_choice(orig)] + [_choice(post) for _, _, post in changes]
-        _check("NPU" in observed[1:-1] and _choice(last) == observed[0] == observed[-1],
-               "wrong-benchmark-selection")
+        _check(
+            "NPU" in observed[1:-1] and _choice(last) == observed[0] == observed[-1],
+            "wrong-benchmark-selection",
+        )
         for label, pre, post in changes:
-            _check(_choice(pre) != _choice(post) and label in ("切换模式", _choice(post)),
-                   "wrong-benchmark-selection")
+            _check(
+                _choice(pre) != _choice(post) and label in ("切换模式", _choice(post)),
+                "wrong-benchmark-selection",
+            )
     elif name in _SELECT:
         first = _choice(orig)
-        _check(len(changes) == 2 and labels[0] != first and labels[1] == first and
-               _choice(after) == labels[0] and _choice(last) == first, "selection-not-restored")
+        _check(
+            len(changes) == 2
+            and labels[0] != first
+            and labels[1] == first
+            and _choice(after) == labels[0]
+            and _choice(last) == first,
+            "selection-not-restored",
+        )
     elif name in _STREAM:
         expected = _SIZES[1:] if name == "webrtc_stream" else _SIZES
         sizes = [s.get("resolution") for _, s, _ in changes]
-        _check(len(changes) == len(expected) and set(sizes) == set(expected) and
-               labels == ["切换视频尺寸"] * len(expected) and
-               [s.get("resolution") for _, _, s in changes] == sizes[1:] + sizes[:1] and
-               last.get("resolution") == sizes[0], "resolution-not-restored")
+        _check(
+            len(changes) == len(expected)
+            and set(sizes) == set(expected)
+            and labels == ["切换视频尺寸"] * len(expected)
+            and [s.get("resolution") for _, _, s in changes] == sizes[1:] + sizes[:1]
+            and last.get("resolution") == sizes[0],
+            "resolution-not-restored",
+        )
     elif name in ("mouse", "photos"):
         values = {"标准", "慢速", "快速"} if name == "mouse" else {"最新优先", "最早优先"}
-        _check(set(labels) == values and len(labels) == len(values) and
-               all(pre["buttons"] == [a] and post["buttons"] == [b]
-                   for (a, pre, post), b in zip(changes, labels[1:] + labels[:1]))
-               and last["buttons"] == main, "cycle-not-restored")
+        _check(
+            set(labels) == values
+            and len(labels) == len(values)
+            and all(
+                pre["buttons"] == [a] and post["buttons"] == [b]
+                for (a, pre, post), b in zip(changes, labels[1:] + labels[:1])
+            )
+            and last["buttons"] == main,
+            "cycle-not-restored",
+        )
         if name == "photos":
-            _check(orig.get("sort") == labels[0] == last.get("sort") and
-                   after.get("sort") == labels[1], "album-sort")
+            _check(
+                orig.get("sort") == labels[0] == last.get("sort")
+                and after.get("sort") == labels[1],
+                "album-sort",
+            )
     else:
         if name in _SAMPLES:
             _check(labels[:1] == ["查看模拟样图"], "sample-required")
@@ -252,9 +352,14 @@ def _verify_visit(name, changes, last):
             pause, resume = "暂停显示", "继续显示"
         else:
             pause, resume = "暂停", "继续预览" if name in _PREVIEW else "继续"
-        _check(labels == [pause, resume] and resume in changes[0][2]["buttons"] and
-               pause not in changes[0][2]["buttons"] and pause in last["buttons"] and
-               resume not in last["buttons"], "pause-not-restored")
+        _check(
+            labels == [pause, resume]
+            and resume in changes[0][2]["buttons"]
+            and pause not in changes[0][2]["buttons"]
+            and pause in last["buttons"]
+            and resume not in last["buttons"],
+            "pause-not-restored",
+        )
     return orig
 
 

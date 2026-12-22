@@ -3,6 +3,7 @@
 A private socketpair exchanges snapshots and narrowly typed control messages.
 Neither captions nor service responses are evaluated as desktop commands.
 """
+
 import os
 from pathlib import Path
 import signal
@@ -21,11 +22,12 @@ class Port:
     def __init__(self, sock, owner):
         self.sock = sock
         self.owner = owner
-        self.sock.settimeout(.15)
+        self.sock.settimeout(0.15)
 
     def send(self, *fields):
-        data = "\t".join(str(x).replace("\t", " ").replace("\n", " ").replace("\r", " ")
-                         for x in fields).encode("utf8")
+        data = "\t".join(
+            str(x).replace("\t", " ").replace("\n", " ").replace("\r", " ") for x in fields
+        ).encode("utf8")
         if len(data) > 15000:
             raise ValueError("信息过长，未执行")
         try:
@@ -35,7 +37,7 @@ class Port:
             if fields[0] != "S":
                 raise
 
-    def read(self, delay=.13, *, final_ack=False):
+    def read(self, delay=0.13, *, final_ack=False):
         if self.owner != os.getppid() and not final_ack:
             return "quit"
         self.sock.settimeout(delay)
@@ -60,8 +62,7 @@ class Port:
 
 
 def selected(sid, state, key=False):
-    if (not sid or not sid.isascii() or not sid.isdecimal()
-            or str(state["session"]["id"]) != sid):
+    if not sid or not sid.isascii() or not sid.isdecimal() or str(state["session"]["id"]) != sid:
         raise ValueError("会话已变更，请返回对话重新开始")
     if key and state.get("key") != "yes":
         raise ValueError("请先配置个人 Key")
@@ -81,6 +82,7 @@ def review(port, title, text):
 def handoff(port, sid, item):
     import harness as h
     import background
+
     origin, target, preset, stamp, *chain = item
     if sid != origin or not 0 <= time.monotonic() - stamp <= 8:
         raise ValueError("交接已失效，请重新发起")
@@ -98,7 +100,7 @@ def handoff(port, sid, item):
             check(mode)
             args = dict(args)
             title, body = h.voice_workspace_review(name, args)
-            if not review(port, "核对"+title, body):
+            if not review(port, "核对" + title, body):
                 return
             check(mode)
             # Keep the original restricted voice token, confirmation policy
@@ -119,7 +121,9 @@ def handoff(port, sid, item):
                 check(mode)
             key = os.urandom(16).hex()
             try:
-                job = h.call("agent", op="local", text="agent-goal " + text, _sid=sid, request_id=key)
+                job = h.call(
+                    "agent", op="local", text="agent-goal " + text, _sid=sid, request_id=key
+                )
             except OSError:
                 job = h.call("agent", op="lookup", _sid=sid, request_id=key)
             if not str(job.get("id", "")).isdecimal():
@@ -128,6 +132,7 @@ def handoff(port, sid, item):
             return
         import sequence
         import run_receipt
+
         steps, mode = chain
         check(mode)
         steps = h.check_sequence(steps, sid, h.call)
@@ -151,6 +156,7 @@ def handoff(port, sid, item):
     check("full")
     if preset:
         from gestures import PRESETS
+
         if preset not in ("mode", "axis", "swipe"):
             raise ValueError("操作不支持")
         _, target, steps = PRESETS[preset]
@@ -171,6 +177,7 @@ def handoff(port, sid, item):
 
 def background_call(port, mode, sid):
     import background
+
     remaining = background.remaining()
     if not remaining:
         port.send("P")
@@ -178,6 +185,7 @@ def background_call(port, mode, sid):
             port.send("D")
             return
         from harness import call
+
         selected(sid, call("timeline", op="probe"), key=True)
         background.start_talk(sid)
         port.send("H")
@@ -187,7 +195,7 @@ def background_call(port, mode, sid):
         if remaining != last:
             port.send("B", remaining)
             last = remaining
-        cmd = port.read(.25)
+        cmd = port.read(0.25)
         if cmd == "quit":
             return  # the independent, bounded service keeps its own lease
         if cmd == "end-bg":
@@ -201,9 +209,10 @@ def background_call(port, mode, sid):
 
 class Meter:
     """Sample a tiny subset of live PCM. No samples cross the socket."""
+
     def __init__(self, engine):
         self.on_packet = engine.heard
-        self.at = -10.
+        self.at = -10.0
         self.level = 0
 
     def packet(self, data):
@@ -216,12 +225,13 @@ class Meter:
     def read(self, muted):
         if muted:
             return 0
-        return self.level if time.monotonic() - self.at < .35 else -1
+        return self.level if time.monotonic() - self.at < 0.35 else -1
 
 
 def foreground(port, mode, sid):
     import background
     import live
+
     if background.remaining():
         raise ValueError("请先结束后台语音")
     selected(sid, live.call("timeline", op="probe"), key=True)
@@ -235,7 +245,7 @@ def foreground(port, mode, sid):
     # A short grace period lets its pet release the device; never remove locks.
     until = time.monotonic() + 1.45
     while live.BUSY.exists() and time.monotonic() < until:
-        if port.read(.04) == "quit":
+        if port.read(0.04) == "quit":
             return
     engine = live.Live()
     engine.expected_sid = sid
@@ -246,9 +256,14 @@ def foreground(port, mode, sid):
     try:
         engine.start(mode)
         while engine.active:
-            state = (int(time.monotonic()-start), meter.read(engine.muted),
-                     int(engine.muted), engine.status[:40], engine.draft[-240:],
-                     engine.agent_status[:60])
+            state = (
+                int(time.monotonic() - start),
+                meter.read(engine.muted),
+                int(engine.muted),
+                engine.status[:40],
+                engine.draft[-240:],
+                engine.agent_status[:60],
+            )
             if state != last:
                 port.send("S", *state)
                 last = state
@@ -277,21 +292,31 @@ def playback(port, task, sid):
     import background
     import harness
     from live import resources
+
     if not (task.isascii() and task.isdecimal() and len(task) <= 18):
         raise ValueError("任务编号无效")
     selected(sid, harness.call("timeline", op="probe"))
     info = harness.call("tasks", op="get", id=task, _sid=sid)
-    if (str(info.get("id")) != task or str(info.get("sid", sid)) != sid
-            or info.get("state") != "done" or info.get("model") != REMOTE["synthesis"]):
+    if (
+        str(info.get("id")) != task
+        or str(info.get("sid", sid)) != sid
+        or info.get("state") != "done"
+        or info.get("model") != REMOTE["synthesis"]
+    ):
         raise ValueError("此任务没有可播放的语音")
     if background.remaining():
         raise ValueError("请先结束后台语音")
     path = harness.DATA / ("audio-" + task + ".wav")
-    with resources(), os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as audio:
+    with (
+        resources(),
+        os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as audio,
+    ):
         if not stat.S_ISREG(os.fstat(audio.fileno()).st_mode):
             raise ValueError("无法读取音频文件")
-        player = subprocess.Popen(["aplay", "-q", "-D", "plughw:0,1",
-                                   "--period-time=20000", "--buffer-time=100000"], stdin=audio)
+        player = subprocess.Popen(
+            ["aplay", "-q", "-D", "plughw:0,1", "--period-time=20000", "--buffer-time=100000"],
+            stdin=audio,
+        )
         start = time.monotonic()
         last = None
         try:
@@ -319,6 +344,7 @@ def main(args):
     if args == ["collect"]:
         from harness import call
         from run_receipt import collect
+
         collect(call)
         return
     mode, sid, owner = args
@@ -346,7 +372,9 @@ def main(args):
 
 
 if __name__ == "__main__":
+
     def terminate(*_):
         raise SystemExit
+
     signal.signal(signal.SIGTERM, terminate)
     main(sys.argv[1:])

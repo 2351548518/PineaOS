@@ -3,6 +3,7 @@
 Run python -IB tests/repeat_paraphrases.py for an offline contract check. This suite
 measures wording sensitivity, not performance on unseen action sequences.
 """
+
 from dataclasses import replace
 import hashlib
 from pathlib import Path

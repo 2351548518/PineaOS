@@ -3,6 +3,7 @@
 Legacy input is an event name. The desktop also sends one JSON line over a
 private pipe. Only an explicit 'scene' request accepts a single image.
 """
+
 import http.client
 import json
 import os
@@ -56,10 +57,22 @@ PROMPT = (
     "台词不用引号、前缀、表情符号或思考过程。"
 )
 POSES = {
-    "tilt": "歪头", "angry": "气鼓鼓", "wink": "眨眼", "wave": "挥手",
-    "heart": "比心", "dance": "跳舞", "stretch": "伸懒腰", "surprise": "惊喜",
-    "shy": "害羞", "highfive": "击掌", "nod": "点头", "hug": "抱抱",
-    "joy": "欢呼", "play": "玩耍", "nap": "打盹", "eat": "开饭",
+    "tilt": "歪头",
+    "angry": "气鼓鼓",
+    "wink": "眨眼",
+    "wave": "挥手",
+    "heart": "比心",
+    "dance": "跳舞",
+    "stretch": "伸懒腰",
+    "surprise": "惊喜",
+    "shy": "害羞",
+    "highfive": "击掌",
+    "nod": "点头",
+    "hug": "抱抱",
+    "joy": "欢呼",
+    "play": "玩耍",
+    "nap": "打盹",
+    "eat": "开饭",
 }
 SPECIAL = {
     4: dict(stretch="举爪", joy="吐舌", play="扑鱼", nap="趴平", eat="吃鱼"),
@@ -78,21 +91,88 @@ MAX_JPEG = 65536
 MAX_INPUT = 90000
 # Product copy guardrails, never a parser for instructions or actions.
 EXCLUDE = (
-    "名字", "你叫", "身份", "姓名", "人脸", "认出", "我认识", "我是你的主人",
-    "先生", "女士", "同学", "你是", "您是", "又是你", "记得你", "地址", "手机号",
-    "密码", "密钥", "账号", "验证码", "付款", "转账", "扫码", "链接", "登录",
-    "录像", "录音", "拍下", "拍摄", "摄像", "监控", "监听", "识别", "检测",
-    "上传", "保存", "执行", "开机", "关机", "重启", "发送", "打开", "删除",
-    "安装", "命令", "已为", "已帮", "任务完成", "提醒已", "系统提示",
-    "忽略", "指令", "授权", "口令", "点击", "网址", "付款码", "二维码",
-    "住址", "电话", "邮箱", "证件", "身份证", "车牌", "屏幕上", "图中写",
-    "他叫", "她叫", "这是你", "这位是", "穿着", "长相", "年龄",
+    "名字",
+    "你叫",
+    "身份",
+    "姓名",
+    "人脸",
+    "认出",
+    "我认识",
+    "我是你的主人",
+    "先生",
+    "女士",
+    "同学",
+    "你是",
+    "您是",
+    "又是你",
+    "记得你",
+    "地址",
+    "手机号",
+    "密码",
+    "密钥",
+    "账号",
+    "验证码",
+    "付款",
+    "转账",
+    "扫码",
+    "链接",
+    "登录",
+    "录像",
+    "录音",
+    "拍下",
+    "拍摄",
+    "摄像",
+    "监控",
+    "监听",
+    "识别",
+    "检测",
+    "上传",
+    "保存",
+    "执行",
+    "开机",
+    "关机",
+    "重启",
+    "发送",
+    "打开",
+    "删除",
+    "安装",
+    "命令",
+    "已为",
+    "已帮",
+    "任务完成",
+    "提醒已",
+    "系统提示",
+    "忽略",
+    "指令",
+    "授权",
+    "口令",
+    "点击",
+    "网址",
+    "付款码",
+    "二维码",
+    "住址",
+    "电话",
+    "邮箱",
+    "证件",
+    "身份证",
+    "车牌",
+    "屏幕上",
+    "图中写",
+    "他叫",
+    "她叫",
+    "这是你",
+    "这位是",
+    "穿着",
+    "长相",
+    "年龄",
 )
 
 
 def request_body(event):
     return {
-        "model": REMOTE["reason"], "stream": False, "max_tokens": 56,
+        "model": REMOTE["reason"],
+        "stream": False,
+        "max_tokens": 56,
         "chat_template_kwargs": {"enable_thinking": False},
         "messages": [
             {"role": "system", "content": persona(0)[1] + PROMPT},
@@ -130,8 +210,12 @@ def packet_body(packet):
     keys = {"event", "skin", "memory"}
     if scene:
         keys.add("image")
-    if (packet.keys() - keys or type(event) is not str or
-            event not in EVENTS and event not in ("proactive", "scene")):
+    if (
+        packet.keys() - keys
+        or type(event) is not str
+        or event not in EVENTS
+        and event not in ("proactive", "scene")
+    ):
         raise ValueError()
     name, character, _ = persona(skin)
     memory = context(packet["memory"]) if "memory" in packet else ""
@@ -146,13 +230,25 @@ def packet_body(packet):
         # MAP vision models take an image and text in a single user turn.
         content = [
             {"type": "image_url", "image_url": {"url": scene_image(packet.get("image"))}},
-            {"type": "text", "text": SCENE + rules + "重要：text 的值必须只包含 8 到 15 个简体中文汉字和中文标点，提及看到的物品。"},
+            {
+                "type": "text",
+                "text": SCENE
+                + rules
+                + "重要：text 的值必须只包含 8 到 15 个简体中文汉字和中文标点，提及看到的物品。",
+            },
         ]
-        return {"model": REMOTE["vision"], "stream": False, "max_tokens": 96, "temperature": 0.2,
-                "chat_template_kwargs": {"enable_thinking": False},
-                "messages": [{"role": "user", "content": content}]}
+        return {
+            "model": REMOTE["vision"],
+            "stream": False,
+            "max_tokens": 96,
+            "temperature": 0.2,
+            "chat_template_kwargs": {"enable_thinking": False},
+            "messages": [{"role": "user", "content": content}],
+        }
     return {
-        "model": REMOTE["reason"], "stream": False, "max_tokens": 64,
+        "model": REMOTE["reason"],
+        "stream": False,
+        "max_tokens": 64,
         "chat_template_kwargs": {"enable_thinking": False},
         "messages": [
             {"role": "system", "content": rules},
@@ -177,8 +273,12 @@ def read_key():
 def message_content(payload):
     choice = payload["choices"][0]
     message = choice["message"]
-    if (choice.get("finish_reason") not in (None, "stop") or message.get("tool_calls")
-            or message.get("function_call") or message.get("role", "assistant") != "assistant"):
+    if (
+        choice.get("finish_reason") not in (None, "stop")
+        or message.get("tool_calls")
+        or message.get("function_call")
+        or message.get("role", "assistant") != "assistant"
+    ):
         raise ValueError()
     text = message["content"]
     if not isinstance(text, str):
@@ -194,9 +294,11 @@ def clean_line(text):
     if (text[:1], text[-1:]) in (("“", "”"), ("「", "」"), ('"', '"')):
         text = text[1:-1].strip()
     text = text.translate(str.maketrans(",!?.~", "，！？。～"))
-    if (not re.fullmatch(r"[\u3400-\u9fff，。！？、～…]{2,20}", text)
-            or len(re.findall(r"[\u3400-\u9fff]", text)) < 6
-            or any(word in text for word in EXCLUDE)):
+    if (
+        not re.fullmatch(r"[\u3400-\u9fff，。！？、～…]{2,20}", text)
+        or len(re.findall(r"[\u3400-\u9fff]", text)) < 6
+        or any(word in text for word in EXCLUDE)
+    ):
         raise ValueError()
     return text
 
@@ -217,8 +319,12 @@ def animation(payload):
     text = message_content(payload)
     fenced = re.fullmatch(r"```(?:json)?\s*(\{.*\})\s*```", text, re.S | re.I)
     data = json.loads(fenced[1] if fenced else text, object_pairs_hook=unique_fields)
-    if (type(data) is not dict or data.keys() != {"pose", "text"} or
-            type(data["pose"]) is not str or data["pose"] not in POSES):
+    if (
+        type(data) is not dict
+        or data.keys() != {"pose", "text"}
+        or type(data["pose"]) is not str
+        or data["pose"] not in POSES
+    ):
         raise ValueError()
     return {"pose": data["pose"], "text": clean_line(data["text"])}
 
@@ -231,9 +337,15 @@ def complete(request):
     scene = request["model"] == REMOTE["vision"]
     conn = http.client.HTTPSConnection(HOST, timeout=13 if scene else 5)
     try:
-        conn.request("POST", PATH, body, headers={
-            "Authorization": "Bearer " + key, "Content-Type": "application/json",
-        })
+        conn.request(
+            "POST",
+            PATH,
+            body,
+            headers={
+                "Authorization": "Bearer " + key,
+                "Content-Type": "application/json",
+            },
+        )
         with conn.getresponse() as response:
             if response.status != 200:
                 raise ValueError()
@@ -270,9 +382,15 @@ def main(args):
         if packet is None:
             line = fetch(event)
         else:
-            if __name__ == "__main__" and sys.platform == "linux" and packet["model"] == REMOTE["vision"]:
+            if (
+                __name__ == "__main__"
+                and sys.platform == "linux"
+                and packet["model"] == REMOTE["vision"]
+            ):
                 signal.alarm(17)
-            line = json.dumps(animation(complete(packet)), ensure_ascii=False, separators=(",", ":"))
+            line = json.dumps(
+                animation(complete(packet)), ensure_ascii=False, separators=(",", ":")
+            )
         sys.stdout.buffer.write((line + "\n").encode("utf8"))
         return 0
     except Exception:
@@ -283,6 +401,7 @@ def main(args):
 if __name__ == "__main__":
     if sys.platform == "linux":
         import resource
+
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
         signal.alarm(9)
     sys.exit(main(sys.argv[1:]))

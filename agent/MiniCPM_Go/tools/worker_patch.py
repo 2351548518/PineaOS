@@ -1,4 +1,5 @@
 """Board-only update of the per-job worker after the verified chat63 release."""
+
 import fcntl
 import json
 import os
@@ -58,8 +59,14 @@ def apply(cmd):
     if cmd in ("install", "undo"):
         assert patched == (cmd == "install")
     rel.verify(pinned, patched)
-    print("verified", len(before), "files", "patch1" if patched else "initial 63",
-          "worker", after[key] if patched else before[key])
+    print(
+        "verified",
+        len(before),
+        "files",
+        "patch1" if patched else "initial 63",
+        "worker",
+        after[key] if patched else before[key],
+    )
 
 
 if __name__ == "__main__":

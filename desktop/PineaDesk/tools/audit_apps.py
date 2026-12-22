@@ -4,6 +4,7 @@ Only app.info, the PineaDesk adapter sources, and registered main.py files
 are read. No plugin imports or code execution. A candidate still needs
 manual review and board testing: helpers and dynamic calls are not resolved.
 """
+
 import argparse
 import ast
 import hashlib
@@ -57,8 +58,9 @@ def adapter(desk):
             key = node.targets[0].id
             if key in ("ALLOWED", "EXPERIMENTAL"):
                 config[key] = ast.literal_eval(node.value)
-    if set(methods) != set(KINDS) or not all(isinstance(config.get(k), dict)
-                                            for k in ("ALLOWED", "EXPERIMENTAL")):
+    if set(methods) != set(KINDS) or not all(
+        isinstance(config.get(k), dict) for k in ("ALLOWED", "EXPERIMENTAL")
+    ):
         raise ValueError("unsupported adapter")
     return methods, config
 
@@ -103,6 +105,7 @@ def dotted(node):
 
 class Scan(ast.NodeVisitor):
     """Resolve ordinary Maix imports, constructor aliases and self attributes."""
+
     def __init__(self, methods, folder=None):
         self.methods = methods
         self.folder = folder
@@ -217,8 +220,20 @@ class Scan(ast.NodeVisitor):
             self.risks.add("lifecycle")
         elif name in ("eval", "exec", "__import__", "getattr", "importlib.import_module"):
             self.risks.add("dynamic")
-        elif name.startswith(("subprocess.", "os.exec", "os.spawn", "os.system", "os.popen",
-                              "ctypes.", "multiprocessing.", "os.fork", "os.kill", "os._exit")):
+        elif name.startswith(
+            (
+                "subprocess.",
+                "os.exec",
+                "os.spawn",
+                "os.system",
+                "os.popen",
+                "ctypes.",
+                "multiprocessing.",
+                "os.fork",
+                "os.kill",
+                "os._exit",
+            )
+        ):
             self.risks.add("process")
         elif name.startswith(("maix.key.", "maix.peripheral.key.", "maix.comm.")):
             self.risks.add("listener")
@@ -226,25 +241,57 @@ class Scan(ast.NodeVisitor):
             self.risks.add("system")
         elif name.startswith(("maix.camera.", "cv2.VideoCapture", "picamera")):
             self.uses.add("camera")
-        elif name.startswith(("maix.audio.Recorder", "maix.audio.record", "sounddevice.rec",
-                              "pyaudio.", "maix.speech.")):
+        elif name.startswith(
+            (
+                "maix.audio.Recorder",
+                "maix.audio.record",
+                "sounddevice.rec",
+                "pyaudio.",
+                "maix.speech.",
+            )
+        ):
             self.uses.add("mic")
         elif name.startswith(("maix.audio.", "sounddevice.")):
             self.uses.add("audio")
         elif name.startswith(("maix.nn.", "maix.llm.", "maix.vlm.")):
             self.uses.add("model")
-        elif name.startswith(("maix.peripheral.", "maix.pinmap.", "maix.gpio.", "maix.uart.",
-                              "maix.i2c.", "maix.spi.", "maix.pwm.")):
+        elif name.startswith(
+            (
+                "maix.peripheral.",
+                "maix.pinmap.",
+                "maix.gpio.",
+                "maix.uart.",
+                "maix.i2c.",
+                "maix.spi.",
+                "maix.pwm.",
+            )
+        ):
             self.uses.add("peripheral")
-        elif name.startswith(("requests.", "http.client.", "urllib.request.", "socket.",
-                              "websocket", "maix.network.")):
+        elif name.startswith(
+            (
+                "requests.",
+                "http.client.",
+                "urllib.request.",
+                "socket.",
+                "websocket",
+                "maix.network.",
+            )
+        ):
             self.uses.add("network")
         self.generic_visit(node)
 
 
 def inspect(root, key, kind, methods, config):
-    row = dict(id=key, entry=kind, route="exclusive", fit="exclusive", uses=[],
-               unsupported=[], risks=[], sha256="")
+    row = dict(
+        id=key,
+        entry=kind,
+        route="exclusive",
+        fit="exclusive",
+        uses=[],
+        unsupported=[],
+        risks=[],
+        sha256="",
+    )
     if kind != "python":
         return row
     path = root / key / "main.py"
@@ -252,8 +299,9 @@ def inspect(root, key, kind, methods, config):
     try:
         data = read(path)
         row["sha256"] = hashlib.sha256(data).hexdigest()
-        secure = os.name == "posix" and all(not a.st_uid and not (a.st_mode & 0o022)
-                                             for a in (path.stat(), path.parent.stat()))
+        secure = os.name == "posix" and all(
+            not a.st_uid and not (a.st_mode & 0o022) for a in (path.stat(), path.parent.stat())
+        )
         if not secure:
             scan.risks.add("ownership")
         for mode, table in (("managed", config["ALLOWED"]), ("trial", config["EXPERIMENTAL"])):
@@ -266,7 +314,9 @@ def inspect(root, key, kind, methods, config):
         return row
     if "show" not in scan.uses:
         scan.risks.add("no-show")
-    row.update(uses=sorted(scan.uses), risks=sorted(scan.risks), unsupported=sorted(scan.unsupported))
+    row.update(
+        uses=sorted(scan.uses), risks=sorted(scan.risks), unsupported=sorted(scan.unsupported)
+    )
     row["fit"] = "unsupported" if scan.unsupported else "review" if scan.risks else "candidate"
     return row
 
@@ -295,7 +345,9 @@ def main(argv=None):
     elif rows:
         print("\t".join(rows[0]))
         for row in rows:
-            print("\t".join((",".join(v) if isinstance(v, list) else v) or "-" for v in row.values()))
+            print(
+                "\t".join((",".join(v) if isinstance(v, list) else v) or "-" for v in row.values())
+            )
 
 
 if __name__ == "__main__":

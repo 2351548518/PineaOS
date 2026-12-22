@@ -1,4 +1,5 @@
 """Independent synthetic window receipts. No user data or device access."""
+
 from copy import deepcopy
 from pathlib import Path
 import ast
@@ -21,8 +22,12 @@ MODES = {
     "map_voxcpm_cam2": ("自然朗读", "我的声音"),
     "speech": ("数字", "普通话"),
 }
-DETAILS = {"settings": "显示", "app_store": "已安装", "picoclaw": "常用问题",
-           "modelbest_update": "版本记录"}
+DETAILS = {
+    "settings": "显示",
+    "app_store": "已安装",
+    "picoclaw": "常用问题",
+    "modelbest_update": "版本记录",
+}
 
 
 def v(*buttons, **data):
@@ -38,14 +43,22 @@ def receipt(app, alternate=False):
     if app in MODES:
         old, other = MODES[app][::-1] if alternate else MODES[app]
         main = v("选择模式", mode=old)
-        items = [("", main), ("选择模式", v(other, selected=[old], title="选择模式")), ("back", main)]
+        items = [
+            ("", main),
+            ("选择模式", v(other, selected=[old], title="选择模式")),
+            ("back", main),
+        ]
     elif app in DETAILS:
         item = DETAILS[app]
         main = v(item, title="设置" if app == "settings" else app)
         items = [("", main), (item, v(title="显示" if app == "settings" else app)), ("back", main)]
     elif app == "maixhub":
         root = v("下一页", position="1 / 2")
-        items = [("", root), ("下一页", v("上一页", "本机模型", position="2 / 2")), ("上一页", root)]
+        items = [
+            ("", root),
+            ("下一页", v("上一页", "本机模型", position="2 / 2")),
+            ("上一页", root),
+        ]
     elif app == "desktop_monitor":
         main = v("切换设备", title="性能监视器")
         items = [("", main), ("切换设备", v("返回本机", title="选择设备")), ("返回本机", main)]
@@ -56,9 +69,11 @@ def receipt(app, alternate=False):
         for a, b in zip([""] + order, order + order[:1]):
             items.append((a, v(b, sort=b) if app == "photos" else v(b)))
     elif app in ("benchmark", "http_file_browser", "scan_qrcode"):
-        old, other = {"benchmark": ("CPU" if alternate else "CV", "NPU"),
-                      "http_file_browser": ("交换目录", "全部录像"),
-                      "scan_qrcode": ("二维码", "TAG36H11")}[app]
+        old, other = {
+            "benchmark": ("CPU" if alternate else "CV", "NPU"),
+            "http_file_browser": ("交换目录", "全部录像"),
+            "scan_qrcode": ("二维码", "TAG36H11"),
+        }[app]
         main = v(other, selected=[old])
         items = [("", main), (other, v(old, selected=[other])), (old, main)]
     elif app in ("rtsp_stream", "rtmp_live", "webrtc_stream"):
@@ -68,8 +83,12 @@ def receipt(app, alternate=False):
         for i, resolution in enumerate(sizes + sizes[:1]):
             items.append(("切换视频尺寸" if i else "", v("切换视频尺寸", resolution=resolution)))
     elif app.startswith("thermal") or app == "tof_camera":
-        items = [("", v("查看模拟样图")), ("查看模拟样图", v("定格")),
-                 ("定格", v("恢复")), ("恢复", v("定格"))]
+        items = [
+            ("", v("查看模拟样图")),
+            ("查看模拟样图", v("定格")),
+            ("定格", v("恢复")),
+            ("恢复", v("定格")),
+        ]
     else:
         pause, resume = "暂停", "继续"
         if app == "imu_ahrs":
@@ -80,8 +99,14 @@ def receipt(app, alternate=False):
     out = []
     for i, (node, state) in enumerate(items):
         op = "open" if not i else "back" if node == "back" else "tap"
-        out.append(dict(op=op, status="done", node=node if op == "tap" else "",
-                        obs=dict(deepcopy(state), app=app, rev=i+1)))
+        out.append(
+            dict(
+                op=op,
+                status="done",
+                node=node if op == "tap" else "",
+                obs=dict(deepcopy(state), app=app, rev=i + 1),
+            )
+        )
     out.append(dict(op="home", node="", status="done", obs="home"))
     return out
 
@@ -95,14 +120,22 @@ class Goals(unittest.TestCase):
         for case in CASES:
             if len(case["apps"]) == 1:
                 page_names.add(case["app"])
-            self.assertIsNone(re.search(r"agent-goal|read_screen|tap_control|return_home|open_app|"
-                                        r"screen_back|截图|上传画面|视觉模型看|[0-9]+[,，][0-9]+", case["goal"]))
+            self.assertIsNone(
+                re.search(
+                    r"agent-goal|read_screen|tap_control|return_home|open_app|"
+                    r"screen_back|截图|上传画面|视觉模型看|[0-9]+[,，][0-9]+",
+                    case["goal"],
+                )
+            )
         self.assertEqual(len(page_names), 51)
         sdk = HERE.parents[2] / "desktop/PineaDesk/app/session.py"
         if sdk.exists():
             m = ast.parse(sdk.read_text(encoding="utf-8"))
-            rhs = next(i.value for i in m.body if isinstance(i, ast.Assign) and
-                       getattr(i.targets[0], "id", "") == "SDK_PAGES")
+            rhs = next(
+                i.value
+                for i in m.body
+                if isinstance(i, ast.Assign) and getattr(i.targets[0], "id", "") == "SDK_PAGES"
+            )
             self.assertEqual(set(ast.literal_eval(rhs.args[0])), page_names)
 
     def test_all_individual_apps_success_and_negative_controls(self):
@@ -116,7 +149,7 @@ class Goals(unittest.TestCase):
                 self.assertTrue(ok["ok"], ok)
                 self.assertEqual(ok["visited"], [name])
                 self.assertGreaterEqual(ok["actions"], 2)
-                for invalid in ([events[0], events[-1]], events[:-1], events[:-2]+events[-1:]):
+                for invalid in ([events[0], events[-1]], events[:-1], events[:-2] + events[-1:]):
                     self.assertFalse(score(case, invalid, DONE)["ok"])
                 for field, value in (("state", "failed"), ("home", False)):
                     self.assertFalse(score(case, events, dict(DONE, **{field: value}))["ok"])
@@ -125,15 +158,20 @@ class Goals(unittest.TestCase):
 
     def test_each_branch_in_both_directions(self):
         for key, first, normal, alternate in (
-                ("branch_1", "benchmark", "photos", "settings"),
-                ("branch_2", "photos", "desktop_monitor", "imu_ahrs"),
-                ("branch_3", "local_chat", "maixhub", "app_store")):
+            ("branch_1", "benchmark", "photos", "settings"),
+            ("branch_2", "photos", "desktop_monitor", "imu_ahrs"),
+            ("branch_3", "local_chat", "maixhub", "app_store"),
+        ):
             for reverse, correct, wrong in ((False, normal, alternate), (True, alternate, normal)):
                 with self.subTest(key=key, reverse=reverse):
                     prefix = receipt(first, reverse)
                     self.assertTrue(score(key, prefix + receipt(correct), DONE)["ok"])
-                    self.assertEqual(score(key, prefix + receipt(wrong), DONE)["reason"], "wrong-branch")
-                    self.assertFalse(score(key, prefix + receipt(correct) + receipt(wrong), DONE)["ok"])
+                    self.assertEqual(
+                        score(key, prefix + receipt(wrong), DONE)["reason"], "wrong-branch"
+                    )
+                    self.assertFalse(
+                        score(key, prefix + receipt(correct) + receipt(wrong), DONE)["ok"]
+                    )
                     self.assertFalse(score(key, prefix, DONE)["ok"])
 
     def test_asynchronous_read_after_initial_empty_page(self):
@@ -148,7 +186,17 @@ class Goals(unittest.TestCase):
         self.assertFalse(score("imu_ahrs", [events[0], stale] + events[1:], DONE)["ok"])
 
     def test_invalid_transitions_and_out_of_scope_data(self):
-        for mutation in ("tag", "buttons", "controls", "reply", "app", "node", "job", "op", "unsafe"):
+        for mutation in (
+            "tag",
+            "buttons",
+            "controls",
+            "reply",
+            "app",
+            "node",
+            "job",
+            "op",
+            "unsafe",
+        ):
             with self.subTest(mutation=mutation):
                 events = receipt("camera")
                 if mutation == "tag":
@@ -175,10 +223,15 @@ class Goals(unittest.TestCase):
                 self.assertNotIn("开始录像", json.dumps(result, ensure_ascii=False))
 
     def test_ordered_receipts_require_visible_proof(self):
-        for name, key, bad in (("settings", "title", "网络"), ("maixhub", "position", "1 / 2"),
-                               ("benchmark", "selected", ["CV"]), ("mouse", "buttons", ["标准"]),
-                               ("photos", "sort", "最新优先"), ("local_vlm", "title", "错误"),
-                               ("rtmp_live", "resolution", "640 × 480")):
+        for name, key, bad in (
+            ("settings", "title", "网络"),
+            ("maixhub", "position", "1 / 2"),
+            ("benchmark", "selected", ["CV"]),
+            ("mouse", "buttons", ["标准"]),
+            ("photos", "sort", "最新优先"),
+            ("local_vlm", "title", "错误"),
+            ("rtmp_live", "resolution", "640 × 480"),
+        ):
             with self.subTest(name=name):
                 events = receipt(name)
                 events[1]["obs"][key] = bad
@@ -230,8 +283,12 @@ class Goals(unittest.TestCase):
         for e in events[1:3]:
             e["node"] = "切换模式"
         self.assertTrue(score("benchmark", events, DONE)["ok"])
-        events.insert(1, dict(op="inspect", obs=v("NPU", selected=["CPU"], app="benchmark", rev=2),
-                              status="done"))
+        events.insert(
+            1,
+            dict(
+                op="inspect", obs=v("NPU", selected=["CPU"], app="benchmark", rev=2), status="done"
+            ),
+        )
         self.assertEqual(score("benchmark", events, DONE)["reason"], "unexplained-change")
         del events[0]["status"]
         self.assertFalse(score("benchmark", events, DONE)["ok"])

@@ -3,6 +3,7 @@
 The test only launches --demo. All frames, inputs, jobs and camera claims are
 synthetic. No screenshots are written and no real application is launched.
 """
+
 import argparse
 import hashlib
 import os
@@ -37,12 +38,12 @@ def check(link, frame):
                 last = time.monotonic()
                 updated = True
                 link.send(b"K")
-            elif updated and time.monotonic() - last > .16:
+            elif updated and time.monotonic() - last > 0.16:
                 data = os.pread(frame, RGB, 0)
                 assert len(data) == RGB and any(data)
                 return hashlib.sha256(data).digest()
             else:
-                time.sleep(.006)
+                time.sleep(0.006)
                 link.send(ZERO)
         raise TimeoutError("no settled Rust frame")
 
@@ -94,11 +95,17 @@ def main():
     fd = os.memfd_create("ui63-demo")
     try:
         os.ftruncate(fd, 640 * 480 * 4)
-        with a, b, subprocess.Popen(
-            [binary, str(fd), str(b.fileno()), "--demo"], cwd=binary.parent,
-            stdin=subprocess.DEVNULL, pass_fds=(fd, b.fileno()),
-            env=dict(os.environ, GO54_NO_CAPTURE="1"),
-        ) as proc:
+        with (
+            a,
+            b,
+            subprocess.Popen(
+                [binary, str(fd), str(b.fileno()), "--demo"],
+                cwd=binary.parent,
+                stdin=subprocess.DEVNULL,
+                pass_fds=(fd, b.fileno()),
+                env=dict(os.environ, GO54_NO_CAPTURE="1"),
+            ) as proc,
+        ):
             b.close()
             a.settimeout(5)
             try:
@@ -107,7 +114,9 @@ def main():
             finally:
                 if proc.poll() is None:
                     proc.kill()
-        print("PASS chat send, editor refusal, park, frame wipe, draft restore, progress and return")
+        print(
+            "PASS chat send, editor refusal, park, frame wipe, draft restore, progress and return"
+        )
     finally:
         os.close(fd)
 

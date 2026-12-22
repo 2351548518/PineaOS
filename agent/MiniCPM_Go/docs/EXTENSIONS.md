@@ -59,7 +59,7 @@
 
 ## 实现与验证
 
-[扩展库](../app/extensions.py) 只通过现有服务读写当前工作区文件。会话插件和公开精选缓存保存在 `/var/lib/minicpm-go-ui/extensions.sqlite3`。模型工作进程不读取这份前台数据库。[语音工具定义](../app/schema.py)和[工具分发](../app/harness.py)负责提交，[本地服务](../native/actions.hpp)检查授权和状态，[任务详情](../app/panel.py)提供批准和拒绝入口。[团队工作进程](../app/team_worker.py) 处理已批准的单次聊天任务。任务使用 `verify=2` 标志区分，复用原有队列和 `worker.complete`，不下发工具清单。
+[扩展库](../app/addons/extensions.py) 只通过现有服务读写当前工作区文件。会话插件和公开精选缓存保存在 `/var/lib/minicpm-go-ui/extensions.sqlite3`。模型工作进程不读取这份前台数据库。[语音工具定义](../app/runtime/tools/schema.py)和[工具分发](../app/runtime/harness.py)负责提交，[本地服务](../native/actions.hpp)检查授权和状态，[任务详情](../tests/fixtures/legacy_ui/panel.py)提供批准和拒绝入口。[团队工作进程](../app/runtime/agents/team_worker.py) 处理已批准的单次聊天任务。任务使用 `verify=2` 标志区分，复用原有队列和 `worker.complete`，不下发工具清单。
 
 本地参考包括 dsh-Go 的[团队投影与父会话管理](../../../../reference/dsh-Go/packages/dsh_client/lib/src/agent_team_api.dart)、[插件 SDK](../../../../reference/dsh-Go/sdk/plugin-kit/README.md)、[社区解析](../../../../reference/dsh-Go/app/lib/state/community_state.dart)、[分享码](../../../../reference/dsh-Go/app/lib/share_code/share_codec.dart)和[对话数据格式](../../../../reference/dsh-Go/app/lib/share_code/conversation_share.dart)。这里采用设备端单任务协作和声明式文字扩展。未实现 dsh-Go 的任意 Node 插件、可长期续聊的独立子会话、远程团队信箱和托管加密分享链接。
 

@@ -122,7 +122,7 @@ evidence = ["agent/MiniCPM_Go/native/ambient_frame.cpp", "pybind11/pybind11"]
 [component.freetype]
 source = "https://freetype.org"
 usage = "字形栅格化，字体来自设备"
-evidence = ["frameworks/PineaSDK/native59/font.rs", "freetype"]
+evidence = ["frameworks/PineaSDK/native_host/font.rs", "freetype"]
 
 [component.ffmpeg]
 source = "https://ffmpeg.org"
@@ -223,7 +223,7 @@ sha256 = "22809213db6537689eb8930f3f3d955ea1fd217644d47c9240353a3d1b30318c"
 
 [local]
 fixture = [
-  "agent/MiniCPM_Go/tests/fixtures/v53_ui/buddy_cat.rgbz",
+  "agent/MiniCPM_Go/tests/fixtures/legacy_ui/buddy_cat.rgbz",
   "agent/MiniCPM_Go/tests/fixtures/colors57.mp4",
   "agent/MiniCPM_Go/samples/agent/red7.jpg",
   "agent/MiniCPM_Go/samples/agent/blue2.jpg",

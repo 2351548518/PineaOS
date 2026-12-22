@@ -3,6 +3,7 @@
 Only geometry and byte counts cross the live frame boundary. Continuous
 UART is a separate foreground-only consent with a hard time limit.
 """
+
 from itertools import islice
 import struct
 import time
@@ -34,8 +35,10 @@ def _target(obj, mode):
         family, ident = int(obj.family()), int(obj.id())
         cx, cy = _clip(obj.cx() * scale, 639), _clip(obj.cy() * scale, 479)
         raw = struct.pack("<BHHHHH", family, ident, x, y, w, h)
-        text = (f"TAG36H11  ·  ID {ident}\n家族编号 {family}\n中心 ({cx}, {cy})"
-                f"\n左上 ({x}, {y})\n尺寸 {w} × {h}")
+        text = (
+            f"TAG36H11  ·  ID {ident}\n家族编号 {family}\n中心 ({cx}, {cy})"
+            f"\n左上 ({x}, {y})\n尺寸 {w} × {h}"
+        )
         eligible = True
     else:
         payload = obj.payload()
@@ -85,6 +88,7 @@ class QrAdapter:
         lease, self._camera_lease = getattr(self, "_camera_lease", None), None
         if lease is not None:
             from pinea_hal import device
+
             device.release(lease)
 
     def close(self):
@@ -104,6 +108,7 @@ class QrAdapter:
     def _uart():
         try:
             from maix import app
+
             return app.get_sys_config_kv("comm", "method").strip().lower() == "uart"
         except Exception:
             return False
@@ -121,6 +126,7 @@ class QrAdapter:
             return "qr_sent", "blocked"
         try:
             from maix import comm
+
             port = comm.CommProtocol()
             try:
                 status = port.report(_MODES[self._mode], self._hits[index][1])
@@ -165,8 +171,10 @@ class QrAdapter:
             try:
                 if self._camera is None:
                     from pinea_hal import device
+
                     self._camera_lease = device.acquire("camera")
                     from maix import camera, image
+
                     self._image = image
                     self._camera = camera.Camera(640, 480, image.Format.FMT_RGB888)
                 self._mode = value
@@ -216,13 +224,22 @@ class QrAdapter:
                 found = small.find_qrcodes()
             elif self._mode == "tag":
                 small = img.resize(160, 120)
-                found = small.find_apriltags([1, 1, 159, 119], self._image.ApriltagFamilies.TAG36H11)
+                found = small.find_apriltags(
+                    [1, 1, 159, 119], self._image.ApriltagFamilies.TAG36H11
+                )
             else:
                 found = img.find_barcodes(list(_BAR_ROI))
             for obj in islice(found, 8):
                 try:
                     target = _target(obj, self._mode)
-                except (TypeError, AttributeError, ValueError, UnicodeError, struct.error, OverflowError):
+                except (
+                    TypeError,
+                    AttributeError,
+                    ValueError,
+                    UnicodeError,
+                    struct.error,
+                    OverflowError,
+                ):
                     continue
                 if target is not None:
                     self._hits.append(target)

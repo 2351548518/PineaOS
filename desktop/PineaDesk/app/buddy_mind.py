@@ -3,6 +3,7 @@
 The desktop is the only writer. The Go game owns pet.json. Only the four
 bounded integers from context() may be shared, and only after separate opt-in.
 """
+
 import time
 from pathlib import Path
 from buddy_io import read, save
@@ -13,25 +14,70 @@ MOODS = ("平静", "开心", "兴奋", "困倦", "委屈", "好奇")
 BONDS = ("初识", "玩伴", "挚友", "默契")
 PERIODS = ("", "早晨", "午间", "午后", "傍晚")
 FAVORITES = ("", "摸头", "抱抱", "挥手", "击掌", "碰拳", "庆祝")
-_INTERACTIONS = {"pat": 1, "hug": 2, "wave": 3, "palm": 4, "fist": 5,
-                 "victory": 6, "thumb": 0, "point": 0, "ok": 0, "voice": 0}
+_INTERACTIONS = {
+    "pat": 1,
+    "hug": 2,
+    "wave": 3,
+    "palm": 4,
+    "fist": 5,
+    "victory": 6,
+    "thumb": 0,
+    "point": 0,
+    "ok": 0,
+    "voice": 0,
+}
 
 # Two-line tiles. The three columns are a morning greeting, a daytime
 # invitation and a winding-down activity, in buddy_cat.NAMES order.
 _HELLO = (
-    (("wave", "早呀，来捡第一颗松果！"), ("tilt", "猜猜松果藏在哪只爪？"), ("nod", "一起数数今天的小宝贝？")),
-    (("heart", "早安，送你一朵露珠花。"), ("wink", "一起给小花起个名字吧？"), ("wave", "月亮升起来就和它招手吧。")),
-    (("stretch", "早啊，先转一转肩膀！"), ("dance", "跟我左摇右摆两下吧！"), ("nod", "肩膀放松，慢慢呼口气。")),
-    (("tilt", "早呀，我的眼睛先醒了。"), ("wink", "比比谁先眨眼，啊我输了。"), ("nap", "陪我把哈欠打完吧。")),
-    (("stretch", "早喵，肉垫打卡成功！"), ("nap", "摸鱼两分钟，我来放哨。"), ("wave", "收工喵，爪子也要下班！")),
-    (("joy", "早呀，两个小耶送给你！"), ("heart", "送你一朵暖黄的小花。"), ("hug", "一天辛苦啦，抱抱你。")),
+    (
+        ("wave", "早呀，来捡第一颗松果！"),
+        ("tilt", "猜猜松果藏在哪只爪？"),
+        ("nod", "一起数数今天的小宝贝？"),
+    ),
+    (
+        ("heart", "早安，送你一朵露珠花。"),
+        ("wink", "一起给小花起个名字吧？"),
+        ("wave", "月亮升起来就和它招手吧。"),
+    ),
+    (
+        ("stretch", "早啊，先转一转肩膀！"),
+        ("dance", "跟我左摇右摆两下吧！"),
+        ("nod", "肩膀放松，慢慢呼口气。"),
+    ),
+    (
+        ("tilt", "早呀，我的眼睛先醒了。"),
+        ("wink", "比比谁先眨眼，啊我输了。"),
+        ("nap", "陪我把哈欠打完吧。"),
+    ),
+    (
+        ("stretch", "早喵，肉垫打卡成功！"),
+        ("nap", "摸鱼两分钟，我来放哨。"),
+        ("wave", "收工喵，爪子也要下班！"),
+    ),
+    (
+        ("joy", "早呀，两个小耶送给你！"),
+        ("heart", "送你一朵暖黄的小花。"),
+        ("hug", "一天辛苦啦，抱抱你。"),
+    ),
 )
-_INVITES = (None, ("shy", "又到摸摸头的时间啦？"), ("hug", "还记得我们的抱抱吗？"),
-            ("wave", "今天也来挥挥手吧！"), ("highfive", "老规矩，隔空击个掌？"),
-            ("hug", "爪子准备好啦，碰个拳？"), ("dance", "老样子，一起来比耶！"))
-_FRIENDS = (("heart", "给你留了最大的松果！"), ("hug", "给老朋友一个软软的抱抱。"),
-            ("highfive", "默契搭档，跟我击个掌！"), ("wink", "眨一次眼就算打过招呼。"),
-            ("heart", "老搭档，分你半条小鱼。"), ("heart", "今天也给你留了一朵花。"))
+_INVITES = (
+    None,
+    ("shy", "又到摸摸头的时间啦？"),
+    ("hug", "还记得我们的抱抱吗？"),
+    ("wave", "今天也来挥挥手吧！"),
+    ("highfive", "老规矩，隔空击个掌？"),
+    ("hug", "爪子准备好啦，碰个拳？"),
+    ("dance", "老样子，一起来比耶！"),
+)
+_FRIENDS = (
+    ("heart", "给你留了最大的松果！"),
+    ("hug", "给老朋友一个软软的抱抱。"),
+    ("highfive", "默契搭档，跟我击个掌！"),
+    ("wink", "眨一次眼就算打过招呼。"),
+    ("heart", "老搭档，分你半条小鱼。"),
+    ("heart", "今天也给你留了一朵花。"),
+)
 _SCENES = {
     "laptop": ("stretch", "歇一小会儿，松松肩膀。"),
     "keyboard": ("stretch", "一起伸伸手，松松爪子！"),
@@ -46,8 +92,9 @@ _SCENES = {
 def _empty():
     # Only today's vote mask, total distinct days and two fading histograms
     # survive. A thousand taps in one sitting still count as one habit vote.
-    return dict(count=0, days=0, day=0, mask=0, periods=[0]*4, favorites=[0]*6,
-                mood=0, bucket=0)
+    return dict(
+        count=0, days=0, day=0, mask=0, periods=[0] * 4, favorites=[0] * 6, mood=0, bucket=0
+    )
 
 
 def _integer(n, upper):
@@ -57,8 +104,14 @@ def _integer(n, upper):
 def _valid(pet):
     if type(pet) is not dict or pet.keys() != _empty().keys():
         return False
-    for k, limit in (("count", 10**9), ("days", 10**6), ("day", 10**7),
-                     ("mask", 1023), ("mood", 5), ("bucket", 10**9)):
+    for k, limit in (
+        ("count", 10**9),
+        ("days", 10**6),
+        ("day", 10**7),
+        ("mask", 1023),
+        ("mood", 5),
+        ("bucket", 10**9),
+    ):
         if not _integer(pet[k], limit):
             return False
     for k, length in (("periods", 4), ("favorites", 6)):
@@ -71,19 +124,19 @@ def _valid(pet):
 def _vote(pet, key, i, offset):
     if not i:
         return
-    bit = 1 << (offset+i-1)
+    bit = 1 << (offset + i - 1)
     if pet["mask"] & bit:
         return
     pet["mask"] |= bit
     hist = pet[key]
     if max(hist) >= 31:
-        hist[:] = [n//2 for n in hist]
-    hist[i-1] += 1
+        hist[:] = [n // 2 for n in hist]
+    hist[i - 1] += 1
 
 
 def _leader(hist):
     n = max(hist)
-    return hist.index(n)+1 if n >= 2 and hist.count(n) == 1 else 0
+    return hist.index(n) + 1 if n >= 2 and hist.count(n) == 1 else 0
 
 
 def _period(hour):
@@ -103,14 +156,20 @@ def _bond(pet):
 
 class Mind:
     """Observe on accepted interactions. Poll proactive() only on a free desktop."""
+
     def __init__(self, base, clock=time.monotonic, wall=time.time):
         self.clock, self.wall = clock, wall
         self.base = Path(base)
-        self.path = self.base/"buddy-mind.json"
+        self.path = self.base / "buddy-mind.json"
         raw = read(self.path)
-        valid = (type(raw) is dict and type(raw.get("v")) is int and raw["v"] == 1
-                 and type(raw.get("pets")) is list and len(raw["pets"]) == len(_HELLO)
-                 and all(_valid(item) for item in raw["pets"]))
+        valid = (
+            type(raw) is dict
+            and type(raw.get("v")) is int
+            and raw["v"] == 1
+            and type(raw.get("pets")) is list
+            and len(raw["pets"]) == len(_HELLO)
+            and all(_valid(item) for item in raw["pets"])
+        )
         self.pets = raw["pets"] if valid else [_empty() for _ in _HELLO]
         # Do not overwrite an unreadable, unrecognized or newer memory file.
         self.writable = valid or raw == {}
@@ -119,8 +178,8 @@ class Mind:
         now, wall_now = clock(), wall()
         self._mood_at = []
         for p in self.pets:
-            age = int(wall_now//300) - p["bucket"]
-            self._mood_at.append(now - age*300 if 0 <= age <= 3 else float("-inf"))
+            age = int(wall_now // 300) - p["bucket"]
+            self._mood_at.append(now - age * 300 if 0 <= age <= 3 else float("-inf"))
         self._last_event = [("", float("-inf")) for _ in _HELLO]
         self._next = now + 180
         self.skin = None
@@ -128,7 +187,7 @@ class Mind:
 
     def select(self, skin):
         """Also called on returning home, when Go progress may have changed."""
-        selected = skin if _integer(skin, len(self.pets)-1) else 0
+        selected = skin if _integer(skin, len(self.pets) - 1) else 0
         if self.skin != selected:
             # A deliberate change of companion is contact, but cannot bypass
             # the desktop-wide cooldown or carry a previous pet's wording.
@@ -138,22 +197,24 @@ class Mind:
         self.clear_scene()
         self._taps = 0
         self._tap_at = float("-inf")
-        self._next = max(self._next, self.clock()+180)
-        go = read(self.base/"pet.json")
+        self._next = max(self._next, self.clock() + 180)
+        go = read(self.base / "pet.json")
         if type(go) is not dict:
             go = {"quiet": True}
         self._quiet = go.get("quiet", False) is not False or go.get("visible", True) is not True
+
         def number(key, default=0, limit=10**11):
             value = go.get(key, default)
             return value if _integer(value, limit) else default
+
         self._until = number("until")
         self._rest = number("rest")
-        self._level = 1 + number("xp")//50
+        self._level = 1 + number("xp") // 50
         self._energy = number("energy", 85, 100)
 
     def clear_scene(self):
         self._scene = None
-        self._scene_until = 0.
+        self._scene_until = 0.0
 
     def observe(self, event):
         """Collect numeric votes. Faces, expressions and objects never earn points."""
@@ -163,37 +224,44 @@ class Mind:
         if event in _SCENES:
             self._scene = _SCENES[event]
             self._scene_until = now + 120
-            self._next = max(self._next, now+30)
+            self._next = max(self._next, now + 30)
             return
         if event not in _INTERACTIONS:
             return
         self._unanswered = 0
-        self._next = max(self._next, now+60)
+        self._next = max(self._next, now + 60)
         if event == "pat":
-            self._taps = self._taps+1 if now-self._tap_at < 1.2 else 1
+            self._taps = self._taps + 1 if now - self._tap_at < 1.2 else 1
             self._tap_at = now
         else:
             self._taps = 0
         p = self.pets[self.skin]
         # This models the pet's own state, never the human's emotions.
-        mood = (4 if self._taps >= 4 else 5 if event == "point" else
-                2 if event in ("victory", "palm", "fist") else 1)
+        mood = (
+            4
+            if self._taps >= 4
+            else 5
+            if event == "point"
+            else 2
+            if event in ("victory", "palm", "fist")
+            else 1
+        )
         prev, then = self._last_event[self.skin]
-        accepted = now-then >= (8 if event == prev else 2)
+        accepted = now - then >= (8 if event == prev else 2)
         if not accepted and p["mood"] == mood:
             return
         epoch = self.wall()
         p["mood"] = mood
-        p["bucket"] = int(epoch//300) if epoch >= 1600000000 else 0
+        p["bucket"] = int(epoch // 300) if epoch >= 1600000000 else 0
         self._mood_at[self.skin] = now
         if accepted:
             self._last_event[self.skin] = (event, now)
-            p["count"] = min(p["count"]+1, 10**9)
+            p["count"] = min(p["count"] + 1, 10**9)
             if epoch >= 1600000000:
                 local = time.localtime(epoch)
-                day = local.tm_year*512 + local.tm_yday
+                day = local.tm_year * 512 + local.tm_yday
                 if day > p["day"]:
-                    p.update(day=day, mask=0, days=min(p["days"]+1, 10**6))
+                    p.update(day=day, mask=0, days=min(p["days"] + 1, 10**6))
                 if day == p["day"]:
                     _vote(p, "periods", _period(local.tm_hour), 0)
                     _vote(p, "favorites", _INTERACTIONS[event], 4)
@@ -205,7 +273,7 @@ class Mind:
         """Coalesce edits and never write idle decay to the card."""
         if not self.dirty:
             return True
-        self._write_at = self.clock()+300
+        self._write_at = self.clock() + 300
         if not self.writable:
             return False
         try:
@@ -251,8 +319,16 @@ class Mind:
             mood = 5
         else:
             mood = 3 if not slot or epoch < self._rest or self._energy < 15 else 0
-        return (slot, quiet, dict(mood=mood, bond=_bond(p), period=_leader(p["periods"]),
-                                  favorite=_leader(p["favorites"])))
+        return (
+            slot,
+            quiet,
+            dict(
+                mood=mood,
+                bond=_bond(p),
+                period=_leader(p["periods"]),
+                favorite=_leader(p["favorites"]),
+            ),
+        )
 
     def context(self):
         """Optional opt-in wire format. Never include counts, timestamps or labels."""
@@ -263,9 +339,18 @@ class Mind:
         p = self.pets[self.skin]
         period = PERIODS[ctx["period"]]
         favorite = FAVORITES[ctx["favorite"]]
-        habit = ((period or "爱")+favorite if favorite else period+"常来" if period else "还在熟悉")
-        return dict(mood=MOODS[ctx["mood"]], bond=BONDS[ctx["bond"]], level=self._level,
-                    count=p["count"], habit=habit, days=p["days"], quiet=quiet)
+        habit = (
+            (period or "爱") + favorite if favorite else period + "常来" if period else "还在熟悉"
+        )
+        return dict(
+            mood=MOODS[ctx["mood"]],
+            bond=BONDS[ctx["bond"]],
+            level=self._level,
+            count=p["count"],
+            habit=habit,
+            days=p["days"],
+            quiet=quiet,
+        )
 
     def proactive(self):
         """Return a single local suggestion. No queue, RPC, sensor or audio access."""
@@ -274,14 +359,14 @@ class Mind:
             self.flush()
         if now < self._next or self._unanswered >= 2:
             return
-        if now-self._next > 600:  # returning from suspend, never catch up
-            self._next = now+180
+        if now - self._next > 600:  # returning from suspend, never catch up
+            self._next = now + 180
             return
         slot, quiet, ctx = self._state()
         if quiet:
-            self._next = now+300
+            self._next = now + 300
             return
-        self._next = now+900
+        self._next = now + 900
         self._unanswered += 1
         self._turn += 1
         hello = _HELLO[self.skin][0 if slot == 1 else 2 if slot == 4 else 1]

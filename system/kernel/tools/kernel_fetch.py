@@ -1,4 +1,5 @@
 """Download pinned public inputs into the private project build tree only."""
+
 from pathlib import Path
 from urllib.request import urlopen
 import hashlib
@@ -43,7 +44,7 @@ def get(url, dest, limit, sha=None):
                     digest.update(data)
                     tmp.write(data)
                     if total % (32 * 1024**2) == 0:
-                        print("received MiB", total//1024**2, flush=True)
+                        print("received MiB", total // 1024**2, flush=True)
                 tmp.close()
                 if not total or (sha and digest.hexdigest() != sha):
                     raise ValueError("Download digest mismatch")
@@ -59,18 +60,25 @@ def main():
     BASE.mkdir(parents=True, exist_ok=True)
     if BASE.resolve(strict=True) != BASE:
         raise ValueError("Unexpected staging directory")
-    get("https://codeload.github.com/sipeed/" + K_NAME + "/tar.gz/" + KERNEL,
-        K_TAR, 256 * 1024**2, ARCHIVE_SHA)
+    get(
+        "https://codeload.github.com/sipeed/" + K_NAME + "/tar.gz/" + KERNEL,
+        K_TAR,
+        256 * 1024**2,
+        ARCHIVE_SHA,
+    )
     for project, version in [("kconfiglib", "14.1.0"), ("pyelftools", "0.32")]:
         with urlopen("https://pypi.org/pypi/%s/%s/json" % (project, version), timeout=30) as stream:
             meta = json.loads(stream.read(1024**2))
-        whl, = [r for r in meta["urls"] if r["filename"].endswith("-none-any.whl")]
-        if not whl["url"].startswith("https://files.pythonhosted.org/") or Path(whl["filename"]).name != whl["filename"]:
+        (whl,) = [r for r in meta["urls"] if r["filename"].endswith("-none-any.whl")]
+        if (
+            not whl["url"].startswith("https://files.pythonhosted.org/")
+            or Path(whl["filename"]).name != whl["filename"]
+        ):
             raise ValueError("Unexpected wheel")
         pinned = WHEELS[whl["filename"]]
         if whl["digests"]["sha256"] != pinned:
             raise ValueError("Unexpected wheel digest")
-        get(whl["url"], BASE/whl["filename"], 2 * 1024**2, pinned)
+        get(whl["url"], BASE / whl["filename"], 2 * 1024**2, pinned)
 
 
 if __name__ == "__main__":

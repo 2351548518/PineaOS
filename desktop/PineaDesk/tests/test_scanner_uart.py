@@ -1,4 +1,5 @@
 """Exercise the scanner's display session without camera or serial hardware."""
+
 import json
 from pathlib import Path
 import sys
@@ -49,12 +50,21 @@ class ScannerUart(unittest.TestCase):
         self.enterContext(patch.object(ipc, "_consumed", None))
         self.enterContext(patch.object(ipc, "release"))
         for key in "abc":
-            packet = dict(owner=key * 16, tag=key * 16, start=time.monotonic(),
-                          app="scan_qrcode", op="open", rev=0, node="")
+            packet = dict(
+                owner=key * 16,
+                tag=key * 16,
+                start=time.monotonic(),
+                app="scan_qrcode",
+                op="open",
+                rev=0,
+                node="",
+            )
             live = screen_operator.Live(packet.copy(), 1)
             packet.update(op="home", tag="f" * 16, rev=1)
-            with patch.object(ipc, "_read", return_value=json.dumps(packet).encode()), \
-                    patch.object(screen_operator, "reply") as reply:
+            with (
+                patch.object(ipc, "_read", return_value=json.dumps(packet).encode()),
+                patch.object(screen_operator, "reply") as reply,
+            ):
                 live.advance(self.host)
                 reply.assert_called_once_with(packet, "done", "home")
             self.assertFalse(self.host.ending)
@@ -89,7 +99,14 @@ class ScannerUart(unittest.TestCase):
         exchange.assert_called_once_with(b"UART?")
 
     def test_missing_or_expired_owner_cannot_transmit(self):
-        for reason in ("detached", "finished", "stopping", "back_pending", "inactive", "no_handler"):
+        for reason in (
+            "detached",
+            "finished",
+            "stopping",
+            "back_pending",
+            "inactive",
+            "no_handler",
+        ):
             bridge = self.connect()
             if reason == "inactive":
                 self.host.current = None

@@ -7,11 +7,14 @@ desk=/maixapp/apps/pinea_desk/main.py
 state=/run/pineadesk
 umask 077
 if ! mkdir -p "$state" || [ ! -r "$desk" ] || [ ! -x /usr/local/bin/python3 ] ||
-   [ -f "$state/stock" ] || [ -e "$state/inflight" ]; then
+    [ -f "$state/stock" ] || [ -e "$state/inflight" ]; then
     exec "$stock" "$@"
 fi
 # A crash leaves the marker in place. The next invocation returns to stock.
-if ! ( set -C; : > "$state/inflight" ) 2>/dev/null; then
+if ! (
+    set -C
+    : >"$state/inflight"
+) 2>/dev/null; then
     exec "$stock" "$@"
 fi
 umask 022

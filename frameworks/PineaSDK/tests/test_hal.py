@@ -1,4 +1,5 @@
 """No hardware access. Run in checkout tests/ or beside staged sdk/ and camera/."""
+
 from pathlib import Path
 from types import SimpleNamespace as NS
 import runpy
@@ -41,16 +42,20 @@ class HardwareLifecycle(unittest.TestCase):
         self.preview = self.primary.add_channel.return_value
         self.preview.close.side_effect = lambda: self.events.append("preview closed")
         self.driver = Mock()
-        self.driver.Camera.side_effect = lambda *a, **kw: self.events.append("camera") or self.primary
+        self.driver.Camera.side_effect = (
+            lambda *a, **kw: self.events.append("camera") or self.primary
+        )
         self.nn = Mock()
         detector = Mock(labels=["example"])
         self.nn.HandLandmarks.side_effect = lambda **kw: self.events.append("model") or detector
         self.acquire = Mock(side_effect=grant)
         self.release = Mock(side_effect=release)
         maix = NS(nn=self.nn, camera=self.driver, image=Mock())
-        for p in (patch.object(device, "acquire", self.acquire),
-                  patch.object(device, "release", self.release),
-                  patch.dict(sys.modules, {"maix": maix})):
+        for p in (
+            patch.object(device, "acquire", self.acquire),
+            patch.object(device, "release", self.release),
+            patch.dict(sys.modules, {"maix": maix}),
+        ):
             p.start()
             self.addCleanup(p.stop)
 
@@ -88,8 +93,12 @@ class HardwareLifecycle(unittest.TestCase):
 
     def test_vision_only_whitelisted_model_and_valid_thresholds(self):
         app = VisionAdapter()
-        for name in ("hands ../file 0 1 0", "hands hand_landmarks 0 nan 0",
-                     "hands hand_landmarks 0 0", "hands yolo11s_pose 0 0 0"):
+        for name in (
+            "hands ../file 0 1 0",
+            "hands hand_landmarks 0 nan 0",
+            "hands hand_landmarks 0 0",
+            "hands yolo11s_pose 0 0 0",
+        ):
             self.assertEqual(app.request("model", name), ("vision", "error"))
         self.acquire.assert_not_called()
         self.nn.HandLandmarks.assert_not_called()
@@ -121,7 +130,9 @@ class HardwareLifecycle(unittest.TestCase):
         app.preview("", "")
         app.end_camera()
         app.end_camera()
-        self.assertEqual(self.events, [("camera",), "release", ("camera",), "camera", "close", "release"])
+        self.assertEqual(
+            self.events, [("camera",), "release", ("camera",), "camera", "close", "release"]
+        )
 
     def test_sensor_overlay_lease_follows_mode(self):
         class Scope(sensors.SensorScope):
@@ -135,7 +146,9 @@ class HardwareLifecycle(unittest.TestCase):
         scope._change("sensor", "mode")
         scope._change("sensor", "mode")
         scope.close()
-        self.assertEqual(self.events, [("camera",), "release", ("camera",), "camera", "close", "release"])
+        self.assertEqual(
+            self.events, [("camera",), "release", ("camera",), "camera", "close", "release"]
+        )
 
     def test_installed_module_set(self):
         files = list(pinea_hal.MODULES.values())

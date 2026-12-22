@@ -66,7 +66,7 @@ python -I -B tools/node_pack.py examples/duration demo-offline.node.json
 
 ## 兼容范围
 
-- [宿主](../app/node_host.mjs)加载 `@deepseek-ai/cordis` 4.2.1 的真实 Context 和 `@deepseek-ai/dsh-tools` 0.3.0-rc.2 的 ToolsService。插件可以使用 `ctx.plugin`、`ctx.provide`、`ctx.inject`、`ctx.on`、`ctx.effect` 和 `ctx.tools.register`。调用时等待依赖注入、异步消息和插件就绪，结束时触发会话释放和 Fiber 清理。包的 `pineacam.config` 可提供配置值。需要本机没有的宿主服务时，插件可能无法激活。
+- [宿主](../app/addons/node/node_host.mjs)加载 `@deepseek-ai/cordis` 4.2.1 的真实 Context 和 `@deepseek-ai/dsh-tools` 0.3.0-rc.2 的 ToolsService。插件可以使用 `ctx.plugin`、`ctx.provide`、`ctx.inject`、`ctx.on`、`ctx.effect` 和 `ctx.tools.register`。调用时等待依赖注入、异步消息和插件就绪，结束时触发会话释放和 Fiber 清理。包的 `pineacam.config` 可提供配置值。需要本机没有的宿主服务时，插件可能无法激活。
 - 使用 MIT [plugin-kit](../../../../reference/dsh-Go/sdk/plugin-kit/README.md) 的 `createTestHost` 实现 `ctx.dshGo` 的清单、面板、状态条、回合注记、动作、数据快照与延迟效果。参考了 [dsh-Go 桥接层](../../../../reference/dsh-Go/runtime/bridge/dsh-go-bridge/lib/index.js) 和 [插件示例](../../../../reference/dsh-Go/examples/plugins/README.md)。宿主只提供板端需要的本地服务，不提供完整 DSH Agent、RPC 或模型凭据。
 - 附带原项目的 toolbox、quick、usage、album、styles、workbench、files 七个 MIT 示例。源码与许可证保存在 [本地运行包](../app/node_bundle.zip)。在本地有 dsh-Go 仓库和 npm 缓存时，运行 `python -I -B tools/node_pack.py --bundle` 可以重建，缺缓存时可在命令后追加 `--fetch`。
 - 声明 `output.schema` 的工具走上游 `defineTool`、参数和输出校验。单参数工具可直接输入数值或字符串。多字段工具请填入 JSON 对象。为兼容 0.7，未声明输出结构的旧工具仍可执行，默认输入为 `{text: 输入文字}`，不进行上游类型校验。
@@ -93,7 +93,7 @@ python -I -B tools/node_pack.py examples/duration demo-offline.node.json
 
 ## 隔离和验证
 
-[Python 控制器](../app/node_plugins.py)按次创建隔离目录。包内文件始终写在 plugin 子目录，固定路径只放必要运行时与只读依赖。每轮结束清理临时目录。[原生启动器](../native/node_guard.c)以 chroot 改变根目录，清空附加组，降到 UID/GID 65534，设置 no_new_privs、ARM64 seccomp 系统调用名单和资源上限。Node 关闭 JIT 与原生扩展。没有挂载真实 /proc、/dev、用户目录或设备凭据。若隔离初始化失败，调用中止。限制包括 3 秒 CPU、6 秒进程闹钟、96 MiB 数据段上限、18 MiB V8 老生代、常规请求 16,384 字节与输出 64,000 字节。手动选文件后的内置摘要回调请求另限 264,000 字节，包含 Base64 编码开销。数据段上限不等于进程总内存。
+[Python 控制器](../app/addons/node/node_plugins.py)按次创建隔离目录。包内文件始终写在 plugin 子目录，固定路径只放必要运行时与只读依赖。每轮结束清理临时目录。[原生启动器](../native/node_guard.c)以 chroot 改变根目录，清空附加组，降到 UID/GID 65534，设置 no_new_privs、ARM64 seccomp 系统调用名单和资源上限。Node 关闭 JIT 与原生扩展。没有挂载真实 /proc、/dev、用户目录或设备凭据。若隔离初始化失败，调用中止。限制包括 3 秒 CPU、6 秒进程闹钟、96 MiB 数据段上限、18 MiB V8 老生代、常规请求 16,384 字节与输出 64,000 字节。手动选文件后的内置摘要回调请求另限 264,000 字节，包含 Base64 编码开销。数据段上限不等于进程总内存。
 
 在项目根目录执行以下离线检查。Windows 使用本机 Node 运行仓库内固定示例和测试代码，跳过 ARM 专用隔离检查。ARM64 上只在本机已安装 node、node-guard 且能创建隔离目录时执行引擎测试。测试中的工作区是临时或内存替身，不写入用户记录。
 

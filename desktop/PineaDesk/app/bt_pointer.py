@@ -4,6 +4,7 @@ There is no input service, uinput device, grab, event log or background thread.
 Only the foreground renderer can read the pointer. The cursor is added after
 composition so it never becomes part of a screenshot, app surface or pet cache.
 """
+
 from collections import deque
 import os
 from pathlib import Path
@@ -17,7 +18,7 @@ import weakref
 REPORT = struct.Struct("@llHHi")  # struct input_event, native Linux ABI
 BTN_LEFT = 0x110
 BUS_BLUETOOTH = 5
-RETRY = 2.
+RETRY = 2.0
 WIDTH, HEIGHT = 640, 480
 
 
@@ -32,12 +33,17 @@ def _bitmap(text, bits=64):
 def _mouse(bus, rel, keys):
     # Never open a keyboard, including HID devices advertising both keys
     # and a mouse on a single event node. Separate mouse endpoints work.
-    return (bus == BUS_BLUETOOTH and rel & 3 == 3 and
-            bool(keys & (1 << BTN_LEFT)) and not (keys & ((1 << 59) - 2)))
+    return (
+        bus == BUS_BLUETOOTH
+        and rel & 3 == 3
+        and bool(keys & (1 << BTN_LEFT))
+        and not (keys & ((1 << 59) - 2))
+    )
 
 
 def _verify(fd, dev):
     import fcntl
+
     info = os.fstat(fd)
     if not stat.S_ISCHR(info.st_mode) or info.st_rdev != dev:
         return False
@@ -71,8 +77,9 @@ def _open_mouse(sysdir=Path("/sys/class/input"), devdir=Path("/dev/input")):
             major, minor = (int(s) for s in (node / "dev").read_text("ascii").split(":"))
             if major != 13:
                 continue
-            fd = os.open(devdir / node.name,
-                         os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+            fd = os.open(
+                devdir / node.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC
+            )
             if _verify(fd, os.makedev(major, minor)):
                 return fd
         except (OSError, ImportError, AttributeError, ValueError, OverflowError):
@@ -83,11 +90,31 @@ def _open_mouse(sysdir=Path("/sys/class/input"), devdir=Path("/dev/input")):
 
 
 _ARROW = (
-    "#", "##", "#.#", "#..#", "#...#", "#....#", "#.....#", "#......#",
-    "#.......#", "#........#", "#.........#", "#..........#", "#...........#",
-    "#............#", "#.............#", "#..............#", "#.........#######",
-    "#....##...#", "#...# #....#", "#..#   #...#", "#.#    #....#", "##      #...#",
-    "#       #....#", "         #..#", "         ###",
+    "#",
+    "##",
+    "#.#",
+    "#..#",
+    "#...#",
+    "#....#",
+    "#.....#",
+    "#......#",
+    "#.......#",
+    "#........#",
+    "#.........#",
+    "#..........#",
+    "#...........#",
+    "#............#",
+    "#.............#",
+    "#..............#",
+    "#.........#######",
+    "#....##...#",
+    "#...# #....#",
+    "#..#   #...#",
+    "#.#    #....#",
+    "##      #...#",
+    "#       #....#",
+    "         #..#",
+    "         ###",
 )
 
 
@@ -95,9 +122,11 @@ def _sprite(channels, pressed):
     alpha = b"\xff" if channels == 4 else b""
     outline = b"\x0b\x24\x32" + alpha
     fill = (b"\x55\xf7\xd7" if pressed else b"\xff\xff\xff") + alpha
-    return [(y, start, b"".join(outline if p == "#" else fill for p in part))
-            for y, row in enumerate(_ARROW)
-            for start, part in _runs(row)]
+    return [
+        (y, start, b"".join(outline if p == "#" else fill for p in part))
+        for y, row in enumerate(_ARROW)
+        for start, part in _runs(row)
+    ]
 
 
 def _runs(row):
@@ -110,17 +139,18 @@ def _runs(row):
 
 class Pointer:
     """TouchScreen-compatible adapter, polled only by existing foreground reads."""
+
     def __init__(self, host, touch):
         self.host = weakref.ref(host)
         self.touch = touch
         self.fd = None
-        self.probe = 0.
+        self.probe = 0.0
         self.x, self.y = WIDTH // 2, HEIGHT // 2
         self.pending = deque()
         self.sprites = {}
         self.finger = self.block = self.visible = self.down = self.button = False
         self.dirty = False
-        self.due = 0.
+        self.due = 0.0
         self._reset()
 
     def _reset(self):
@@ -215,8 +245,8 @@ class Pointer:
                 if self.block:
                     self.block = self.button
                 else:
-                    self.x = max(0, min(WIDTH-1, self.x + dx))
-                    self.y = max(0, min(HEIGHT-1, self.y + dy))
+                    self.x = max(0, min(WIDTH - 1, self.x + dx))
+                    self.y = max(0, min(HEIGHT - 1, self.y + dy))
                     self.visible = True
                     self.down = self.button
             result = (self.x, self.y, int(self.down)) if self.visible or old[3] else touch
@@ -227,7 +257,7 @@ class Pointer:
             host = self.host()
             if host is not None:
                 host.refresh_pointer()
-            self.due = time.monotonic() + 1/60
+            self.due = time.monotonic() + 1 / 60
         return result
 
     def read(self):
@@ -250,9 +280,9 @@ class Pointer:
             ms = min(ms, 14)
         if extra is not None:
             files.append(extra)
-        timeout = max(0., ms * .001)
+        timeout = max(0.0, ms * 0.001)
         if self.dirty:
-            timeout = min(timeout, max(0., self.due - time.monotonic()))
+            timeout = min(timeout, max(0.0, self.due - time.monotonic()))
         return bool(select.select(files, [], [], timeout)[0] or self.dirty)
 
     def available(self, ms=0):
@@ -286,7 +316,7 @@ class Pointer:
             if x >= WIDTH:
                 continue
             at = (y * WIDTH + x) * channels
-            line = part[:(WIDTH - x) * channels]
+            line = part[: (WIDTH - x) * channels]
             chunks.extend((source[last:at], line))
             last = at + len(line)
         chunks.append(source[last:])
@@ -295,6 +325,7 @@ class Pointer:
 
 class PointerPlane:
     """Keep the hardware shade's native plane; paint in logical coordinates."""
+
     def __init__(self, layer, pointer):
         self.layer = layer
         self.pointer = pointer

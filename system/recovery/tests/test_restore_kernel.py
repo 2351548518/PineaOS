@@ -1,4 +1,5 @@
 """Offline fixtures only. The Windows media probe is replaced for every test."""
+
 from contextlib import redirect_stdout
 import io
 import hashlib
@@ -10,14 +11,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import restore_kernel as recovery
 
 
 class PinnedArchive(unittest.TestCase):
     @unittest.skipUnless(recovery.FW.exists(), "No local board recovery archive")
     def test_original_archive(self):
-        self.assertEqual(recovery.verify_source(), recovery.FW/"boot/kernel.img")
+        self.assertEqual(recovery.verify_source(), recovery.FW / "boot/kernel.img")
 
 
 class RecoveryTests(unittest.TestCase):
@@ -26,22 +27,28 @@ class RecoveryTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         firmware = Path(temporary.name).resolve()
-        (firmware/"boot").mkdir()
-        files = ["boot/kernel.img", "kernel.config", *("boot/"+n for n in recovery.MARKERS)]
-        files += [f"module-{n}" for n in range(38-len(files))]
+        (firmware / "boot").mkdir()
+        files = ["boot/kernel.img", "kernel.config", *("boot/" + n for n in recovery.MARKERS)]
+        files += [f"module-{n}" for n in range(38 - len(files))]
         digests = {}
         for name in files:
-            path = firmware/name
-            data = ("synthetic fixture "+name).encode("ascii")
+            path = firmware / name
+            data = ("synthetic fixture " + name).encode("ascii")
             path.write_bytes(data)
             digests[name] = hashlib.sha256(data).hexdigest()
-        manifest = "".join(f"{digest}  {name}\n" for name,digest in digests.items()).encode("ascii")
-        (firmware/"SHA256SUMS").write_bytes(manifest)
-        self.enterContext(patch.multiple(
-            recovery, FW=firmware, MANIFEST=hashlib.sha256(manifest).hexdigest(),
-            KERNEL=digests["boot/kernel.img"],
-            MARKERS={n:digests["boot/"+n] for n in recovery.MARKERS},
-        ))
+        manifest = "".join(f"{digest}  {name}\n" for name, digest in digests.items()).encode(
+            "ascii"
+        )
+        (firmware / "SHA256SUMS").write_bytes(manifest)
+        self.enterContext(
+            patch.multiple(
+                recovery,
+                FW=firmware,
+                MANIFEST=hashlib.sha256(manifest).hexdigest(),
+                KERNEL=digests["boot/kernel.img"],
+                MARKERS={n: digests["boot/" + n] for n in recovery.MARKERS},
+            )
+        )
 
     def setUp(self):
         self.make_firmware()
@@ -51,12 +58,20 @@ class RecoveryTests(unittest.TestCase):
         guard = patch.object(recovery, "media", return_value=(self.card, "A"))
         self.media = guard.start()
         self.addCleanup(guard.stop)
-        self.kernel = self.card/"kernel.img"
+        self.kernel = self.card / "kernel.img"
         self.kernel.write_bytes(b"old synthetic kernel")
-        self.info = dict(type="Removable", bus="USB", fs="FAT32", first=1,
-                         second=True, size=100, volume="fixture", safe=True)
+        self.info = dict(
+            type="Removable",
+            bus="USB",
+            fs="FAT32",
+            first=1,
+            second=True,
+            size=100,
+            volume="fixture",
+            safe=True,
+        )
         for name in recovery.MARKERS:
-            shutil.copyfile(recovery.FW/"boot"/name, self.card/name)
+            shutil.copyfile(recovery.FW / "boot" / name, self.card / name)
 
     def recover(self, write=True, letter="X"):
         with redirect_stdout(io.StringIO()):
@@ -69,12 +84,14 @@ class RecoveryTests(unittest.TestCase):
         self.media.assert_not_called()
 
     def test_manifest_and_payload_tampering(self):
-        with patch.object(recovery, "MANIFEST", "0"*64):
+        with patch.object(recovery, "MANIFEST", "0" * 64):
             with self.assertRaises(ValueError):
                 self.recover()
         original = recovery.digest
+
         def altered(path):
-            return "1"*64 if path.name == "kernel.config" else original(path)
+            return "1" * 64 if path.name == "kernel.config" else original(path)
+
         with patch.object(recovery, "digest", altered):
             with self.assertRaises(ValueError):
                 self.recover()
@@ -86,7 +103,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(set(self.card.iterdir()), before)
         self.assertEqual(self.kernel.read_bytes(), b"old synthetic kernel")
         self.recover()
-        backup, = set(self.card.iterdir()) - before
+        (backup,) = set(self.card.iterdir()) - before
         self.assertEqual(backup.suffix, ".bak")
         self.assertEqual(backup.read_bytes(), b"old synthetic kernel")
         self.assertEqual(recovery.digest(self.kernel), recovery.KERNEL)
@@ -98,14 +115,21 @@ class RecoveryTests(unittest.TestCase):
         for value in ("", "E", "E:boot", "E:/boot", "\\\\server\\data", "\\\\?\\E:\\"):
             with self.assertRaises(ValueError):
                 recovery.parse_drive(value)
-        for key, value in (("type","Fixed"), ("bus","SATA"), ("safe",False),
-                           ("fs","NTFS"), ("first",2), ("volume",""), ("second",False)):
+        for key, value in (
+            ("type", "Fixed"),
+            ("bus", "SATA"),
+            ("safe", False),
+            ("fs", "NTFS"),
+            ("first", 2),
+            ("volume", ""),
+            ("second", False),
+        ):
             with self.assertRaises(ValueError):
-                recovery.validate_media({**self.info, key:value})
+                recovery.validate_media({**self.info, key: value})
 
     def test_wrong_markers(self):
         for name in recovery.MARKERS:
-            marker = self.card/name
+            marker = self.card / name
             original = marker.read_bytes()
             marker.write_bytes(b"wrong")
             with self.assertRaises(ValueError):
@@ -114,12 +138,12 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(len(list(self.card.iterdir())), 5)
 
     def test_hardlink_refused(self):
-        os.link(self.kernel, self.card/"alias")
+        os.link(self.kernel, self.card / "alias")
         with self.assertRaises(ValueError):
             self.recover()
 
     def test_swap_before_commit(self):
-        self.media.side_effect = [(self.card,"A"), (self.card,"A"), (self.card,"B")]
+        self.media.side_effect = [(self.card, "A"), (self.card, "A"), (self.card, "B")]
         with self.assertRaises(ValueError):
             self.recover()
         self.assertEqual(self.kernel.read_bytes(), b"old synthetic kernel")
@@ -128,12 +152,12 @@ class RecoveryTests(unittest.TestCase):
         with patch.object(recovery.os, "replace", side_effect=OSError):
             with self.assertRaises(OSError):
                 self.recover()
-        backup, = self.card.glob("*.bak")
+        (backup,) = self.card.glob("*.bak")
         self.assertEqual(backup.read_bytes(), self.kernel.read_bytes())
 
     def test_bad_readback_is_reported(self):
         with patch.object(recovery.os, "replace", return_value=None):
-            with self.assertRaisesRegex(ValueError,"readback"):
+            with self.assertRaisesRegex(ValueError, "readback"):
                 self.recover()
 
 

@@ -50,6 +50,6 @@ v1 支持单个文本处理脚本。dsh-Go 的 Node 插件、npm 依赖、Lua �
 
 ## 实现和测试
 
-[界面与包校验](../app/plugins.py)调用板上 `/opt/pineacam/minicpm-go/go-plugin`。运行器需 AArch64 Linux、Lua 5.3 动态库和 seccomp 支持。实现见[原生运行器](../native/plugin.c)和[构建规则](../native/Makefile)。
+[界面与包校验](../tests/fixtures/legacy_ui/plugins.py)调用板上 `/opt/pineacam/minicpm-go/go-plugin`。运行器需 AArch64 Linux、Lua 5.3 动态库和 seccomp 支持。实现见[原生运行器](../native/plugin.c)和[构建规则](../native/Makefile)。
 
 在项目根目录运行 `python -I -B tests/test_plugins.py -v` 验证文件格式、会话隔离和触控流程。[测试脚本](../tests/test_plugins.py)仅在 AArch64 Linux 上检测到可执行的 `native/go-plugin` 时运行原生隔离用例。其他环境跳过这些用例，不使用系统 Lua 代替运行器。

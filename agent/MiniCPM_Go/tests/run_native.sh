@@ -15,9 +15,9 @@ trap cleanup EXIT
 if [ "$#" -eq 0 ]; then
     set -- native_replay operands list_condition board_catalog environment discovery summary native_recovery predicate window_receipts receipts native_integration native_binding native_scratch program native_program window_handoff runtime_artifacts provenance evidence native_safety loop context_layers
 fi
-for item do
+for item; do
     case "$item" in
-        *[!a-z0-9_]*|'') exit 2 ;;
+        *[!a-z0-9_]* | '') exit 2 ;;
     esac
     src=native/agent/tests/$item.cpp
     if [ ! -f "$src" ]; then src=tests/$item.cpp; fi

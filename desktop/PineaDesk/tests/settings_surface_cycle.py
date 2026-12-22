@@ -1,14 +1,16 @@
 """Opt-in native display test. No interactions with the foreground app."""
-import os,sys,time,signal
-from pathlib import Path
-BASE=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(BASE/"tools"),str(BASE/"tests")]
-from native_live import WRAPPER
-from install import APP,BACKUP,STATE,STOCK,digest,install
-from activate import idle,wait_home
-from device import counts,lamp,state,DEVICE_OPEN,pressed
 
-CHOOSE=b"""
+import os, sys, time, signal
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(BASE / "tools"), str(BASE / "tests")]
+from native_live import WRAPPER
+from install import APP, BACKUP, STATE, STOCK, digest, install
+from activate import idle, wait_home
+from device import counts, lamp, state, DEVICE_OPEN, pressed
+
+CHOOSE = b"""
     wanted=APP_UNDER_TEST
     if h.touch.read()[2]:return
     matches=[i for i,item in enumerate(h.apps) if item["id"]==wanted]
@@ -25,7 +27,7 @@ CHOOSE=b"""
     if not h.confirm or h.confirm['id']!=wanted:return
 """
 
-TEST=b"""
+TEST = b"""
     import settings_surface as adapter
     def emit(label):
         with (STATE/"surface-timing").open("a") as f:
@@ -68,98 +70,141 @@ TEST=b"""
         emit("result="+str(results[0] if results else None))
 """
 
+
 def wrapper(app):
-    start=WRAPPER.index(b"    if h.ui.tap(393,188)")
-    end=WRAPPER.index(b"    until=time.monotonic()+.65",start)
-    code=WRAPPER[:start]+CHOOSE.replace(b"APP_UNDER_TEST",repr(app).encode("ascii"))+WRAPPER[end:]
-    code=code.replace(b"    h.released(470,414,0,0,.10)",TEST)
-    code=code.replace(b"STAGE_NATIVE_DIR",repr(str(BASE/"native")).encode("ascii"))
+    start = WRAPPER.index(b"    if h.ui.tap(393,188)")
+    end = WRAPPER.index(b"    until=time.monotonic()+.65", start)
+    code = (
+        WRAPPER[:start]
+        + CHOOSE.replace(b"APP_UNDER_TEST", repr(app).encode("ascii"))
+        + WRAPPER[end:]
+    )
+    code = code.replace(b"    h.released(470,414,0,0,.10)", TEST)
+    code = code.replace(b"STAGE_NATIVE_DIR", repr(str(BASE / "native")).encode("ascii"))
     assert b"h.released(320" in code and b"h.released(470" not in code
-    compile(code,"trial","exec")
+    compile(code, "trial", "exec")
     return code
 
 
 def exercise(app):
-    assert os.getuid()==0
-    assert digest(STOCK)==digest(BACKUP/"front.sh")
-    assert not (STATE/"stock").exists() and (STATE/"inflight").exists()
-    main=APP/"main.py"
-    copy=APP/"shell_under_test.py"
-    data=main.read_bytes()
-    camera=app not in ("settings","app_store","photos")
-    sources=("main.py","desktop_ui.py","settings_surface.py","native_return.py")
-    if camera:sources+=("camera_surface.py",)
+    assert os.getuid() == 0
+    assert digest(STOCK) == digest(BACKUP / "front.sh")
+    assert not (STATE / "stock").exists() and (STATE / "inflight").exists()
+    main = APP / "main.py"
+    copy = APP / "shell_under_test.py"
+    data = main.read_bytes()
+    camera = app not in ("settings", "app_store", "photos")
+    sources = ("main.py", "desktop_ui.py", "settings_surface.py", "native_return.py")
+    if camera:
+        sources += ("camera_surface.py",)
     for name in sources:
-        assert digest(APP/name)==digest(BASE/"app"/name), "stale "+name
-    binaries=("libcamera_vo.so","camera_prepare") if camera else ("libsettings_vo.so","settings_prepare")
+        assert digest(APP / name) == digest(BASE / "app" / name), "stale " + name
+    binaries = (
+        ("libcamera_vo.so", "camera_prepare")
+        if camera
+        else ("libsettings_vo.so", "settings_prepare")
+    )
     for name in binaries:
-        assert digest(APP/name)==digest(BASE/"native"/name), "stale "+name
+        assert digest(APP / name) == digest(BASE / "native" / name), "stale " + name
     assert not copy.exists()
-    go=STATE/"confirm-test"
-    tick=STATE/"confirmed-time"
-    record=STATE/"surface-timing"
+    go = STATE / "confirm-test"
+    tick = STATE / "confirmed-time"
+    record = STATE / "surface-timing"
     assert not go.exists()
     tick.unlink(missing_ok=True)
     record.unlink(missing_ok=True)
-    code=wrapper(app)
-    token=idle()
-    install(copy,data)
+    code = wrapper(app)
+    token = idle()
+    install(copy, data)
     try:
-        install(main,code)
-        assert token==idle()
-        (STATE/"inflight").unlink()
-        os.kill(token[0],signal.SIGINT)
-        active=wait_home(token)
+        install(main, code)
+        assert token == idle()
+        (STATE / "inflight").unlink()
+        os.kill(token[0], signal.SIGINT)
+        active = wait_home(token)
     finally:
-        if main.read_bytes()==code:install(main,data)
+        if main.read_bytes() == code:
+            install(main, data)
         copy.unlink(missing_ok=True)
-    assert active==idle() and main.read_bytes()==data
-    events={}
-    first=prev=counts()
-    started=0
-    low=high=lamp()
-    samples=0
-    finish=time.monotonic()+16
-    assert first>0 and low>0
+    assert active == idle() and main.read_bytes() == data
+    events = {}
+    first = prev = counts()
+    started = 0
+    low = high = lamp()
+    samples = 0
+    finish = time.monotonic() + 16
+    assert first > 0 and low > 0
     try:
         with DEVICE_OPEN() as fd:
-            if pressed(fd.fileno()):raise RuntimeError("manual contact")
+            if pressed(fd.fileno()):
+                raise RuntimeError("manual contact")
             go.write_text(str(active[0]))
-            while time.monotonic()<finish:
-                if pressed(fd.fileno()):raise RuntimeError("manual contact")
+            while time.monotonic() < finish:
+                if pressed(fd.fileno()):
+                    raise RuntimeError("manual contact")
                 if not started and tick.exists():
-                    try:started=int(tick.read_text())
-                    except ValueError:pass
-                frame=counts()
-                light=lamp()
+                    try:
+                        started = int(tick.read_text())
+                    except ValueError:
+                        pass
+                frame = counts()
+                light = lamp()
                 if started:
-                    now=round((time.monotonic_ns()-started)/1e6)
-                    samples+=1
-                    low=min(low,light)
-                    high=max(high,light)
-                    if frame<prev:events.setdefault("gap",now)
-                    if light<=0:events.setdefault("dark",now)
-                    if state().endswith(" surface "+app):events.setdefault("visible",now)
-                    if "visible" in events and state()==str(active[0])+" home":
-                        events.setdefault("home",now)
-                    if record.exists() and ("result=" in record.read_text() or "ineligible" in record.read_text()):
+                    now = round((time.monotonic_ns() - started) / 1e6)
+                    samples += 1
+                    low = min(low, light)
+                    high = max(high, light)
+                    if frame < prev:
+                        events.setdefault("gap", now)
+                    if light <= 0:
+                        events.setdefault("dark", now)
+                    if state().endswith(" surface " + app):
+                        events.setdefault("visible", now)
+                    if "visible" in events and state() == str(active[0]) + " home":
+                        events.setdefault("home", now)
+                    if record.exists() and (
+                        "result=" in record.read_text() or "ineligible" in record.read_text()
+                    ):
                         break
-                prev=frame
-                time.sleep(.012)
-        time.sleep(.3)
+                prev = frame
+                time.sleep(0.012)
+        time.sleep(0.3)
     finally:
         go.unlink(missing_ok=True)
         tick.unlink(missing_ok=True)
-        if record.exists():print(record.read_text(),flush=True)
-        print("transition",events,"samples",samples,"pwm",low,high,"added",counts()-first,flush=True)
+        if record.exists():
+            print(record.read_text(), flush=True)
+        print(
+            "transition",
+            events,
+            "samples",
+            samples,
+            "pwm",
+            low,
+            high,
+            "added",
+            counts() - first,
+            flush=True,
+        )
     assert "result={" in record.read_text() and "visible" in events
-    assert samples>60 and low>0 and "gap" not in events and "dark" not in events
-    assert active==idle() and (STATE/"inflight").exists() and not (STATE/"stock").exists()
-    print("PASS continuous VO and backlight",app,active[0])
+    assert samples > 60 and low > 0 and "gap" not in events and "dark" not in events
+    assert active == idle() and (STATE / "inflight").exists() and not (STATE / "stock").exists()
+    print("PASS continuous VO and backlight", app, active[0])
 
-if __name__=="__main__":
-    approved={"settings","app_store","photos","camera","classifier","detector","find_blobs","line_tracking",
-              "thermal_camera","tof_camera"}
-    if not __debug__ or len(sys.argv)!=2 or sys.argv[1] not in {"--"+i for i in approved}:
+
+if __name__ == "__main__":
+    approved = {
+        "settings",
+        "app_store",
+        "photos",
+        "camera",
+        "classifier",
+        "detector",
+        "find_blobs",
+        "line_tracking",
+        "thermal_camera",
+        "tof_camera",
+    }
+    if not __debug__ or len(sys.argv) != 2 or sys.argv[1] not in {"--" + i for i in approved}:
         raise SystemExit("Explicit application required")
     exercise(sys.argv[1][2:])

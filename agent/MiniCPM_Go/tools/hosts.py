@@ -1,4 +1,5 @@
 """Manual Windows SSH sessions. No server, model integration or command API."""
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, replace
 import base64
@@ -16,17 +17,32 @@ import time
 
 
 # Keep this client independent of the workbench's Paramiko dependency.
-sys.path.insert(0,str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from board_identity import HOST, HOST_KEY as BOARD_PIN, USER, require_board
-KINDS = {"shell": "终端", "sftp": "文件管理", "upload": "上传",
-         "download": "下载", "status": "系统状态", "community": "板端社区",
-         "relay": "远端社区"}
-STATUS = ("uname -sr; uptime; free -h; df -h /; "
-          "printf '\\nPress Enter to close... '; read answer")
-SSH_OPTIONS = ("ForwardAgent=no", "ForwardX11=no", "ClearAllForwardings=yes",
-               "PermitLocalCommand=no", "RemoteCommand=none", "ControlMaster=no",
-               "ControlPath=none", "UpdateHostKeys=no", "ConnectTimeout=8",
-               "ServerAliveInterval=20", "ServerAliveCountMax=3")
+
+KINDS = {
+    "shell": "终端",
+    "sftp": "文件管理",
+    "upload": "上传",
+    "download": "下载",
+    "status": "系统状态",
+    "community": "板端社区",
+    "relay": "远端社区",
+}
+STATUS = "uname -sr; uptime; free -h; df -h /; printf '\\nPress Enter to close... '; read answer"
+SSH_OPTIONS = (
+    "ForwardAgent=no",
+    "ForwardX11=no",
+    "ClearAllForwardings=yes",
+    "PermitLocalCommand=no",
+    "RemoteCommand=none",
+    "ControlMaster=no",
+    "ControlPath=none",
+    "UpdateHostKeys=no",
+    "ConnectTimeout=8",
+    "ServerAliveInterval=20",
+    "ServerAliveCountMax=3",
+)
 
 
 @dataclass(frozen=True)
@@ -43,7 +59,11 @@ class Host:
             raise ValueError("主机信息格式错误")
         if not 1 <= len(self.name) <= 36 or not self.name.isprintable() or not self.name.strip():
             raise ValueError("请输入 1 至 36 个字符的显示名")
-        if type(self.port) is not int or not 1 <= self.port <= 65535 or type(self.alias) is not bool:
+        if (
+            type(self.port) is not int
+            or not 1 <= self.port <= 65535
+            or type(self.alias) is not bool
+        ):
             raise ValueError("端口应为 1 至 65535 的整数")
         if ":" in self.host and not self.alias and "%" not in self.host:
             try:
@@ -114,8 +134,13 @@ def match_pin(output, expected):
     # a constant host alias, never the hostname or options sent by the peer.
     for line in output.splitlines():
         parts = line.split()
-        if len(parts) != 3 or parts[1] not in (b"ssh-ed25519", b"ssh-rsa",
-                b"ecdsa-sha2-nistp256", b"ecdsa-sha2-nistp384", b"ecdsa-sha2-nistp521"):
+        if len(parts) != 3 or parts[1] not in (
+            b"ssh-ed25519",
+            b"ssh-rsa",
+            b"ecdsa-sha2-nistp256",
+            b"ecdsa-sha2-nistp384",
+            b"ecdsa-sha2-nistp521",
+        ):
             continue
         try:
             raw = base64.b64decode(parts[2], validate=True)
@@ -132,16 +157,31 @@ def match_pin(output, expected):
 def public_key(host, tools):
     if not host.pin:
         return None
-    result = subprocess.run([str(tools / "ssh-keyscan.exe"), "-T", "5", "-p", str(host.port),
-                             "-t", "ed25519,ecdsa,rsa", host.host], stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=12,
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), shell=False)
+    result = subprocess.run(
+        [
+            str(tools / "ssh-keyscan.exe"),
+            "-T",
+            "5",
+            "-p",
+            str(host.port),
+            "-t",
+            "ed25519,ecdsa,rsa",
+            host.host,
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=12,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        shell=False,
+    )
     if not result.stdout.strip() and b"unsupported kex method" in result.stderr.lower():
         # Win32-OpenSSH #2140. Do the same unauthenticated handshake as board.py,
         # without ever offering a user identity, password or client key.
         try:
             import paramiko
             import socket
+
             with socket.create_connection((host.host, host.port), timeout=6) as conn:
                 transport = paramiko.Transport(conn)
                 try:
@@ -158,7 +198,8 @@ def public_key(host, tools):
 
 def remote_path(value):
     if not re.fullmatch(r"/[A-Za-z0-9_./\-\u4e00-\u9fff]+", value) or any(
-            part in ("", ".", "..") for part in value.split("/")[1:]):
+        part in ("", ".", "..") for part in value.split("/")[1:]
+    ):
         raise ValueError("请填含文件名的 Linux 绝对路径。空格、通配符等特殊路径请用文件管理。")
     return value
 
@@ -180,8 +221,13 @@ def command(tools, host, kind, known=None, local=None, remote=None):
         if not known:
             raise ValueError("主机身份尚未核验")
         filename = Path(known).as_posix().replace("%", "%%")
-        options += ["StrictHostKeyChecking=yes", "HostKeyAlias=go-pinned", "CheckHostIP=no",
-                    "GlobalKnownHostsFile=none", f'UserKnownHostsFile="{filename}"']
+        options += [
+            "StrictHostKeyChecking=yes",
+            "HostKeyAlias=go-pinned",
+            "CheckHostIP=no",
+            "GlobalKnownHostsFile=none",
+            f'UserKnownHostsFile="{filename}"',
+        ]
     elif host.alias:
         # A command-line 'ask' would override an alias configured for strict
         # verification. Aliases are for hosts already trusted by OpenSSH.
@@ -212,11 +258,15 @@ def command(tools, host, kind, known=None, local=None, remote=None):
 def check_community(port=18789):
     """Avoid forwarding unrelated local services. This is not authentication."""
     from http.client import HTTPConnection, HTTPException
+
     conn = HTTPConnection("127.0.0.1", port, timeout=2)
     try:
         conn.request("GET", "/api/health")
         reply = conn.getresponse()
-        if reply.status == 200 and json.loads(reply.read(256)) == {"service":"pineacam-community","version":1}:
+        if reply.status == 200 and json.loads(reply.read(256)) == {
+            "service": "pineacam-community",
+            "version": 1,
+        }:
             return
     except (ValueError, OSError, HTTPException):
         pass
@@ -233,6 +283,7 @@ def prepare(host, tools, kind):
     elif kind == "relay":
         # OpenSSH rechecks at bind time with ExitOnForwardFailure.
         import socket
+
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             try:
                 probe.bind(("127.0.0.1", 18789))
@@ -243,6 +294,7 @@ def prepare(host, tools, kind):
 
 class Session:
     """Track only the OpenSSH process created for this window."""
+
     def __init__(self, host, kind, local=None, remote=None):
         self.host, self.kind = host, kind
         self.local, self.remote = local, remote
@@ -264,8 +316,9 @@ class Session:
         else:
             cwd = self.local.parent if self.kind == "upload" else Path.home()
         args = command(tools, self.host, self.kind, known, self.local, self.remote)
-        self.proc = subprocess.Popen(args, cwd=cwd, shell=False, close_fds=True,
-                                     creationflags=subprocess.CREATE_NEW_CONSOLE)
+        self.proc = subprocess.Popen(
+            args, cwd=cwd, shell=False, close_fds=True, creationflags=subprocess.CREATE_NEW_CONSOLE
+        )
         self.state = "窗口已打开"
 
     def finish(self, state):
@@ -314,6 +367,7 @@ class Session:
 def edit_host(parent, old, board):
     import tkinter as tk
     from tkinter import ttk, messagebox
+
     win = tk.Toplevel(parent)
     win.title("松果 CAM 地址" if board else "编辑主机" if old else "添加主机")
     win.transient(parent)
@@ -323,14 +377,25 @@ def edit_host(parent, old, board):
     alias = tk.BooleanVar(value=bool(old and old.alias))
     fields = {}
     result = []
+
     def enable():
         for key in ("user", "port", "pin"):
             fields[key].configure(state="disabled" if alias.get() or board else "normal")
+
     if not board:
-        ttk.Checkbutton(frame, text="使用我信任的 OpenSSH 配置别名", variable=alias,
-                        command=enable).grid(row=0, column=1, sticky="w", pady=5)
-    for i, (key, label) in enumerate((("name", "显示名"), ("host", "地址或别名"), ("user", "用户名"),
-                                      ("port", "端口"), ("pin", "SHA256 指纹")), 1):
+        ttk.Checkbutton(
+            frame, text="使用我信任的 OpenSSH 配置别名", variable=alias, command=enable
+        ).grid(row=0, column=1, sticky="w", pady=5)
+    for i, (key, label) in enumerate(
+        (
+            ("name", "显示名"),
+            ("host", "地址或别名"),
+            ("user", "用户名"),
+            ("port", "端口"),
+            ("pin", "SHA256 指纹"),
+        ),
+        1,
+    ):
         ttk.Label(frame, text=label).grid(row=i, column=0, sticky="w", padx=(0, 12))
         fields[key] = ttk.Entry(frame, width=52)
         fields[key].grid(row=i, column=1, pady=4)
@@ -338,9 +403,13 @@ def edit_host(parent, old, board):
     if board:
         fields["name"].configure(state="disabled")
     enable()
-    ttk.Label(frame, text="不保存密码。直连指纹留空时，首次登录请在 OpenSSH 窗口核对指纹。"
-              if not board else "换用 Wi-Fi 地址时仍核对这块开发板的固定指纹。").grid(
-                  row=6, columnspan=2, sticky="w", pady=10)
+    ttk.Label(
+        frame,
+        text="不保存密码。直连指纹留空时，首次登录请在 OpenSSH 窗口核对指纹。"
+        if not board
+        else "换用 Wi-Fi 地址时仍核对这块开发板的固定指纹。",
+    ).grid(row=6, columnspan=2, sticky="w", pady=10)
+
     def submit():
         try:
             values = {k: field.get().strip() for k, field in fields.items()}
@@ -355,6 +424,7 @@ def edit_host(parent, old, board):
             messagebox.showwarning("主机信息", str(exc), parent=win)
             return
         win.destroy()
+
     ttk.Button(frame, text="保存", command=submit).grid(row=7, column=1, sticky="e")
     fields["host" if old else "name"].focus_set()
     win.bind("<Escape>", lambda _: win.destroy())
@@ -366,6 +436,7 @@ def edit_host(parent, old, board):
 def main():
     import tkinter as tk
     from tkinter import ttk, messagebox, filedialog, simpledialog
+
     root = tk.Tk()
     root.title("MiniCPM Go  ·  远程主机")
     root.minsize(860, 480)
@@ -373,8 +444,10 @@ def main():
     path = Path(os.environ["LOCALAPPDATA"]) / "MiniCPM_Go" / "hosts.json"
     try:
         hosts, selected = load_book(path)
-        if any(not (tools / (name + ".exe")).is_file()
-               for name in ("ssh", "sftp", "scp", "ssh-keyscan")):
+        if any(
+            not (tools / (name + ".exe")).is_file()
+            for name in ("ssh", "sftp", "scp", "ssh-keyscan")
+        ):
             raise ValueError("请在 Windows 可选功能中安装 OpenSSH 客户端。")
     except (OSError, ValueError) as exc:
         messagebox.showerror("无法开始", f"{exc}\n{path}", parent=root)
@@ -384,10 +457,12 @@ def main():
     jobs = {}
     header = tk.Frame(root, bg="#15373c", padx=22, pady=17)
     header.pack(fill="x")
-    tk.Label(header, text="远程主机", bg="#15373c", fg="white",
-             font=("Microsoft YaHei UI", 16, "bold")).pack(side="left")
-    tk.Label(header, text="MiniCPM Go   /   Windows OpenSSH", bg="#15373c",
-             fg="#a2e2d3").pack(side="right")
+    tk.Label(
+        header, text="远程主机", bg="#15373c", fg="white", font=("Microsoft YaHei UI", 16, "bold")
+    ).pack(side="left")
+    tk.Label(header, text="MiniCPM Go   /   Windows OpenSSH", bg="#15373c", fg="#a2e2d3").pack(
+        side="right"
+    )
     page = ttk.Frame(root, padding=16)
     page.pack(fill="both", expand=True)
     left = ttk.Frame(page)
@@ -395,8 +470,15 @@ def main():
     right = ttk.Frame(page)
     right.pack(side="right", fill="both", expand=True)
     ttk.Label(left, text="我的主机").pack(anchor="w", pady=(0, 7))
-    picker = tk.Listbox(left, exportselection=False, borderwidth=0, highlightthickness=0,
-                        width=23, font=("Microsoft YaHei UI", 11), selectbackground="#147666")
+    picker = tk.Listbox(
+        left,
+        exportselection=False,
+        borderwidth=0,
+        highlightthickness=0,
+        width=23,
+        font=("Microsoft YaHei UI", 11),
+        selectbackground="#147666",
+    )
     picker.pack(fill="both", expand=True)
     buttons = ttk.Frame(left)
     buttons.pack(pady=(8, 0))
@@ -413,8 +495,13 @@ def main():
         picker.see(selected)
         h = hosts[selected]
         title.config(text=h.label())
-        details.config(text="固定公钥指纹  " + h.pin if h.pin else
-                       "使用本机可信 SSH 配置" if h.alias else "首次连接须核对主机指纹")
+        details.config(
+            text="固定公钥指纹  " + h.pin
+            if h.pin
+            else "使用本机可信 SSH 配置"
+            if h.alias
+            else "首次连接须核对主机指纹"
+        )
         remove.config(state="normal" if selected else "disabled")
 
     def update(book, index):
@@ -442,10 +529,16 @@ def main():
             update(book, len(book) - 1 if new else selected)
 
     def forget():
-        if selected and messagebox.askyesno("移除主机", "只移除本机记录，保留远程文件及已开的会话。"):
-            update(hosts[:selected] + hosts[selected+1:], 0)
+        if selected and messagebox.askyesno(
+            "移除主机", "只移除本机记录，保留远程文件及已开的会话。"
+        ):
+            update(hosts[:selected] + hosts[selected + 1 :], 0)
 
-    for label, action in (("添加", lambda: edit(True)), ("编辑", lambda: edit(False)), ("移除", forget)):
+    for label, action in (
+        ("添加", lambda: edit(True)),
+        ("编辑", lambda: edit(False)),
+        ("移除", forget),
+    ):
         remove = ttk.Button(buttons, text=label, width=7, command=action)
         remove.pack(side="left", padx=2)
     picker.bind("<<ListboxSelect>>", choose)
@@ -460,19 +553,25 @@ def main():
             if any(not j.done and j.kind in ("relay", "community") for j in jobs.values()):
                 messagebox.showinfo("远端社区", "切换社区前，请先断开板端社区和已有中继。")
                 return
-            if not messagebox.askyesno("从远端接入社区", f"{h.label()}\n\n"
-                    "请先关闭电脑上的本地社区。登录后保持窗口开启。\n"
-                    "用浏览器打开 http://127.0.0.1:18789/，此时访问的是远端社区。\n"
-                    "只有在信任该服务器及其社区程序时才登录或填写资料。继续？"):
+            if not messagebox.askyesno(
+                "从远端接入社区",
+                f"{h.label()}\n\n"
+                "请先关闭电脑上的本地社区。登录后保持窗口开启。\n"
+                "用浏览器打开 http://127.0.0.1:18789/，此时访问的是远端社区。\n"
+                "只有在信任该服务器及其社区程序时才登录或填写资料。继续？",
+            ):
                 return
         if kind == "community":
             if not h.pin or h.alias:
                 messagebox.showwarning("板端社区", "请选用已固定指纹的直连主机，例如内置松果 CAM。")
                 return
-            if not messagebox.askyesno("为板端建立社区连接", f"{h.label()}\n\n"
-                    "请先在电脑上打开自托管社区。登录后保持 SSH 窗口开启。\n"
-                    "板上所有程序都能通过 127.0.0.1:18789 访问本机社区，包括账号接口。\n"
-                    "请确认目标可信且 SSH 服务器未强制开放通配地址。继续？"):
+            if not messagebox.askyesno(
+                "为板端建立社区连接",
+                f"{h.label()}\n\n"
+                "请先在电脑上打开自托管社区。登录后保持 SSH 窗口开启。\n"
+                "板上所有程序都能通过 127.0.0.1:18789 访问本机社区，包括账号接口。\n"
+                "请确认目标可信且 SSH 服务器未强制开放通配地址。继续？",
+            ):
                 return
         if sum(not job.done for job in jobs.values()) >= 12:
             messagebox.showinfo("会话", "已有 12 个窗口，请先关闭不需要的会话。")
@@ -485,8 +584,12 @@ def main():
                 if not chosen:
                     return
                 local = Path(chosen)
-            value = simpledialog.askstring(KINDS[kind], f"{h.label()}\n远程绝对路径（含文件名）",
-                      initialvalue="/tmp/" + local.name if upload else "/", parent=root)
+            value = simpledialog.askstring(
+                KINDS[kind],
+                f"{h.label()}\n远程绝对路径（含文件名）",
+                initialvalue="/tmp/" + local.name if upload else "/",
+                parent=root,
+            )
             if not value:
                 return
             try:
@@ -495,15 +598,20 @@ def main():
                 messagebox.showwarning("路径", str(exc))
                 return
             if not upload:
-                chosen = filedialog.asksaveasfilename(title="保存为新文件", initialfile=remote.split("/")[-1])
+                chosen = filedialog.asksaveasfilename(
+                    title="保存为新文件", initialfile=remote.split("/")[-1]
+                )
                 if not chosen:
                     return
                 local = Path(chosen)
                 if os.path.lexists(local):
                     messagebox.showwarning("文件已存在", "请另选一个新文件名。")
                     return
-            if not messagebox.askyesno("确认" + KINDS[kind], f"{h.label()}\n电脑  {local}\n远程  {remote}\n\n"
-                                       + ("远程同名文件可能被覆盖。继续上传？" if upload else "确认下载？")):
+            if not messagebox.askyesno(
+                "确认" + KINDS[kind],
+                f"{h.label()}\n电脑  {local}\n远程  {remote}\n\n"
+                + ("远程同名文件可能被覆盖。继续上传？" if upload else "确认下载？"),
+            ):
                 return
         job = Session(h, kind, local, remote)
         job.future = background.submit(prepare, h, tools, kind)
@@ -518,14 +626,26 @@ def main():
     bridges.pack(fill="x", pady=(7, 0))
     for k, label in KINDS.items():
         row = bridges if k in ("relay", "community") else strip
-        ttk.Button(row, text="新建终端" if k == "shell" else label, width=11,
-                   command=lambda kind=k: open_job(kind)).pack(side="left", padx=(0, 5))
+        ttk.Button(
+            row,
+            text="新建终端" if k == "shell" else label,
+            width=11,
+            command=lambda kind=k: open_job(kind),
+        ).pack(side="left", padx=(0, 5))
     ttk.Label(bridges, text="板端社区发往板子，远端社区接到电脑。").pack(side="left", padx=4)
-    ttk.Label(right, text="终端输入 exit 退出。文件管理支持 ls、cd、put、get、rename 和 bye。").pack(
-        anchor="w", pady=(8, 9))
-    tree = ttk.Treeview(right, columns=("host", "action", "state", "duration"),
-                        show="headings", selectmode="browse", height=9)
-    for col, text, width in zip(tree["columns"], ("主机", "会话", "进程状态", "时长"), (150, 115, 180, 85)):
+    ttk.Label(
+        right, text="终端输入 exit 退出。文件管理支持 ls、cd、put、get、rename 和 bye。"
+    ).pack(anchor="w", pady=(8, 9))
+    tree = ttk.Treeview(
+        right,
+        columns=("host", "action", "state", "duration"),
+        show="headings",
+        selectmode="browse",
+        height=9,
+    )
+    for col, text, width in zip(
+        tree["columns"], ("主机", "会话", "进程状态", "时长"), (150, 115, 180, 85)
+    ):
         tree.heading(col, text=text)
         tree.column(col, width=width, minwidth=65)
     tree.pack(fill="both", expand=True)
@@ -535,8 +655,10 @@ def main():
     def disconnect():
         for row in tree.selection():
             job = jobs[row]
-            if not job.done and messagebox.askyesno("断开所选会话",
-                    f"{job.host.label()} · {KINDS[job.kind]}\n断开可能中止命令或传输。确定继续？"):
+            if not job.done and messagebox.askyesno(
+                "断开所选会话",
+                f"{job.host.label()} · {KINDS[job.kind]}\n断开可能中止命令或传输。确定继续？",
+            ):
                 try:
                     job.disconnect()
                 except (OSError, subprocess.TimeoutExpired):
@@ -559,17 +681,23 @@ def main():
                     job.poll(tools)
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
                     job.finish("启动或传输失败")
-                    reason = str(exc) if isinstance(exc, ValueError) else "请检查网络、文件权限和 OpenSSH 客户端。"
+                    reason = (
+                        str(exc)
+                        if isinstance(exc, ValueError)
+                        else "请检查网络、文件权限和 OpenSSH 客户端。"
+                    )
                     messagebox.showerror(job.host.name, reason, parent=root)
             elapsed = int(time.monotonic() - job.started)
             if not job.done:
-                tree.set(row, "duration", f"{elapsed//60}:{elapsed%60:02d}")
+                tree.set(row, "duration", f"{elapsed // 60}:{elapsed % 60:02d}")
             tree.set(row, "state", job.state)
         root.after(300, poll)
 
     def close():
         if any(not j.done for j in jobs.values()):
-            if not messagebox.askyesno("关闭主机管理", "还有会话或传输正在运行，确定全部断开并退出？"):
+            if not messagebox.askyesno(
+                "关闭主机管理", "还有会话或传输正在运行，确定全部断开并退出？"
+            ):
                 return
             try:
                 for job in jobs.values():

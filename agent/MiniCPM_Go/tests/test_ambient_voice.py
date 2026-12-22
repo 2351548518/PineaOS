@@ -1,4 +1,5 @@
 """Offline verification. All network requests, devices and credentials are fake."""
+
 import asyncio
 import base64
 import inspect
@@ -31,21 +32,40 @@ def wave_data(rate=16000, frames=12000):
 class SSE(BytesIO):
     def __init__(self, data=None, status=200, done=True):
         payload = wave_data() if data is None else data
-        packets = [{"type": "speech.audio.delta", key: base64.b64encode(piece).decode()}
-                   for key, piece in (("audio", payload[:100]), ("delta", payload[100:]))]
+        packets = [
+            {"type": "speech.audio.delta", key: base64.b64encode(piece).decode()}
+            for key, piece in (("audio", payload[:100]), ("delta", payload[100:]))
+        ]
         if done:
             packets.append({"type": "speech.audio.done"})
-        super().__init__(b": ping\n" + b"".join(b"data: " + json.dumps(p).encode() + b"\n\n" for p in packets))
+        super().__init__(
+            b": ping\n" + b"".join(b"data: " + json.dumps(p).encode() + b"\n\n" for p in packets)
+        )
         self.status = status
 
 
 class PoseTests(unittest.TestCase):
     def test_split_cues_are_unique_and_bounded(self):
-        pairs = {"highfive": "来碰个拳再击掌", "wave": "挥挥手", "hug": "我会给你一个拥抱",
-                 "heart": "送花", "dance": "跳个舞", "stretch": "伸个懒腰", "nap": "早点休息",
-                 "eat": "吃点心", "play": "游戏开始", "shy": "害羞啦", "angry": "哼哼",
-                 "wink": "秘密", "surprise": "竟然", "joy": "太棒啦", "nod": "没问题",
-                 "tilt": "看不清", "blink": "等一下", "talk": "好呀。"}
+        pairs = {
+            "highfive": "来碰个拳再击掌",
+            "wave": "挥挥手",
+            "hug": "我会给你一个拥抱",
+            "heart": "送花",
+            "dance": "跳个舞",
+            "stretch": "伸个懒腰",
+            "nap": "早点休息",
+            "eat": "吃点心",
+            "play": "游戏开始",
+            "shy": "害羞啦",
+            "angry": "哼哼",
+            "wink": "秘密",
+            "surprise": "竟然",
+            "joy": "太棒啦",
+            "nod": "没问题",
+            "tilt": "看不清",
+            "blink": "等一下",
+            "talk": "好呀。",
+        }
         pose = voice.Pose()
         for name, phrase in pairs.items():
             pose.reset()
@@ -103,29 +123,34 @@ class SpeechTests(unittest.TestCase):
 
     def test_near_end_only_on_new_voice_after_quiet(self):
         gate = voice.NearEnd()
-        self.assertFalse(gate.sample(.08, False, 0.0))
-        self.assertFalse(any(gate.sample(.08, True, i/10) for i in range(1, 18)))
+        self.assertFalse(gate.sample(0.08, False, 0.0))
+        self.assertFalse(any(gate.sample(0.08, True, i / 10) for i in range(1, 18)))
         for i in range(18, 23):
-            self.assertFalse(gate.sample(.004, True, i/10))
-        self.assertFalse(gate.sample(.08, True, 2.3))
-        self.assertTrue(gate.sample(.08, True, 2.4))
-        self.assertFalse(any(gate.sample(.08, True, i/10) for i in range(25, 70)))
+            self.assertFalse(gate.sample(0.004, True, i / 10))
+        self.assertFalse(gate.sample(0.08, True, 2.3))
+        self.assertTrue(gate.sample(0.08, True, 2.4))
+        self.assertFalse(any(gate.sample(0.08, True, i / 10) for i in range(25, 70)))
         for i in range(70, 74):
-            self.assertFalse(gate.sample(.003, True, i/10))
-        self.assertFalse(gate.sample(.08, True, 7.4))
-        self.assertTrue(gate.sample(.08, True, 7.5))
+            self.assertFalse(gate.sample(0.003, True, i / 10))
+        self.assertFalse(gate.sample(0.08, True, 7.4))
+        self.assertTrue(gate.sample(0.08, True, 7.5))
 
     def test_invalid_action_has_no_side_effects(self):
         with patch.object(voice, "synthesize") as speak, patch.object(voice, "talk") as chat:
-            for data in ([], {}, {"mode": "talk", "skin": 4, "text": "禁止"},
-                         {"mode": "say", "skin": 4, "text": "(替换声音)你好"},
-                         {"mode": "talk", "skin": True, "video_fd": 3},
-                         {"mode": "talk", "skin": 6, "video_fd": 4},
-                         {"mode": "talk", "skin": 5}, {"mode": "talk", "skin": 4, "video_fd": 0},
-                         {"mode": "talk", "skin": 4, "video_fd": True},
-                         {"mode": "talk", "skin": 1, "video": True},
-                         {"mode": "say", "skin": 3, "text": "哇" * 41},
-                         {"mode": "say", "skin": 5, "text": "记录\n回传"}):
+            for data in (
+                [],
+                {},
+                {"mode": "talk", "skin": 4, "text": "禁止"},
+                {"mode": "say", "skin": 4, "text": "(替换声音)你好"},
+                {"mode": "talk", "skin": True, "video_fd": 3},
+                {"mode": "talk", "skin": 6, "video_fd": 4},
+                {"mode": "talk", "skin": 5},
+                {"mode": "talk", "skin": 4, "video_fd": 0},
+                {"mode": "talk", "skin": 4, "video_fd": True},
+                {"mode": "talk", "skin": 1, "video": True},
+                {"mode": "say", "skin": 3, "text": "哇" * 41},
+                {"mode": "say", "skin": 5, "text": "记录\n回传"},
+            ):
                 with self.assertRaises(ValueError):
                     voice.run(data)
             speak.assert_not_called()
@@ -135,10 +160,13 @@ class SpeechTests(unittest.TestCase):
     def test_all_roles_say_without_mic(self):
         text = "今天一起打个盹吧！"
         prompts = set()
-        with patch.object(voice, "read_key", return_value="fake-map-key"), \
-                patch.object(voice.http.client, "HTTPSConnection") as client, \
-                patch.object(voice, "open_duplex") as mic, \
-                patch.object(voice, "status") as status, patch.object(voice, "play_only") as play:
+        with (
+            patch.object(voice, "read_key", return_value="fake-map-key"),
+            patch.object(voice.http.client, "HTTPSConnection") as client,
+            patch.object(voice, "open_duplex") as mic,
+            patch.object(voice, "status") as status,
+            patch.object(voice, "play_only") as play,
+        ):
             conn = client.return_value
             for skin in range(6):
                 conn.getresponse.return_value = SSE()
@@ -156,21 +184,36 @@ class SpeechTests(unittest.TestCase):
                 play.assert_called_with(16000, b"\x14\x00\x00\x00" * 6000)
                 self.assertTrue(conn.getresponse.return_value.closed)
             mic.assert_not_called()
-            self.assertEqual([call.args for call in self.acquire.call_args_list], [("speaker",)] * 6)
-            self.assertEqual([call.args for call in self.release.call_args_list], [(self.acquire.return_value,)] * 6)
+            self.assertEqual(
+                [call.args for call in self.acquire.call_args_list], [("speaker",)] * 6
+            )
+            self.assertEqual(
+                [call.args for call in self.release.call_args_list],
+                [(self.acquire.return_value,)] * 6,
+            )
             self.assertEqual(len(prompts), 6)
-            self.assertEqual([call.args[0] for call in status.call_args_list], ["connecting", "speaking", "done"] * 6)
+            self.assertEqual(
+                [call.args[0] for call in status.call_args_list],
+                ["connecting", "speaking", "done"] * 6,
+            )
             self.assertEqual(conn.close.call_count, 6)
 
     def test_no_invalid_audio_or_redirection(self):
-        for raw in (SSE(done=False), SSE(status=302), SSE(status=403), SSE(b"oops"),
-                    SSE(wave_data(rate=8000)), SSE(wave_data(frames=240000)),
-                    SSE(b"x" * (voice.MAX_AUDIO + 1))):
+        for raw in (
+            SSE(done=False),
+            SSE(status=302),
+            SSE(status=403),
+            SSE(b"oops"),
+            SSE(wave_data(rate=8000)),
+            SSE(wave_data(frames=240000)),
+            SSE(b"x" * (voice.MAX_AUDIO + 1)),
+        ):
             with self.assertRaises((ValueError, wave.Error, EOFError)):
                 voice.read_speech(raw)
 
     def test_playback_stream_only_closes_after_failure(self):
         import ctypes
+
         with patch.object(ctypes, "CDLL") as lib:
             alsa = lib.return_value
             alsa.snd_pcm_open.return_value = 0
@@ -229,16 +272,32 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
     def socket(self, events):
         socket = FakeWS(events)
         self.connect = Mock(return_value=socket)
-        self.enterContext(patch.dict(sys.modules, {"websockets": SimpleNamespace(connect=self.connect),
-                                                   "websockets.exceptions": SimpleNamespace(WebSocketException=ConnectionError)}))
+        self.enterContext(
+            patch.dict(
+                sys.modules,
+                {
+                    "websockets": SimpleNamespace(connect=self.connect),
+                    "websockets.exceptions": SimpleNamespace(WebSocketException=ConnectionError),
+                },
+            )
+        )
         return socket
 
     async def test_no_context_or_tools_distinct_voices(self):
         refs = set()
         for skin in range(6):
             payload = voice.init_packet(skin, wave_data())["payload"]
-            self.assertEqual(set(payload), {"config", "system_prompt", "ref_audio_base64", "tts_ref_audio_base64",
-                                           "use_tts", "max_slice_nums"})
+            self.assertEqual(
+                set(payload),
+                {
+                    "config",
+                    "system_prompt",
+                    "ref_audio_base64",
+                    "tts_ref_audio_base64",
+                    "use_tts",
+                    "max_slice_nums",
+                },
+            )
             self.assertEqual(payload["config"]["ls_decision_mode"], "binary")
             self.assertEqual(payload["tts_ref_audio_base64"], payload["ref_audio_base64"])
             self.assertNotIn("不看画面", payload["system_prompt"])
@@ -249,7 +308,10 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(refs), 6)
 
     async def test_rejected_handshake_never_opens_hardware(self):
-        for events in ([{"type": "session.created"}], [{"type": "session.queue_done"}, {"type": "error"}]):
+        for events in (
+            [{"type": "session.created"}],
+            [{"type": "session.queue_done"}, {"type": "error"}],
+        ):
             self.socket(events)
             self.frames.put_nowait(jpeg())
             with self.assertRaises(voice.ServiceError):
@@ -259,25 +321,28 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_text_deltas_choose_one_pose_each_turn_without_transcript(self):
         events = self.connected + [
-            {"type":"response.output.delta", "kind":"listen", "transcript":"我生气了"},
-            {"type":"response.output.delta", "kind":"text", "text":"来给你个拥"},
-            {"type":"response.output.delta", "kind":"text", "delta":"抱，然后去跳舞吧"},
-            {"type":"response.output.delta", "kind":"text", "text":"快来击掌"},
-            {"type":"response.output.delta", "kind":"listen"},
-            {"type":"response.output_text.delta", "delta":"再给你挥挥手"},
-            {"type":"response.done"},
-            {"type":"response.output.delta", "kind":"text", "data":"陪你呀"},
-            {"type":"response.output.delta", "kind":"listen"},
-            {"type":"session.closed", "reason":"client_closed"}]
+            {"type": "response.output.delta", "kind": "listen", "transcript": "我生气了"},
+            {"type": "response.output.delta", "kind": "text", "text": "来给你个拥"},
+            {"type": "response.output.delta", "kind": "text", "delta": "抱，然后去跳舞吧"},
+            {"type": "response.output.delta", "kind": "text", "text": "快来击掌"},
+            {"type": "response.output.delta", "kind": "listen"},
+            {"type": "response.output_text.delta", "delta": "再给你挥挥手"},
+            {"type": "response.done"},
+            {"type": "response.output.delta", "kind": "text", "data": "陪你呀"},
+            {"type": "response.output.delta", "kind": "listen"},
+            {"type": "session.closed", "reason": "client_closed"},
+        ]
         socket = self.socket(events)
         self.audio.read.side_effect = asyncio.Event().wait
         await voice.talk(4, self.states.append, self.frames.get, device=self.device)
         self.assertEqual(self.states, ["listening", "pose:hug", "pose:wave", "pose:talk"])
-        self.assertEqual([packet["type"] for packet in socket.sent], ["session.init", "session.close"])
+        self.assertEqual(
+            [packet["type"] for packet in socket.sent], ["session.init", "session.close"]
+        )
         self.audio.close.assert_called_once()
 
     async def test_retry_only_opens_one_session_and_mic(self):
-        ws = self.socket(self.connected + [{"type":"session.closed"}])
+        ws = self.socket(self.connected + [{"type": "session.closed"}])
         self.connect.side_effect = [ConnectionRefusedError(), ws]
         self.audio.read.side_effect = asyncio.Event().wait
         with patch.object(asyncio, "sleep", new_callable=AsyncMock) as delay:
@@ -289,11 +354,14 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([packet["type"] for packet in ws.sent], ["session.init", "session.close"])
 
     async def test_service_timeout_not_reported_as_local_end(self):
-        for reason, error in (("timeout", voice.SessionTimeout), ("worker_removed", voice.ServiceError),
-                              ("input_mode_error", voice.ServiceError)):
+        for reason, error in (
+            ("timeout", voice.SessionTimeout),
+            ("worker_removed", voice.ServiceError),
+            ("input_mode_error", voice.ServiceError),
+        ):
             self.audio.reset_mock()
             self.frames.put_nowait(jpeg())
-            self.socket(self.connected + [{"type":"session.closed", "reason":reason}])
+            self.socket(self.connected + [{"type": "session.closed", "reason": reason}])
             self.audio.read.side_effect = asyncio.Event().wait
             with self.assertRaises(error) as failure:
                 await voice.talk(5, self.states.append, self.frames.get, device=self.device)
@@ -304,7 +372,9 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
         for seconds in (0, 300.1):
             self.socket(self.connected)
             with self.assertRaises(ValueError):
-                await voice.talk(5, self.states.append, self.frames.get, device=self.device, seconds=seconds)
+                await voice.talk(
+                    5, self.states.append, self.frames.get, device=self.device, seconds=seconds
+                )
             self.device.assert_not_called()
             self.connect.assert_not_called()
 
@@ -312,13 +382,18 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
         async def chunk():
             await asyncio.sleep(0)
             return b"\x00\x01" * 1600
+
         self.audio.read.side_effect = chunk
-        enc = base64.b64encode(struct.pack("<ff", .5, 2)).decode()
-        socket = self.socket(self.connected + [
-            {"type": "response.output.delta", "kind": "audio", "audio_base64": enc},
-            {"type": "response.output.delta", "kind": "listen", "transcript": "应丢弃"},
-            {"type": "session.closed"}])
-        await asyncio.sleep(.025)  # Windows may round adjacent monotonic stamps.
+        enc = base64.b64encode(struct.pack("<ff", 0.5, 2)).decode()
+        socket = self.socket(
+            self.connected
+            + [
+                {"type": "response.output.delta", "kind": "audio", "audio_base64": enc},
+                {"type": "response.output.delta", "kind": "listen", "transcript": "应丢弃"},
+                {"type": "session.closed"},
+            ]
+        )
+        await asyncio.sleep(0.025)  # Windows may round adjacent monotonic stamps.
         latest = jpeg(color="red")
         self.frames.put_nowait(latest)
         await voice.talk(4, self.states.append, self.frames.get, device=self.device)
@@ -339,15 +414,17 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
     async def test_timeout_stops_devices_and_sends_close(self):
         self.audio.read.side_effect = asyncio.Event().wait
         socket = self.socket(self.connected)
-        await voice.talk(5, self.states.append, self.frames.get, device=self.device, seconds=.02)
+        await voice.talk(5, self.states.append, self.frames.get, device=self.device, seconds=0.02)
         self.assertEqual(self.states, ["listening"])
         self.audio.close.assert_called_once()
         self.assertEqual(socket.sent[-1], {"type": "session.close"})
 
     async def test_tool_or_malformed_output_aborts_without_playback(self):
         nan = base64.b64encode(struct.pack("<f", float("nan"))).decode()
-        for bad in ({"type": "response.tool_call.done"},
-                    {"type": "response.output_audio.delta", "audio": nan}):
+        for bad in (
+            {"type": "response.tool_call.done"},
+            {"type": "response.output_audio.delta", "audio": nan},
+        ):
             self.audio.reset_mock()
             self.audio.read.side_effect = asyncio.Event().wait
             self.socket(self.connected + [bad])
@@ -373,9 +450,11 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_lost_video_cancels_microphone_and_closes_session(self):
         ws = self.socket(self.connected)
+
         def disconnect():
             self.frames.put_nowait(b"")
             return self.audio
+
         self.audio.read.side_effect = asyncio.Event().wait
         with self.assertRaises(voice.CameraError):
             await voice.talk(3, self.states.append, self.frames.get, device=disconnect)
@@ -390,6 +469,7 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
             self.audio.silence.side_effect = cut.set
             self.frames.put_nowait(jpeg())
             n = 0
+
             async def read():
                 nonlocal n
                 await playing.wait()
@@ -403,22 +483,36 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
                     self.frames.put_nowait(b"I")
                     await cut.wait()
                 return struct.pack("<h", 1800) * 1600
+
             self.audio.read.side_effect = read
+
             async def write(_):
                 playing.set()
                 await cut.wait()
+
             self.audio.write.side_effect = write
             ws = self.socket([])
-            audio = {"type": "response.output.delta", "kind": "audio",
-                     "audio": base64.b64encode(struct.pack("<f", .2)).decode()}
-            events = self.connected + [audio, audio, {"type": "response.output.delta", "kind": "listen"},
-                                       {"type": "session.closed"}]
+            audio = {
+                "type": "response.output.delta",
+                "kind": "audio",
+                "audio": base64.b64encode(struct.pack("<f", 0.2)).decode(),
+            }
+            events = self.connected + [
+                audio,
+                audio,
+                {"type": "response.output.delta", "kind": "listen"},
+                {"type": "session.closed"},
+            ]
+
             async def recv():
                 if len(events) == 2:
                     await ws.uploaded.wait()
                 return json.dumps(events.pop(0))
+
             ws.recv = recv
-            await asyncio.wait_for(voice.talk(3, self.states.append, self.frames.get, device=self.device), 2)
+            await asyncio.wait_for(
+                voice.talk(3, self.states.append, self.frames.get, device=self.device), 2
+            )
             self.assertTrue(ws.sent[1]["input"]["force_listen"])
             self.assertTrue(any(base64.b64decode(ws.sent[1]["input"]["audio"])))
             self.assertEqual(self.states.count("interrupted"), 1)
@@ -426,12 +520,14 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
             self.audio.silence.assert_called_once()
             self.audio.close.assert_called_once()
 
-    @unittest.skipUnless(hasattr(unix, "SOCK_SEQPACKET") and hasattr(unix, "AF_UNIX"), "Unix socket pair")
+    @unittest.skipUnless(
+        hasattr(unix, "SOCK_SEQPACKET") and hasattr(unix, "AF_UNIX"), "Unix socket pair"
+    )
     async def test_local_packet_socket(self):
         left, right = unix.socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET)
         with left, right:
             left.send(jpeg())
-            self.socket(self.connected + [{"type":"session.closed"}])
+            self.socket(self.connected + [{"type": "session.closed"}])
             self.audio.read.side_effect = asyncio.Event().wait
             await voice.from_socket(3, self.states.append, right, device=self.device)
             self.audio.close.assert_called_once()
@@ -439,6 +535,7 @@ class TalkTests(unittest.IsolatedAsyncioTestCase):
 
 def jpeg(size=(640, 480), color="blue"):
     from PIL import Image
+
     stream = BytesIO()
     Image.new("RGB", size, color).save(stream, format="JPEG")
     return b"J" + struct.pack("!d", time.monotonic()) + stream.getvalue()

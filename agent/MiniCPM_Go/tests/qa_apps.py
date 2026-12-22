@@ -5,6 +5,7 @@
 --desk DIR       Staging desk (tools/activate.py + tests/device.py). Optional.
 No screenshots, MAP calls, mic, app installation, file opening, or recording.
 """
+
 import argparse
 import ctypes as C
 import json
@@ -23,7 +24,8 @@ DESKTOP = Path("/maixapp/apps/pinea_desk")
 REQUEST = Path("/var/lib/minicpm-go/desktop.request")
 RESULT = Path("/run/minicpm-go-screen49/result")
 # Reviewed initial screens only. New IDs cannot silently enter a live run.
-PAGES = frozenset("""
+PAGES = frozenset(
+    """
 settings photos imu_ahrs benchmark mono_depth_estimation human_pose human_pose_classifier
 yolo11_seg yolo_obb ocr hand_landmarks face_landmarks face_emotion gesture_classifier
 scan_qrcode tracker_counter yoloworld self_learn_tracker self_learn_classifier camera
@@ -32,29 +34,54 @@ face_tracking http_file_browser image_generation local_chat local_vlm maixhub ma
 map_omni_cam2 map_vision_cam2 map_voxcpm_cam2 modelbest_update mouse picoclaw rtmp_live
 rtsp_stream speech thermal_camera thermal160_camera thermal256_camera thermal256_night_vision
 tof_camera usb_hand_ctrl usb_pose_mario webrtc_stream
-""".split())
-MODELS = frozenset("""image_generation local_chat local_vlm map_ocr_cam2 map_omni_cam2
-map_vision_cam2 map_voxcpm_cam2 speech""".split())
+""".split()
+)
+MODELS = frozenset(
+    """image_generation local_chat local_vlm map_ocr_cam2 map_omni_cam2
+map_vision_cam2 map_voxcpm_cam2 speech""".split()
+)
 # Never touch the controls that enable devices, USB output, upload, networking,
 # test loads or capture. Some preview headers change 暂停 to 继续预览.
-PREVIEWS = frozenset("""
+PREVIEWS = frozenset(
+    """
 imu_ahrs mono_depth_estimation human_pose human_pose_classifier yolo11_seg yolo_obb
 ocr hand_landmarks face_landmarks face_emotion gesture_classifier tracker_counter
 yoloworld self_learn_tracker self_learn_classifier camera classifier detector find_blobs
 line_tracking face_recognizer face_tracking thermal_camera thermal160_camera
 thermal256_camera thermal256_night_vision tof_camera usb_hand_ctrl usb_pose_mario
-""".split())
-PAIRS = {"暂停": ("继续", "继续预览", "继续检测", "继续识别", "继续显示"),
-         "暂停预览": ("继续预览", "继续"), "暂停显示": ("继续显示", "继续"),
-         "暂停检测": ("继续检测", "继续"), "暂停识别": ("继续识别", "继续"),
-         "定格": ("恢复",)}
+""".split()
+)
+PAIRS = {
+    "暂停": ("继续", "继续预览", "继续检测", "继续识别", "继续显示"),
+    "暂停预览": ("继续预览", "继续"),
+    "暂停显示": ("继续显示", "继续"),
+    "暂停检测": ("继续检测", "继续"),
+    "暂停识别": ("继续识别", "继续"),
+    "定格": ("恢复",),
+}
 ACTIONS = set(PAIRS) | {b for pair in PAIRS.values() for b in pair} | {"选择模式"}
-DETAILS = {"settings":"显示","app_store":"已安装","picoclaw":"常用问题","modelbest_update":"版本记录"}
-SAMPLES = {"thermal_camera","thermal160_camera","thermal256_camera","thermal256_night_vision","tof_camera"}
-STREAM = {"rtmp_live","rtsp_stream","webrtc_stream"}
-LOCAL = {"mouse":{"慢速","标准","快速"},"photos":{"最新优先","最早优先"},
-         "http_file_browser":{"交换目录","全部录像","全部照片"},"scan_qrcode":{"条形码","二维码","TAG36H11"},
-         "desktop_monitor":{"切换设备","返回本机"},"maixhub":{"上一页","下一页"}}
+DETAILS = {
+    "settings": "显示",
+    "app_store": "已安装",
+    "picoclaw": "常用问题",
+    "modelbest_update": "版本记录",
+}
+SAMPLES = {
+    "thermal_camera",
+    "thermal160_camera",
+    "thermal256_camera",
+    "thermal256_night_vision",
+    "tof_camera",
+}
+STREAM = {"rtmp_live", "rtsp_stream", "webrtc_stream"}
+LOCAL = {
+    "mouse": {"慢速", "标准", "快速"},
+    "photos": {"最新优先", "最早优先"},
+    "http_file_browser": {"交换目录", "全部录像", "全部照片"},
+    "scan_qrcode": {"条形码", "二维码", "TAG36H11"},
+    "desktop_monitor": {"切换设备", "返回本机"},
+    "maixhub": {"上一页", "下一页"},
+}
 RENAME_NOREPLACE = 1
 
 
@@ -76,12 +103,16 @@ def validate(obs, name):
     buttons = obs.get("buttons")
     check(type(buttons) is list and all(type(s) is str for s in buttons), "bad-controls")
     check(obs.get("image") in (None, "full", "masked"), "bad-image-policy")
-    allowed=ACTIONS.copy()
-    if name in DETAILS:allowed.add(DETAILS[name])
-    if name in SAMPLES:allowed.add("查看模拟样图")
-    if name=="benchmark":allowed.update(("CV","NPU"))
-    if name in STREAM:allowed.add("切换视频尺寸")
-    allowed.update(LOCAL.get(name,()))
+    allowed = ACTIONS.copy()
+    if name in DETAILS:
+        allowed.add(DETAILS[name])
+    if name in SAMPLES:
+        allowed.add("查看模拟样图")
+    if name == "benchmark":
+        allowed.update(("CV", "NPU"))
+    if name in STREAM:
+        allowed.add("切换视频尺寸")
+    allowed.update(LOCAL.get(name, ()))
     return set(buttons) & allowed
 
 
@@ -101,9 +132,13 @@ def isolated(names, desk):
     import pinea_runtime as rt
     import operator51
     import session
+
     check(Path(rt.__file__).resolve().parent == (SDK / "sdk").resolve(), "wrong-sdk")
     rt.ROOT = SDK.resolve(strict=True)
-    check(PAGES == session.SDK_PAGES == {p.parent.name for p in rt.ROOT.glob("*/libapp.so")}, "sdk-list")
+    check(
+        PAGES == session.SDK_PAGES == {p.parent.name for p in rt.ROOT.glob("*/libapp.so")},
+        "sdk-list",
+    )
     counts = {"masked": 0, "full": 0, "blocked": 0}
     for name in names:
         started = time.monotonic()
@@ -118,8 +153,9 @@ def isolated(names, desk):
             elif name in MODELS:
                 page.event(5, data=b"ready\nlocal\n")
             tag = secrets.token_hex(8)
-            live = operator51.Live(dict(app=name, owner=tag, tag=tag, start=started,
-                                        rev=0, op="open", node=""), None)
+            live = operator51.Live(
+                dict(app=name, owner=tag, tag=tag, start=started, rev=0, op="open", node=""), None
+            )
             live.attach(page)
             frame = page.frame()
             check(len(frame) == 640 * 480 * 3 and page.labels and not page.errors, "frame")
@@ -131,7 +167,11 @@ def isolated(names, desk):
             if policy != "blocked":
                 # Offscreen test only. Never request pixels from a real session.
                 pixels = live.pixels() if policy == "masked" else page.frame()
-                check(isinstance(pixels, (bytes, bytearray, memoryview)) and len(pixels) == len(frame), "rgb")
+                check(
+                    isinstance(pixels, (bytes, bytearray, memoryview))
+                    and len(pixels) == len(frame),
+                    "rgb",
+                )
                 check(len(set(bytes(pixels[::251]))) > 1, "empty-mask")
                 if policy == "full":
                     check(pixels == frame, "full-mismatch")
@@ -139,8 +179,13 @@ def isolated(names, desk):
             del frame
             check(not page.errors and not page.result, "sdk-error")
         check(not page.handle, "page-still-open")
-        emit(stage="ok", app=name, ms=round(1000*(time.monotonic()-started)),
-             controls=sorted(buttons), policy=policy)
+        emit(
+            stage="ok",
+            app=name,
+            ms=round(1000 * (time.monotonic() - started)),
+            controls=sorted(buttons),
+            policy=policy,
+        )
     emit(isolated=True, passed=len(names), images=counts)
 
 
@@ -158,7 +203,10 @@ def publish(msg, account):
             os.fchown(fd.fileno(), account.pw_uid, account.pw_gid)
             os.fchmod(fd.fileno(), 0o600)
             ino = os.fstat(fd.fileno())
-            check(rename(-100, bytes(tmp), -100, bytes(REQUEST), RENAME_NOREPLACE) == 0, "request-conflict")
+            check(
+                rename(-100, bytes(tmp), -100, bytes(REQUEST), RENAME_NOREPLACE) == 0,
+                "request-conflict",
+            )
             return ino
         finally:
             if tmp.exists() and os.path.samestat(os.fstat(fd.fileno()), tmp.lstat()):
@@ -172,8 +220,13 @@ class Foreground:
         self.pid = str(self.token[0]) + " "
         self.account = pwd.getpwnam("minicpm-go")
         info = REQUEST.parent.lstat()
-        check(stat.S_ISDIR(info.st_mode) and info.st_uid == self.account.pw_uid and
-              self.account.pw_uid != 0 and not info.st_mode & 0o022, "ipc-directory")
+        check(
+            stat.S_ISDIR(info.st_mode)
+            and info.st_uid == self.account.pw_uid
+            and self.account.pw_uid != 0
+            and not info.st_mode & 0o022,
+            "ipc-directory",
+        )
         self.owner = self.name = ""
         self.rev = self.calls = 0
         self.before = device.lamp()
@@ -184,13 +237,26 @@ class Foreground:
     def poll(self):
         # No grabbing, injection or reading of coordinates. Abort even on a
         # short tap whose press and release both fell between polling ticks.
-        check(not select.select([self.touch], [], [], 0)[0] and
-              not self.device.pressed(self.touch.fileno()), "physical-interaction")
+        check(
+            not select.select([self.touch], [], [], 0)[0]
+            and not self.device.pressed(self.touch.fileno()),
+            "physical-interaction",
+        )
         state = self.device.state()
         check(state.startswith(self.pid), "owner-changed")
-        value = state[len(self.pid):]
-        check(value in {"home", "returning", "loading " + self.name, "active " + self.name,
-                        "surface " + self.name, "system " + self.name}, "foreground-changed")
+        value = state[len(self.pid) :]
+        check(
+            value
+            in {
+                "home",
+                "returning",
+                "loading " + self.name,
+                "active " + self.name,
+                "surface " + self.name,
+                "system " + self.name,
+            },
+            "foreground-changed",
+        )
         return value
 
     def home_ready(self):
@@ -202,11 +268,11 @@ class Foreground:
         end = time.monotonic() + 5
         while time.monotonic() < end:
             if self.poll() == "home":
-                time.sleep(.28)
+                time.sleep(0.28)
                 if self.poll() == "home":
                     self.owner, self.rev = "", 0
                     return
-            time.sleep(.06)
+            time.sleep(0.06)
         raise Stop("home-timeout")
 
     def act(self, event, node="", *, retry=True):
@@ -221,21 +287,29 @@ class Foreground:
         if event == "tap":
             check(node in self.buttons, "control-unavailable")
         start = time.monotonic()
-        msg = dict(owner=self.owner, tag=tag, rev=self.rev, app=self.name, node=node, op=event, start=start)
+        msg = dict(
+            owner=self.owner, tag=tag, rev=self.rev, app=self.name, node=node, op=event, start=start
+        )
         identity = publish(msg, self.account)
         self.calls += 1
         reply = None
         try:
             while time.monotonic() - start < 12:
-                time.sleep(.045)
+                time.sleep(0.045)
                 self.poll()
                 check(os.path.samestat(identity, REQUEST.lstat()), "request-replaced")
                 try:
                     info = RESULT.lstat()
                 except FileNotFoundError:
                     continue
-                check(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and info.st_nlink == 1 and
-                      info.st_size <= 16384 and not info.st_mode & 0o022, "bad-reply")
+                check(
+                    stat.S_ISREG(info.st_mode)
+                    and info.st_uid == 0
+                    and info.st_nlink == 1
+                    and info.st_size <= 16384
+                    and not info.st_mode & 0o022,
+                    "bad-reply",
+                )
                 candidate = json.loads(RESULT.read_bytes())
                 if candidate.get("tag") == tag:
                     reply = candidate
@@ -252,8 +326,11 @@ class Foreground:
             check(event != "back" or fresh.get("title") == "选择模式", "changed-dialog")
             return self.act(event, node, retry=False)
         if status != "done":
-            raise Stop(status if isinstance(status, str) and re.fullmatch(r"stop:[a-z-]{1,32}", status)
-                       else "unexpected-status")
+            raise Stop(
+                status
+                if isinstance(status, str) and re.fullmatch(r"stop:[a-z-]{1,32}", status)
+                else "unexpected-status"
+            )
         facts = reply["facts"]
         if event == "home":
             check(facts == ["home"], "home-rejected")
@@ -273,69 +350,75 @@ class Foreground:
         emit(stage="start", app=name, isolated=False)
         started = time.monotonic()
         self.act("open")
-        opened_ms = round(1000*(time.monotonic()-started))
-        delay = time.monotonic() + .75
+        opened_ms = round(1000 * (time.monotonic() - started))
+        delay = time.monotonic() + 0.75
         while time.monotonic() < delay:
             self.poll()
-            time.sleep(.055)
+            time.sleep(0.055)
         obs = self.act("inspect")
         actions = []
         if name in SAMPLES and "查看模拟样图" in self.buttons:
-            self.act("tap","查看模拟样图")
+            self.act("tap", "查看模拟样图")
             actions.append("查看模拟样图")
-            time.sleep(.45)
-            obs=self.act("inspect")
+            time.sleep(0.45)
+            obs = self.act("inspect")
         if name in PREVIEWS:
             for _ in range(4):
                 if set(PAIRS) & self.buttons:
                     break
-                time.sleep(.24)
+                time.sleep(0.24)
                 obs = self.act("inspect")
         policy = obs.get("image") or "blocked"
         first = next((a for a in PAIRS if a in self.buttons), None)
         if name in STREAM:
-            original=obs.get("resolution")
-            check(original and self.buttons=={"切换视频尺寸"},"missing-size")
-            sizes={original}
+            original = obs.get("resolution")
+            check(original and self.buttons == {"切换视频尺寸"}, "missing-size")
+            sizes = {original}
             for _ in range(4):
-                nxt=self.act("tap","切换视频尺寸").get("resolution")
+                nxt = self.act("tap", "切换视频尺寸").get("resolution")
                 actions.append("切换视频尺寸")
-                if nxt==original:break
-                check(nxt and nxt not in sizes,"size-selection")
+                if nxt == original:
+                    break
+                check(nxt and nxt not in sizes, "size-selection")
                 sizes.add(nxt)
-            check(nxt==original and len(sizes)>=3,"size-restore")
-        elif name in ("scan_qrcode","http_file_browser"):
-            current=obs.get("selected",[])
-            check(len(current)==1 and current[0] in self.buttons,"missing-selection")
-            new=next(x for x in sorted(self.buttons) if x!=current[0])
-            check(self.act("tap",new).get("selected")==[new],"selection")
-            check(self.act("tap",current[0]).get("selected")==current,"selection-restore")
-            actions.extend([new,current[0]])
-        elif name in ("mouse","photos"):
-            check(len(self.buttons)==1,"unexpected-switch")
-            old=self.buttons.copy()
-            for _ in range(3 if name=="mouse" else 2):
-                label,=self.buttons
-                self.act("tap",label)
+            check(nxt == original and len(sizes) >= 3, "size-restore")
+        elif name in ("scan_qrcode", "http_file_browser"):
+            current = obs.get("selected", [])
+            check(len(current) == 1 and current[0] in self.buttons, "missing-selection")
+            new = next(x for x in sorted(self.buttons) if x != current[0])
+            check(self.act("tap", new).get("selected") == [new], "selection")
+            check(self.act("tap", current[0]).get("selected") == current, "selection-restore")
+            actions.extend([new, current[0]])
+        elif name in ("mouse", "photos"):
+            check(len(self.buttons) == 1, "unexpected-switch")
+            old = self.buttons.copy()
+            for _ in range(3 if name == "mouse" else 2):
+                (label,) = self.buttons
+                self.act("tap", label)
                 actions.append(label)
-            check(self.buttons==old and len(set(actions))==len(actions),"switch-restore")
-        elif name in ("maixhub","desktop_monitor"):
-            forward,inverse=("下一页","上一页") if name=="maixhub" else ("切换设备","返回本机")
-            self.act("tap",forward)
-            self.act("tap",inverse)
-            check(forward in self.buttons,"menu-restore")
-            actions.extend([forward,inverse])
+            check(self.buttons == old and len(set(actions)) == len(actions), "switch-restore")
+        elif name in ("maixhub", "desktop_monitor"):
+            forward, inverse = (
+                ("下一页", "上一页") if name == "maixhub" else ("切换设备", "返回本机")
+            )
+            self.act("tap", forward)
+            self.act("tap", inverse)
+            check(forward in self.buttons, "menu-restore")
+            actions.extend([forward, inverse])
         elif name in DETAILS and DETAILS[name] in self.buttons:
-            child=self.act("tap",DETAILS[name])
-            if name=="settings":
-                check(child.get("title")=="显示" and child.get("image")=="masked","settings-child")
+            child = self.act("tap", DETAILS[name])
+            if name == "settings":
+                check(
+                    child.get("title") == "显示" and child.get("image") == "masked",
+                    "settings-child",
+                )
             self.act("back")
-            check(DETAILS[name] in self.buttons,"back-failed")
-            actions.extend([DETAILS[name],"back"])
-        elif name=="benchmark" and obs.get("selected")==["CV"]:
-            check(self.act("tap","NPU").get("selected")==["NPU"],"mode-failed")
-            check(self.act("tap","CV").get("selected")==["CV"],"mode-restore-failed")
-            actions.extend(["NPU","CV"])
+            check(DETAILS[name] in self.buttons, "back-failed")
+            actions.extend([DETAILS[name], "back"])
+        elif name == "benchmark" and obs.get("selected") == ["CV"]:
+            check(self.act("tap", "NPU").get("selected") == ["NPU"], "mode-failed")
+            check(self.act("tap", "CV").get("selected") == ["CV"], "mode-restore-failed")
+            actions.extend(["NPU", "CV"])
         elif first and name in PREVIEWS:
             self.act("tap", first)
             actions.append(first)
@@ -353,8 +436,14 @@ class Foreground:
         self.act("inspect")
         started = time.monotonic()
         self.act("home")
-        emit(stage="ok", app=name, open_ms=opened_ms, home_ms=round(1000*(time.monotonic()-started)),
-             actions=actions, policy=policy)
+        emit(
+            stage="ok",
+            app=name,
+            open_ms=opened_ms,
+            home_ms=round(1000 * (time.monotonic() - started)),
+            actions=actions,
+            policy=policy,
+        )
         return bool(actions)
 
 
@@ -362,6 +451,7 @@ def run_live(names, desk):
     sys.path[:0] = [str(desk / "tools"), str(desk / "tests"), "/maixapp/apps/minicpm_go"]
     from activate import idle
     import device
+
     with device.DEVICE_OPEN() as touch:
         actor = Foreground(desk, touch, idle, device)
         actions = sum(actor.exercise(name) for name in names)
@@ -378,14 +468,19 @@ def main():
     args = p.parse_args()
     check(sys.platform == "linux" and os.geteuid() == 0, "run-as-root-on-board")
     candidates = [*Path(__file__).resolve().parents, Path("/root/pinea-v022-session/desk")]
-    desk = args.desk or next((d for d in candidates if (d / "tools/activate.py").is_file()), candidates[-1])
+    desk = args.desk or next(
+        (d for d in candidates if (d / "tools/activate.py").is_file()), candidates[-1]
+    )
     names = args.apps.split(",") if args.apps else sorted(PAGES)
-    check(len(PAGES) == 51 and names and len(set(names)) == len(names) and set(names) <= PAGES, "unknown-app")
+    check(
+        len(PAGES) == 51 and names and len(set(names)) == len(names) and set(names) <= PAGES,
+        "unknown-app",
+    )
     if args.batch:
         check(re.fullmatch(r"\d{1,2}/\d{1,2}", args.batch), "invalid-batch")
         i, total = map(int, args.batch.split("/"))
         check(1 <= i <= total <= len(names), "bad-batch")
-        names = names[(i-1)*len(names)//total:i*len(names)//total]
+        names = names[(i - 1) * len(names) // total : i * len(names) // total]
     if args.isolated:
         isolated(names, desk)
     else:

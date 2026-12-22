@@ -1,4 +1,5 @@
 """No real device accesses. Feed synthetic Linux reports through the host gate."""
+
 import sys
 import tempfile
 import unittest
@@ -23,10 +24,15 @@ class Device(unittest.TestCase):
     def test_only_verified_mouse_is_opened(self):
         with tempfile.TemporaryDirectory() as folder:
             sysdir = Path(folder)
-            for i, (bus, rel, low) in enumerate([
-                ("0003", "3", 0), ("0005", "1", 0), ("0005", "3", 0x40000000),
-                ("0005", "3", 0), ("0005", "3", 0)
-            ]):
+            for i, (bus, rel, low) in enumerate(
+                [
+                    ("0003", "3", 0),
+                    ("0005", "1", 0),
+                    ("0005", "3", 0x40000000),
+                    ("0005", "3", 0),
+                    ("0005", "3", 0),
+                ]
+            ):
                 node = sysdir / f"event{i}"
                 d = node / "device"
                 (d / "id").mkdir(parents=True)
@@ -35,16 +41,19 @@ class Device(unittest.TestCase):
                 (d / "capabilities/rel").write_text(rel)
                 (d / "capabilities/key").write_text(f"10000 0 0 0 {low:x}")
                 (node / "dev").write_text("13:64")
-            with (patch.object(bt.os, "open", side_effect=[33, 34]) as op,
-                  patch.object(bt.os, "close") as close,
-                  patch.object(bt.os, "O_NOFOLLOW", 0, create=True),
-                  patch.object(bt.os, "O_NONBLOCK", 0, create=True),
-                  patch.object(bt.os, "O_CLOEXEC", 0, create=True),
-                  patch.object(bt.os, "makedev", return_value=3, create=True),
-                  patch.object(bt, "_verify", side_effect=[False, True])):
+            with (
+                patch.object(bt.os, "open", side_effect=[33, 34]) as op,
+                patch.object(bt.os, "close") as close,
+                patch.object(bt.os, "O_NOFOLLOW", 0, create=True),
+                patch.object(bt.os, "O_NONBLOCK", 0, create=True),
+                patch.object(bt.os, "O_CLOEXEC", 0, create=True),
+                patch.object(bt.os, "makedev", return_value=3, create=True),
+                patch.object(bt, "_verify", side_effect=[False, True]),
+            ):
                 self.assertEqual(bt._open_mouse(sysdir, sysdir), 34)
-                self.assertEqual([call.args[0].name for call in op.call_args_list],
-                                 ["event3", "event4"])
+                self.assertEqual(
+                    [call.args[0].name for call in op.call_args_list], ["event3", "event4"]
+                )
                 close.assert_called_once_with(33)
 
     def test_bitsets_and_bus(self):
@@ -61,8 +70,9 @@ class Input(unittest.TestCase):
         self.host = main.Host.__new__(main.Host)
         self.host.touch_wait_fd = 4
         self.host.refresh_pointer = Mock()
-        self.touch = NS(read=Mock(return_value=(2, 3, 0)),
-                        available=Mock(return_value=False), close=Mock())
+        self.touch = NS(
+            read=Mock(return_value=(2, 3, 0)), available=Mock(return_value=False), close=Mock()
+        )
         self.pointer = bt.Pointer(self.host, self.touch)
         self.pointer.fd = 9
         self.host.touch = self.host.pointer = self.pointer
@@ -132,15 +142,18 @@ class Input(unittest.TestCase):
         h.buddy = NS(sensor=NS(sock=18))
         with patch.object(bt.select, "select", return_value=([9], [], [])) as poll:
             h.wait_desktop(85)
-            poll.assert_called_once_with([9, 4, 18], [], [], .085)
+            poll.assert_called_once_with([9, 4, 18], [], [], 0.085)
             h.pressed = (1, 10, 0)
             h.wait_desktop(9)
             self.assertEqual(poll.call_args.args[0], [9, 4])
             self.assertTrue(self.pointer.available(9))
 
     def test_ignored_non_pointer_keys_and_wheel(self):
-        self.pointer._packet(b"".join(bt.REPORT.pack(0, 0, *e) for e in
-                                      [(2, 8, 1), (1, 30, 1), (1, 273, 1), (0, 0, 0)]))
+        self.pointer._packet(
+            b"".join(
+                bt.REPORT.pack(0, 0, *e) for e in [(2, 8, 1), (1, 30, 1), (1, 273, 1), (0, 0, 0)]
+            )
+        )
         self.assertEqual(self.pointer.read(), (2, 3, 0))
         self.host.refresh_pointer.assert_not_called()
 
@@ -149,8 +162,10 @@ class Display(unittest.TestCase):
     def setUp(self):
         h = self.host = main.Host.__new__(main.Host)
         h.ending = False
-        h.image = NS(Format=NS(FMT_RGB888=3, FMT_RGBA8888=4),
-                     from_bytes=lambda w, height, fmt, raw, copy: raw)
+        h.image = NS(
+            Format=NS(FMT_RGB888=3, FMT_RGBA8888=4),
+            from_bytes=lambda w, height, fmt, raw, copy: raw,
+        )
         h.present_fixed = Mock()
         h.pointer = bt.Pointer(h, None)
         h.pointer.visible = True

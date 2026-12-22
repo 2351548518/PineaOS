@@ -1,4 +1,5 @@
 """Boot guards using fake files and mocked system calls only."""
+
 from pathlib import Path
 import sys
 import tempfile
@@ -18,9 +19,11 @@ class BootGuards(unittest.TestCase):
             run.assert_not_called()
 
     def test_modified_dropin_prevents_any_partial_undo(self):
-        with tempfile.TemporaryDirectory() as folder, patch.object(
-            boot_repairs, "SYSTEM", Path(folder).resolve()
-        ), patch.object(boot_repairs, "ctl") as ctl:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(boot_repairs, "SYSTEM", Path(folder).resolve()),
+            patch.object(boot_repairs, "ctl") as ctl,
+        ):
             for name, body in boot_repairs.DROP.items():
                 file = boot_repairs.file(name)
                 file.parent.mkdir()

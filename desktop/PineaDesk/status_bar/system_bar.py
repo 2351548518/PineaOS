@@ -4,6 +4,7 @@ The desktop host calls publish() every half second. Display clients consume
 only expiring integer counters from tmpfs. No job text, screen pixels,
 credentials or action coordinates cross this interface.
 """
+
 from functools import lru_cache
 import json
 import math
@@ -19,9 +20,10 @@ DB = Path("/var/lib/minicpm-go/go.db")
 CG = Path("/sys/fs/cgroup/system.slice")
 PROC = Path("/proc")
 TTL = 3.0
-PERIOD = .2
-LIMITS = dict(voice=180, ai=100, gesture=1, running=99, review=99,
-              queued=99, scheduled=99, pc_wait=99)
+PERIOD = 0.2
+LIMITS = dict(
+    voice=180, ai=100, gesture=1, running=99, review=99, queued=99, scheduled=99, pc_wait=99
+)
 
 
 def _read(path, limit):
@@ -47,8 +49,11 @@ def _record(path, limit=512):
 def _counts(data):
     if not isinstance(data, dict):
         return {}
-    return {key: min(value, LIMITS[key]) for key, value in data.items()
-            if key in LIMITS and type(value) is int and value > 0}
+    return {
+        key: min(value, LIMITS[key])
+        for key, value in data.items()
+        if key in LIMITS and type(value) is int and value > 0
+    }
 
 
 def _member(unit):
@@ -88,7 +93,7 @@ def _gesture(pid):
             return {}
         started = int(born) / os.sysconf("SC_CLK_TCK")
         age = time.clock_gettime(time.CLOCK_BOOTTIME) - started
-        if 0 <= time.time() - report.stat().st_mtime <= age + .03:
+        if 0 <= time.time() - report.stat().st_mtime <= age + 0.03:
             data = _record(report, 16384)
             done = data.get("done")
             if data.get("operator") is True and type(done) is int and 0 <= done < 100:
@@ -114,7 +119,8 @@ def _revision(path, optional=False):
 def _job_rows(path, revision):
     """Cache only state and integer due times, never a connection or cursor."""
     import sqlite3
-    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=.005)
+
+    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.005)
     try:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA query_only=ON")
@@ -128,15 +134,17 @@ def _job_rows(path, revision):
 def _jobs(owner=None):
     """Catch WAL commits on the next tick, with a TTL fallback for coarse mtimes."""
     import sqlite3
+
     try:
         if not stat.S_ISDIR(DB.parent.lstat().st_mode):
             raise OSError("Invalid SQLite directory")
         main = _revision(DB)
-        wal = _revision(Path(str(DB)+"-wal"), optional=True)
+        wal = _revision(Path(str(DB) + "-wal"), optional=True)
         # Linux SQLite adjusts WAL ownership even on a read-only open. That
         # updates ctime, not mtime or contents. Do not invalidate our own read.
-        if wal is not None:wal=wal[:-1]
-        _revision(Path(str(DB)+"-shm"), optional=True)
+        if wal is not None:
+            wal = wal[:-1]
+        _revision(Path(str(DB) + "-shm"), optional=True)
         revision = (owner, main, wal, time.monotonic() // TTL)
         rows = _job_rows(DB, revision)
     except (sqlite3.Error, OSError, ValueError):
@@ -220,8 +228,13 @@ def _label(state):
         return ("ai", f"AI 已操作 {done}" if done else "AI 读屏中")
     if state.get("gesture"):
         return ("gesture", "手势执行中")
-    for key, title in (("running", "任务执行"), ("review", "待确认"),
-                       ("queued", "排队中"), ("pc_wait", "等电脑"), ("scheduled", "已定时")):
+    for key, title in (
+        ("running", "任务执行"),
+        ("review", "待确认"),
+        ("queued", "排队中"),
+        ("pc_wait", "等电脑"),
+        ("scheduled", "已定时"),
+    ):
         if state.get(key):
             return (key, f"{title} · {state[key]}")
     return None
@@ -231,10 +244,14 @@ def _label(state):
 W, H = 112, 20
 LEFT = (264, 131)
 COLORS = {
-    "voice": (255, 101, 115), "ai": (122, 226, 255),
-    "gesture": (191, 162, 255), "running": (70, 237, 187),
-    "review": (255, 195, 90), "queued": (157, 198, 255),
-    "pc_wait": (255, 189, 111), "scheduled": (173, 214, 243),
+    "voice": (255, 101, 115),
+    "ai": (122, 226, 255),
+    "gesture": (191, 162, 255),
+    "running": (70, 237, 187),
+    "review": (255, 195, 90),
+    "queued": (157, 198, 255),
+    "pc_wait": (255, 189, 111),
+    "scheduled": (173, 214, 243),
 }
 
 
@@ -243,6 +260,7 @@ def _spans(label, channels, home):
     """Cache small strips of artwork only, never the foreground underneath."""
     from PIL import Image, ImageDraw
     from desktop_ui import _center
+
     kind, title = label
     accent = COLORS[kind]
     left = LEFT[home]
@@ -251,44 +269,55 @@ def _spans(label, channels, home):
     # A quiet stationary band avoids periodic full-screen invalidation.
     for x in range(640):
         t = abs(x - 320) / 320
-        shade = tuple(round(a + (b - a) * t) for a,b in zip(accent,(87,103,235)))
-        draw.line((x,0,x,1), shade)
-    draw.rounded_rectangle((left,-10,left+W-1,H-1), radius=10, fill="#092636")
+        shade = tuple(round(a + (b - a) * t) for a, b in zip(accent, (87, 103, 235)))
+        draw.line((x, 0, x, 1), shade)
+    draw.rounded_rectangle((left, -10, left + W - 1, H - 1), radius=10, fill="#092636")
     x, y = left + 13, 9
     if kind == "voice":
-        draw.rounded_rectangle((x-2,y-6,x+2,y+1),2,accent)
-        draw.arc((x-5,y-5,x+5,y+4),0,180,accent,1)
-        draw.line((x,y+4,x,y+6),accent)
-        draw.line((x-2,y+6,x+2,y+6),accent)
+        draw.rounded_rectangle((x - 2, y - 6, x + 2, y + 1), 2, accent)
+        draw.arc((x - 5, y - 5, x + 5, y + 4), 0, 180, accent, 1)
+        draw.line((x, y + 4, x, y + 6), accent)
+        draw.line((x - 2, y + 6, x + 2, y + 6), accent)
     elif kind == "ai":
-        draw.polygon([(x,y-6),(x+2,y-2),(x+6,y),(x+2,y+2),
-                      (x,y+6),(x-2,y+2),(x-6,y),(x-2,y-2)],accent)
+        draw.polygon(
+            [
+                (x, y - 6),
+                (x + 2, y - 2),
+                (x + 6, y),
+                (x + 2, y + 2),
+                (x, y + 6),
+                (x - 2, y + 2),
+                (x - 6, y),
+                (x - 2, y - 2),
+            ],
+            accent,
+        )
     elif kind == "review":
-        draw.ellipse((x-5,y-5,x+5,y+5),fill=accent)
-        draw.line((x,y-3,x,y),fill="#092636",width=2)
-        draw.point((x,y+3),fill="#092636")
+        draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=accent)
+        draw.line((x, y - 3, x, y), fill="#092636", width=2)
+        draw.point((x, y + 3), fill="#092636")
     else:
-        draw.arc((x-5,y-5,x+5,y+5),30,330,accent,2)
-        draw.ellipse((x-1,y-1,x+1,y+1),fill=accent)
-    _center(draw,left+64,9,title,13,"#FFFFFF",89)
+        draw.arc((x - 5, y - 5, x + 5, y + 5), 30, 330, accent, 2)
+        draw.ellipse((x - 1, y - 1, x + 1, y + 1), fill=accent)
+    _center(draw, left + 64, 9, title, 13, "#FFFFFF", 89)
     raw = strip.tobytes()
-    spans = [(0,raw[:640*2*channels])]
-    for row in range(2,H):
+    spans = [(0, raw[: 640 * 2 * channels])]
+    for row in range(2, H):
         # Full-width beam on the first two lines, then the rounded capsule.
-        inset = (0,0,0,1,1,2,3,4,5,7)[row-10] if row>=10 else 0
-        begin = (640*row + left + inset) * channels
-        spans.append((begin,raw[begin:begin+(W-2*inset)*channels]))
+        inset = (0, 0, 0, 1, 1, 2, 3, 4, 5, 7)[row - 10] if row >= 10 else 0
+        begin = (640 * row + left + inset) * channels
+        spans.append((begin, raw[begin : begin + (W - 2 * inset) * channels]))
     return tuple(spans)
 
 
 @lru_cache(maxsize=2)
 def _pixels(label):
     pixels = {}
-    for start, span in _spans(label,3,False):
-        for i in range(0,len(span),3):
-            y,x = divmod((start+i)//3,640)
-            r,g,b = span[i:i+3]
-            pixels[x*480+479-y] = 0xff000000 | (r<<16) | (g<<8) | b
+    for start, span in _spans(label, 3, False):
+        for i in range(0, len(span), 3):
+            y, x = divmod((start + i) // 3, 640)
+            r, g, b = span[i : i + 3]
+            pixels[x * 480 + 479 - y] = 0xFF000000 | (r << 16) | (g << 8) | b
     return pixels
 
 
@@ -306,7 +335,7 @@ def _over(data, origin, runs):
 def compose(op, data, bar=None, *, home=False, header=None, pet=None):
     """Composite pet and activity art together, keeping the clean source available."""
     channels = 3 if op == b"R" else 4 if op == b"Q" else 0
-    if not channels or len(data) != channels*640*480:
+    if not channels or len(data) != channels * 640 * 480:
         return data
     capsule = _spans(bar._label, channels, bool(home)) if bar and bar.active else ()
     if capsule or pet is not None:
@@ -318,12 +347,16 @@ def compose(op, data, bar=None, *, home=False, header=None, pet=None):
             pass
         else:
             result = compose_ui(data, header, pet, capsule)
-            if result is not None:return result
+            if result is not None:
+                return result
     if header is not None:
-        if channels != 3 or len(header) != 640*122*3:raise ValueError("Invalid UI header")
-        data = b"".join((header,memoryview(data)[len(header):]))
-    if pet is not None:data = _over(data,*pet)
-    if capsule:data = _over(data,0,capsule)
+        if channels != 3 or len(header) != 640 * 122 * 3:
+            raise ValueError("Invalid UI header")
+        data = b"".join((header, memoryview(data)[len(header) :]))
+    if pet is not None:
+        data = _over(data, *pet)
+    if capsule:
+        data = _over(data, 0, capsule)
     return data
 
 
@@ -333,7 +366,7 @@ class SystemBar:
         self.clock = clock
         self.state = {}
         self._label = None
-        self._after = 0.
+        self._after = 0.0
 
     @property
     def active(self):
@@ -353,7 +386,7 @@ class SystemBar:
         return True
 
     def hit(self, x, y, home=False):
-        return self.active and LEFT[home] <= x < LEFT[home]+W and 0 <= y < H+7
+        return self.active and LEFT[home] <= x < LEFT[home] + W and 0 <= y < H + 7
 
     def paint(self, op, data, home=False):
         return compose(op, data, self, home=home)

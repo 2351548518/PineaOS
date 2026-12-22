@@ -1,12 +1,12 @@
 # PineaSDK 0.16 · 松果 CAM
 
-[共享 Rust 宿主与设置优化](native59/README.md)记录 51 个应用的原生窗口、输入、FreeType 绘制、真板回归与历史恢复验证。
+[共享 Rust 宿主与设置优化](native_host/README.md)记录 51 个应用的原生窗口、输入、FreeType 绘制、真板回归与历史恢复验证。
 
 [共享输入法](../PineaInput/src/ime.rs)提供中文九键、中文全键、英文、数字、符号、光标与候选词。详情见[蓝牙键鼠与跨设备输入](../../services/PineaBluetooth/README.md)。在密码字段设置 `secret`，在命令和其他敏感输入中关闭 `bluetooth_paste`。应用只在编辑器持有焦点时读取 [HID](../PineaInput/src/hid_keys.rs)。
 
-[侧滑返回与应用生命周期](docs/NAVIGATION-22.md)介绍 51 个 Rust 应用如何消费返回事件，以及桌面与 SDK 的配套测试方法。
+[侧滑返回与应用生命周期](docs/back_gesture.md)介绍 51 个 Rust 应用如何消费返回事件，以及桌面与 SDK 的配套测试方法。
 
-[ARM64 绘制和系统性能实测](../../desktop/PineaDesk/docs/PERF-20.md)覆盖本轮 51 个 Rust 应用的发布与 SDK 回归，包含可独立复测的 RGB 逐帧比较。
+[ARM64 绘制和系统性能实测](../../desktop/PineaDesk/docs/system_performance.md)覆盖本轮 51 个 Rust 应用的发布与 SDK 回归，包含可独立复测的 RGB 逐帧比较。
 
 [查看所有应用与验收情况](../../apps/README.md)
 
@@ -20,7 +20,7 @@
 | [PineaUI](../PineaUI/README.md) | 640 × 480 RGB 画布、控件和字体掩码合成 |
 | [PineaInput](../PineaInput/README.md) | 中英文输入、九键检索及硬件按键 |
 | [PineaMedia](../PineaMedia/README.md) | 视觉应用共用的缩放、坐标换算、标注、暂停和轨迹 |
-| [native59/lib.rs](native59/lib.rs) | 接管 ABI 16 窗口句柄、事件分发、输入分类、绘制和空闲等待策略 |
+| [native_host/lib.rs](native_host/lib.rs) | 接管 ABI 16 窗口句柄、事件分发、输入分类、绘制和空闲等待策略 |
 | [app/pinea_runtime.py](app/pinea_runtime.py) | 加载动态库，运行设备及桌面协议循环，管理适配器和兼容路径 |
 | [app/pinea_vision.py](app/pinea_vision.py) | 通过 MaixPy 和厂商原生库使用相机、NPU 和模型 |
 | [app/pinea_hal.py](app/pinea_hal.py) | 按需加载[相机](../../hardware/camera/README.md)、[模型](../../hardware/npu/README.md)、[传感器](../../hardware/sensors/README.md)和设备服务客户端 |
@@ -60,7 +60,7 @@ python -B frameworks/PineaSDK/tests/test_layout.py
 
 三个构建示例依次处理一个应用、两个应用和全部 Rust 项目。默认使用优化级别 3，`--release` 额外启用 ThinLTO。`--test` 生成在板端执行的测试程序。电脑上的 `test_layout.py` 验证各项目入口、库、压缩包与目录索引。
 
-每个 `build/<应用ID>.zip` 只包含本应用的 `libapp.so`、专用适配器和哈希清单，供现有 ABI 16 宿主使用。它不含系统安装器、模型、媒体或密钥。全量构建会另行生成 `frameworks/PineaSDK/build/host59/libpinea_host59.so`。单独构建宿主请执行 `python -IB frameworks/PineaSDK/native59/build.py --test`。构建与打包都不会连接板子。MiniCPM Go 保留原有工程和构建流程。
+每个 `build/<应用ID>.zip` 只包含本应用的 `libapp.so`、专用适配器和哈希清单，供现有 ABI 16 宿主使用。它不含系统安装器、模型、媒体或密钥。全量构建会另行生成 `frameworks/PineaSDK/build/host59/libpinea_host59.so`。单独构建宿主请执行 `python -IB frameworks/PineaSDK/native_host/build.py --test`。构建与打包都不会连接板子。MiniCPM Go 保留原有工程和构建流程。
 
 ### 本地模型适配器
 
@@ -126,7 +126,7 @@ python -B frameworks/PineaSDK/tools/entries.py restore camera
 
 ## 当前真板部署
 
-[历史测试记录](docs/ROLLOUT-18.md) · [全部独立工程](../../apps/README.md)
+[历史测试记录](docs/app_migration.md) · [全部独立工程](../../apps/README.md)
 
 电脑目录与 52 个用户图标逐一对应。51 个原厂应用均有独立构建的 Rust 页面，MiniCPM Go 沿用独立工程。PineaDesk 让单击和长按都打开新版。桌面只在选择应用后加载对应动态库，设置与相册由桌面会话加载。其余应用使用单次托管进程。新版和原程序的文件状态分别列在项目索引中。
 

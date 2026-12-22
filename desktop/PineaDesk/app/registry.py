@@ -9,14 +9,19 @@ _SKIP = {"basic", "launcher", "pinea_desk"}
 
 
 def _valid_id(value):
-    return (0 < len(value) <= 255 and value.isascii()
-            and value[0] != "-" and value.lower() not in _SKIP
-            and all(c.isalnum() or c in "_-" for c in value))
+    return (
+        0 < len(value) <= 255
+        and value.isascii()
+        and value[0] != "-"
+        and value.lower() not in _SKIP
+        and all(c.isalnum() or c in "_-" for c in value)
+    )
 
 
 def _sections(stream):
     # Read one section at a time. A malformed section must not change the
     # preceding app's metadata or prevent later installed apps from loading.
+    app_id = ""
     fields = None
     for line in stream:
         line = line.strip()
@@ -95,14 +100,20 @@ def list_apps(root="/maixapp/apps"):
                     continue
                 if not _has_entry(directory, app_id, fields.get("exec")):
                     continue
-                name = (fields.get("name[zh]") or fields.get("name[zh-cn]")
-                        or fields.get("name") or app_id)
-                apps.append({
-                    "id": app_id,
-                    "name": name.replace("\x00", "") or app_id,
-                    "icon": _icon(directory, fields.get("icon", "")),
-                    "managed": app_id in ("minicpm_go", "benchmark", "imu_ahrs"),
-                })
+                name = (
+                    fields.get("name[zh]")
+                    or fields.get("name[zh-cn]")
+                    or fields.get("name")
+                    or app_id
+                )
+                apps.append(
+                    {
+                        "id": app_id,
+                        "name": name.replace("\x00", "") or app_id,
+                        "icon": _icon(directory, fields.get("icon", "")),
+                        "managed": app_id in ("minicpm_go", "benchmark", "imu_ahrs"),
+                    }
+                )
     except OSError:
         return []
     apps.sort(key=lambda item: _PRIORITY.get(item["id"], len(_PRIORITY)))

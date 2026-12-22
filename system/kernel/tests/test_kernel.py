@@ -72,7 +72,9 @@ class TestKernel29(unittest.TestCase):
     def test_artifact_tampering(self):
         payload = {k: b"test" for k in check.PAYLOAD}
         payload["Image"] = bytes(56) + b"ARM\x64" + b"Linux version 4.19.125 (synthetic)"
-        expected = b"".join(f"{hashlib.sha256(v).hexdigest()}  {k}\n".encode() for k, v in payload.items())
+        expected = b"".join(
+            f"{hashlib.sha256(v).hexdigest()}  {k}\n".encode() for k, v in payload.items()
+        )
         payload["SHA256SUMS"] = expected
         self.assertEqual(set(check.validate(payload)), check.PAYLOAD)
         payload["Image"] += b"\0"
@@ -143,7 +145,9 @@ class TestKernel29(unittest.TestCase):
             modules["ax_mipi_switch"]["imports"] & modules["ax_proton"]["exports"],
         )
 
-    @unittest.skipUnless((check.BASE / "pids.json").exists(), "No successful offline PIDs build yet")
+    @unittest.skipUnless(
+        (check.BASE / "pids.json").exists(), "No successful offline PIDs build yet"
+    )
     def test_real_build(self):
         result = check.report("pids")
         self.assertTrue(result["linked"])

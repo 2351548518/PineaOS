@@ -5,6 +5,7 @@ python3 -IBu tests/test_window_manager_integration.py --lib native/libdisplay24.
 to repeat the same tests through the actual C ABI. We never call the native
 heartbeat or the framebuffer entry points from this process.
 """
+
 import ctypes as C
 from pathlib import Path
 import sys
@@ -13,7 +14,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT/"app"), str(ROOT/"native")]
+sys.path[:0] = [str(ROOT / "app"), str(ROOT / "native")]
 import main, shade, shell_core
 
 LIB = None
@@ -21,6 +22,7 @@ LIB = None
 
 class Policy:
     """Minimal fake backend; start above 32 bits to exercise token width."""
+
     def __init__(self):
         self.token = 2**36
         self.pinea_wm_bind = C.CFUNCTYPE(C.c_uint64, C.c_int)(self.bind)
@@ -59,23 +61,29 @@ class Integration(unittest.TestCase):
         self.status = []
         self.reject = False
         h.screen = NS(show=lambda pixels: self.events.append(("base", pixels)))
-        h.image = NS(Format=NS(FMT_RGB888=1, FMT_RGBA8888=2),
-                     from_bytes=lambda w, height, fmt, raw, copy: raw)
+        h.image = NS(
+            Format=NS(FMT_RGB888=1, FMT_RGBA8888=2),
+            from_bytes=lambda w, height, fmt, raw, copy: raw,
+        )
+
         def show(data, length, rows, redraw):
             self.events.append(("show", rows))
             return int(not self.reject)
-        display = NS(pinea_window_show=show,
-                     pinea_window_clear=lambda: self.events.append(("clear",)),
-                     pinea_display_idle=lambda value: None)
+
+        display = NS(
+            pinea_window_show=show,
+            pinea_window_clear=lambda: self.events.append(("clear",)),
+            pinea_display_idle=lambda value: None,
+        )
         state = Mock()
         state.__truediv__ = Mock(return_value=NS(exists=lambda: False))
         h.graphics = shell_core.Graphics(display, state)
-        self.window = NS(state=[0]*13, compose=lambda base, panel, n: b"mix:" + base)
+        self.window = NS(state=[0] * 13, compose=lambda base, panel, n: b"mix:" + base)
         h.controls = self.sheet = shade.Sheet(h, self.status.append, self.window)
         self.item = dict(id="camera", name="Camera")
         self.sheet.bind(self.item)
         self.client = self.sheet.token
-        self.pixels = bytes(640*480*3)
+        self.pixels = bytes(640 * 480 * 3)
         h.output(b"R", b"initial", owner=self.client)
         self.events.clear()
 

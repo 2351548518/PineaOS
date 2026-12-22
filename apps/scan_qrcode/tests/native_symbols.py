@@ -3,6 +3,7 @@
 No camera, display, UART, network, files or logs of decoded content. Run on
 the target with python3 -B tests/native_symbols.py to exercise its SDK.
 """
+
 from pathlib import Path
 from types import SimpleNamespace
 import sys
@@ -63,13 +64,14 @@ def pixels(rows, scale):
         line = b"".join((b"\0" if b == "1" else b"\xff") * (scale * 3) for b in bits)
         for k in range(scale):
             pos = ((y + r * scale + k) * 640 + x) * 3
-            page[pos:pos+len(line)] = line
+            page[pos : pos + len(line)] = line
     return bytes(page)
 
 
 class NativeSymbols(unittest.TestCase):
     def detect(self, mode, rows, scale):
         from maix import image
+
         frame = image.from_bytes(640, 480, image.Format.FMT_RGB888, pixels(rows, scale), copy=True)
         adapter = QrAdapter()
         self.addCleanup(adapter.close)
@@ -91,7 +93,7 @@ class NativeSymbols(unittest.TestCase):
         self.assertTrue(len(packet) == 11 and int.from_bytes(packet[1:3], "little") == 7)
 
     def test_bar(self):
-        self.assertTrue(self.detect("bar", (BAR,)*40, 3) == b"2000000000008")
+        self.assertTrue(self.detect("bar", (BAR,) * 40, 3) == b"2000000000008")
 
 
 if __name__ == "__main__":

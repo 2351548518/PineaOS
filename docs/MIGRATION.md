@@ -37,7 +37,7 @@ python -IB -X utf8 tools/pinea.py assets
 python -IB -X utf8 tools/pinea.py assets --from-projects ../projects
 ~~~
 
-桌面和 MiniCPM Go 的 PET2 资源也可以运行 `python -IB desktop/PineaDesk/tools/pets32/bake.py` 重新生成。手势分类模型参见[导出步骤](../apps/gesture_classifier/README.md)。无权重时仅能测试页面和协议，不可发布该应用。Node 依赖包、语音和历史多媒体夹具需自行准备。原厂图标与备份不随源码分发。
+桌面和 MiniCPM Go 的 PET2 资源也可以运行 `python -IB desktop/PineaDesk/tools/pet_assets/bake.py` 重新生成。手势分类模型参见[导出步骤](../apps/gesture_classifier/README.md)。无权重时仅能测试页面和协议，不可发布该应用。Node 依赖包、语音和历史多媒体夹具需自行准备。原厂图标与备份不随源码分发。
 
 | 变量 | 本地配置 |
 | --- | --- |
@@ -54,7 +54,7 @@ python -IB -X utf8 tools/pinea.py assets --from-projects ../projects
 
 - 根工作区包含 51 个应用和 PineaSDK。独立的 go-harness 保留原有 panic 和链接策略。应用与 Agent 目录校验还覆盖 MiniCPM Go、PineaDesk 和两个桌面交互入口。
 - 首次迁移在本地重新构建了 51 个应用的 ARM64 库、测试程序及安装包。SDK 和应用共 156 个产物通过重复构建比对。桌面前端及图形库完成交叉编译。
-- MiniCPM Go 使用 52 项合成应用数据运行 22 组 QEMU 测试。详见[离线验收说明](../agent/MiniCPM_Go/tools/offline70/README.md)。
-- [原有 70 与 70b 记录](../agent/MiniCPM_Go/docs/QA70.md) 仍可查阅。迁移不更新设备。板端应用状态以设备实际安装为准，历史测试数字不代表当前构建已上板。
+- MiniCPM Go 使用 52 项合成应用数据运行 22 组 QEMU 测试。详见[离线验收说明](../agent/MiniCPM_Go/tools/offline/README.md)。
+- [原有 70 与 70b 记录](../agent/MiniCPM_Go/docs/device_context.md) 仍可查阅。迁移不更新设备。板端应用状态以设备实际安装为准，历史测试数字不代表当前构建已上板。
 
 若要回退工作区，停止使用新目录并重新打开保留的旧工程即可。若已另行部署到板端，还需使用同一批次的设备备份恢复。

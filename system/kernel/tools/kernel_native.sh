@@ -21,7 +21,7 @@ ulimit -v 220000
 ulimit -c 0
 test "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -gt 190000
 target="$1"
-case "$target" in stock|pids|memory-pids|memory-pids-cpu) ;; *) exit 2;; esac
+case "$target" in stock | pids | memory-pids | memory-pids-cpu) ;; *) exit 2 ;; esac
 mode="$2"
 out="$PWD/out-$target"
 mkdir -p "$out"
@@ -41,9 +41,9 @@ if [ "$mode" = "config" ]; then
     fi
     build olddefconfig
     base="$root/work/out-stock/.config"
-    if [ "$target" = stock ];then base="$root/stock.config";fi
+    if [ "$target" = stock ]; then base="$root/stock.config"; fi
     python3 -IB "$root/kernel_effective.py" "$target" "$base" .config
-elif [ "$mode" = "abi" ];then
+elif [ "$mode" = "abi" ]; then
     build prepare
     mkdir -p layout
     cp "$root/kernel_layout.c" layout/

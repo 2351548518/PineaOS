@@ -1,14 +1,16 @@
 """Explicit test of idle chat and prewarm, on an idle paired desktop only."""
-import os,sys,signal,time
-from pathlib import Path
-BASE=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(BASE/"tools"),str(BASE/"tests")]
-from native_live import WRAPPER
-from install import APP,BACKUP,STATE,STOCK,digest,install
-from activate import idle,wait_home
-from device import counts,lamp
 
-BODY=b"""
+import os, sys, signal, time
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(BASE / "tools"), str(BASE / "tests")]
+from native_live import WRAPPER
+from install import APP, BACKUP, STATE, STOCK, digest, install
+from activate import idle, wait_home
+from device import counts, lamp
+
+BODY = b"""
     import json,select,subprocess
     report=STATE/"go-profile.jsonl"
     def emit(**values):
@@ -72,42 +74,48 @@ BODY=b"""
 run(exercise)
 """
 
+
 def exercise(body=BODY):
-    assert os.getuid()==0 and digest(STOCK)==digest(BACKUP/"front.sh")
-    assert (STATE/"inflight").exists() and not (STATE/"stock").exists()
-    main=APP/"main.py"
-    copy=APP/"shell_under_test.py"
-    data=main.read_bytes()
-    code=WRAPPER[:WRAPPER.index(b"    if h.ui.tap(393,188)")]+body
-    compile(code,"profile","exec")
-    ticket=STATE/"confirm-test"
-    record=STATE/"go-profile.jsonl"
+    assert os.getuid() == 0 and digest(STOCK) == digest(BACKUP / "front.sh")
+    assert (STATE / "inflight").exists() and not (STATE / "stock").exists()
+    main = APP / "main.py"
+    copy = APP / "shell_under_test.py"
+    data = main.read_bytes()
+    code = WRAPPER[: WRAPPER.index(b"    if h.ui.tap(393,188)")] + body
+    compile(code, "profile", "exec")
+    ticket = STATE / "confirm-test"
+    record = STATE / "go-profile.jsonl"
     assert not copy.exists() and not ticket.exists()
     record.unlink(missing_ok=True)
-    token=idle()
-    install(copy,data)
+    token = idle()
+    install(copy, data)
     try:
-        install(main,code)
-        assert idle()==token
-        (STATE/"inflight").unlink()
-        os.kill(token[0],signal.SIGINT)
-        active=wait_home(token)
+        install(main, code)
+        assert idle() == token
+        (STATE / "inflight").unlink()
+        os.kill(token[0], signal.SIGINT)
+        active = wait_home(token)
     finally:
-        if main.read_bytes()==code:install(main,data)
+        if main.read_bytes() == code:
+            install(main, data)
         copy.unlink(missing_ok=True)
-    assert active==idle() and main.read_bytes()==data
+    assert active == idle() and main.read_bytes() == data
     ticket.write_text(str(active[0]))
-    end=time.monotonic()+33
+    end = time.monotonic() + 33
     try:
-        while time.monotonic()<end:
-            if record.exists() and '"returned"' in record.read_text():break
-            time.sleep(.2)
+        while time.monotonic() < end:
+            if record.exists() and '"returned"' in record.read_text():
+                break
+            time.sleep(0.2)
     finally:
         ticket.unlink(missing_ok=True)
-        if record.exists():print(record.read_text(),flush=True)
+        if record.exists():
+            print(record.read_text(), flush=True)
     assert '"returned": true' in record.read_text()
-    assert idle()==active and lamp()>0 and counts()>0
+    assert idle() == active and lamp() > 0 and counts() > 0
 
-if __name__=="__main__":
-    if not __debug__ or sys.argv[1:]!=["--idle-chat"]:raise SystemExit("use --idle-chat")
+
+if __name__ == "__main__":
+    if not __debug__ or sys.argv[1:] != ["--idle-chat"]:
+        raise SystemExit("use --idle-chat")
     exercise()

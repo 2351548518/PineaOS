@@ -1,4 +1,5 @@
 """Compare complete synthetic animation sequences including RGB serialization."""
+
 from pathlib import Path
 from statistics import median
 import sys
@@ -33,9 +34,11 @@ def run(original, prepare, a, b, position, progress, repeats=7):
             draw(p)
         del draw
         native_ms.append((perf_counter() - start) * 1000)
-    print(f"{original.__name__}: {len(progress)} frames, max channel difference {max_error}, "
-          f"PIL {median(pil_ms):.2f} ms, Rust {median(native_ms):.2f} ms, "
-          f"{median(pil_ms)/median(native_ms):.2f}x")
+    print(
+        f"{original.__name__}: {len(progress)} frames, max channel difference {max_error}, "
+        f"PIL {median(pil_ms):.2f} ms, Rust {median(native_ms):.2f} ms, "
+        f"{median(pil_ms) / median(native_ms):.2f}x"
+    )
 
 
 if __name__ == "__main__":
@@ -45,5 +48,12 @@ if __name__ == "__main__":
     first = Image.frombytes("RGB", (640, 480), data)
     second = Image.frombytes("RGB", (640, 480), data[::-1])
     del data
-    run(motion.returning, blit.prepare_returning, first, second, (95, 166), (.15, .37, .60, .82, .99))
-    run(motion.paging, blit.prepare_paging, first, second, 1, (.11, .28, .45, .62, .79, .95))
+    run(
+        motion.returning,
+        blit.prepare_returning,
+        first,
+        second,
+        (95, 166),
+        (0.15, 0.37, 0.60, 0.82, 0.99),
+    )
+    run(motion.paging, blit.prepare_paging, first, second, 1, (0.11, 0.28, 0.45, 0.62, 0.79, 0.95))

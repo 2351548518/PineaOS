@@ -1,4 +1,5 @@
 """Run the real input path against a synthetic display, speaker and pet."""
+
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -28,7 +29,9 @@ class Levels(unittest.TestCase):
     def setUp(self):
         # Reuse the virtual clock, Gate and contact model without rerunning
         # SheetCases' original tests or touching ALSA on Linux hosts.
-        guard = patch.object(runner.shade.Speaker, "_open", side_effect=AssertionError("ALSA access"))
+        guard = patch.object(
+            runner.shade.Speaker, "_open", side_effect=AssertionError("ALSA access")
+        )
         guard.start()
         self.addCleanup(guard.stop)
         self.run_ui = runner.SheetModel()
@@ -69,7 +72,7 @@ class Levels(unittest.TestCase):
 
     def test_volume_drag_coalesces_writes_and_flushes_last_position(self):
         self.run_ui.expand()
-        self.host.period = .12
+        self.host.period = 0.12
         self.feed(251, 182)
         self.feed(303, 182)
         self.feed(350, 182)
@@ -150,7 +153,7 @@ class Levels(unittest.TestCase):
         self.run_ui.settle()
         self.assertEqual(self.speaker.changes, [])
         self.tap(448, 107)
-        self.assertEqual(self.host.screen.changes, [85.])
+        self.assertEqual(self.host.screen.changes, [85.0])
         self.speaker.value = 48
         self.run_ui.now += 3.1
         self.sheet.tick()
@@ -179,7 +182,7 @@ class Levels(unittest.TestCase):
         self.assertIsNone(self.sheet.metrics["volume"])
         self.assertNotIn("drag", self.sheet.metrics)
         self.tap(448, 107)
-        self.assertEqual(self.host.screen.changes, [85.])
+        self.assertEqual(self.host.screen.changes, [85.0])
 
     def test_pwm_write_error_cannot_leave_the_brightness_thumb_active(self):
         self.run_ui.expand()
@@ -206,17 +209,25 @@ class Levels(unittest.TestCase):
         h.home_status = Mock()
         h.home_image = object()
         h.camera_busy = Mock(return_value=False)
-        h.buddy = SimpleNamespace(opened=pet is not None, sheet=pet or "", contact=None,
-                                  leave=Mock(), tick=Mock(), last_frame=b"previous",
-                                  intercept=Mock(side_effect=AssertionError("Leaked to pet")),
-                                  sensor=None, lens_request=False, picture=Mock())
-        self.pet_frame = bytes((41, 23, 107))*(640*480)
+        h.buddy = SimpleNamespace(
+            opened=pet is not None,
+            sheet=pet or "",
+            contact=None,
+            leave=Mock(),
+            tick=Mock(),
+            last_frame=b"previous",
+            intercept=Mock(side_effect=AssertionError("Leaked to pet")),
+            sensor=None,
+            lens_request=False,
+            picture=Mock(),
+        )
+        self.pet_frame = bytes((41, 23, 107)) * (640 * 480)
         h.buddy.picture.return_value = self.pet_frame
         if pet is None:
             h.home = Mock()
 
     def sample(self, x=0, y=0, down=False):
-        self.run_ui.now += .032
+        self.run_ui.now += 0.032
         self.host.touch = SimpleNamespace(read=lambda: (x, y, down))
         self.assertIs(self.host.sample27(), False)
 
@@ -237,7 +248,7 @@ class Levels(unittest.TestCase):
         self.assertEqual(self.sheet.hit(242, 428), "@recent")
         self.stroke((250, 103), (448, 103))
         self.stroke((251, 182), (386, 182))
-        self.assertEqual(self.host.screen.get_backlight(), 85.)
+        self.assertEqual(self.host.screen.get_backlight(), 85.0)
         self.assertEqual(self.speaker.read(), 65)
         self.stroke((306, 469), (306, 298))
         self.host.home.assert_called_once()
@@ -255,7 +266,7 @@ class Levels(unittest.TestCase):
         self.stroke((50, 183))
         self.assertEqual(self.speaker.read(), 0)
         self.stroke((448, 107))
-        self.assertEqual(self.host.screen.get_backlight(), 85.)
+        self.assertEqual(self.host.screen.get_backlight(), 85.0)
         pet.picture.assert_not_called()
         self.stroke((306, 469), (306, 298))
         self.assertFalse(self.sheet.busy)

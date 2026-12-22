@@ -4,6 +4,7 @@ The frontend retains an opaque, session-bound fingerprint. Resolve it against
 the allowed roots again on preview/send. A client never supplies a path, a
 model identifier, a URL, a shell command or an execution mode.
 """
+
 from pinea_models import REMOTE
 import base64
 from contextlib import contextmanager
@@ -25,12 +26,13 @@ FFMPEG = "/usr/local/bin/ffmpeg"
 VISION = REMOTE["vision"]
 TEXT = REMOTE["text"]  # Existing chat worker does not expose tools for this model.
 TYPES = {
-    "image": ("图片", (".jpg", ".jpeg", ".png", ".bmp"),
-              "相册图片 · 选入草稿后，点发送才上传"),
-    "video": ("视频", (".mp4",),
-              "H.264 MP4 · 仅发送六帧画面，不含声音"),
-    "file": ("文件", (".md", ".txt", ".csv", ".json", ".log", ".py", ".h", ".cpp"),
-             "当前工作区 UTF-8 文本 ≤ 11 KB · 发送后会话保留原文"),
+    "image": ("图片", (".jpg", ".jpeg", ".png", ".bmp"), "相册图片 · 选入草稿后，点发送才上传"),
+    "video": ("视频", (".mp4",), "H.264 MP4 · 仅发送六帧画面，不含声音"),
+    "file": (
+        "文件",
+        (".md", ".txt", ".csv", ".json", ".log", ".py", ".h", ".cpp"),
+        "当前工作区 UTF-8 文本 ≤ 11 KB · 发送后会话保留原文",
+    ),
 }
 PAGE = 32
 MAX_ENTRIES = 8192
@@ -43,7 +45,13 @@ def _stamp(st):
     if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size <= 0:
         raise ValueError("请选择非空的普通文件")
     # NT creation time is reported differently by fstat and lstat.
-    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns if os.name == "posix" else 0
+    return (
+        st.st_dev,
+        st.st_ino,
+        st.st_size,
+        st.st_mtime_ns,
+        st.st_ctime_ns if os.name == "posix" else 0,
+    )
 
 
 def _token(sid, kind, path, stamp):
@@ -68,8 +76,13 @@ def _entries(sid, kind):
                 if visited > MAX_ENTRIES:
                     raise ValueError("目录项目过多，请先整理相册或工作区")
                 name = entry.name
-                if (name.startswith(".") or ":" in name or "\\" in name
-                        or not name.isprintable() or entry.is_symlink()):
+                if (
+                    name.startswith(".")
+                    or ":" in name
+                    or "\\" in name
+                    or not name.isprintable()
+                    or entry.is_symlink()
+                ):
                     continue
                 path = Path(entry.path)
                 try:
@@ -92,8 +105,13 @@ def _entries(sid, kind):
 
 
 def _size(n):
-    return (f"{n/(1<<20):.1f} MB" if n >= 1<<20 else
-            f"{n/1024:.1f} KB" if n >= 1024 else f"{n} B")
+    return (
+        f"{n / (1 << 20):.1f} MB"
+        if n >= 1 << 20
+        else f"{n / 1024:.1f} KB"
+        if n >= 1024
+        else f"{n} B"
+    )
 
 
 def _choice(sid, kind, item):
@@ -101,7 +119,7 @@ def _choice(sid, kind, item):
     hint = TYPES[kind][0] + " · " + _size(stamp[2])
     if kind != "file":
         try:
-            hint += time.strftime(" · %m/%d %H:%M", time.localtime(stamp[3]/1e9))
+            hint += time.strftime(" · %m/%d %H:%M", time.localtime(stamp[3] / 1e9))
         except (ValueError, OverflowError, OSError):
             pass
     return dict(op="attach.pick", arg=_token(sid, kind, path, stamp), label=path.name, hint=hint)
@@ -112,13 +130,13 @@ def _list(sid, kind, arg):
         raise ValueError("附件页码无效")
     items = _entries(sid, kind)
     title, _, body = TYPES[kind]
-    page = min(int(arg or 0), max(0, (len(items)-1)//PAGE))
+    page = min(int(arg or 0), max(0, (len(items) - 1) // PAGE))
     op = "attach." + kind
-    rows = [_choice(sid, kind, i) for i in items[page*PAGE:(page+1)*PAGE]]
+    rows = [_choice(sid, kind, i) for i in items[page * PAGE : (page + 1) * PAGE]]
     if page:
-        rows.insert(0, dict(op=op, arg=str(page-1), label="上一组"))
-    if (page+1)*PAGE < len(items):
-        rows.append(dict(op=op, arg=str(page+1), label="下一组"))
+        rows.insert(0, dict(op=op, arg=str(page - 1), label="上一组"))
+    if (page + 1) * PAGE < len(items):
+        rows.append(dict(op=op, arg=str(page + 1), label="下一组"))
     if not items:
         body = "暂无可选" + title + "\n" + body
     return dict(title="选择" + title, body=body, rows=rows, refresh=op, refresh_arg=arg)
@@ -166,6 +184,7 @@ def _text(stream, length):
 
 def _photo(stream, length):
     from PIL import Image, ImageOps
+
     if length > MAX_JPEG:
         raise ValueError("图片超过 16 MB，请先缩小图片")
     try:
@@ -188,6 +207,7 @@ def _movie(stream, item):
     """Use the installed Photos adapter's bounded MP4 parser and local-only ffmpeg input."""
     from PIL import Image
     import struct
+
     if not GALLERY.is_file() or not Path(FFMPEG).is_file():
         raise ValueError("请检查相册和本机视频解码组件")
     spec = importlib.util.spec_from_file_location("gallery57", GALLERY)
@@ -200,20 +220,47 @@ def _movie(stream, item):
     w, h = 480, 300
     # Single JPEG fits the existing visual queue; the source MP4 and its
     # soundtrack never leave this process. No frame or thumbnail is persisted.
-    sheet = Image.new("RGB", (3*w, 2*h), (15, 20, 26))
+    sheet = Image.new("RGB", (3 * w, 2 * h), (15, 20, 26))
     seconds = []
     for i in range(6):
         at = max(0.0, (duration - 0.12) * i / 5)
         stream.seek(0)
         args, opts = gallery._input(stream, item, at, FFMPEG, True)
-        args += ["-map", "0:v:0", "-an", "-sn", "-dn", "-frames:v", "1",
-                 "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=fast_bilinear",
-                 "-threads", "1", "-pix_fmt", "rgb24", "-c:v", "ppm", "-f", "image2pipe", "pipe:1"]
+        args += [
+            "-map",
+            "0:v:0",
+            "-an",
+            "-sn",
+            "-dn",
+            "-frames:v",
+            "1",
+            "-vf",
+            f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=fast_bilinear",
+            "-threads",
+            "1",
+            "-pix_fmt",
+            "rgb24",
+            "-c:v",
+            "ppm",
+            "-f",
+            "image2pipe",
+            "pipe:1",
+        ]
         try:
-            proc = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, timeout=6, check=True, **opts)
+            proc = subprocess.run(
+                args,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=6,
+                check=True,
+                **opts,
+            )
             with Image.open(BytesIO(proc.stdout), formats=["PPM"]) as frame:
-                sheet.paste(frame, ((i%3)*w + (w-frame.width)//2, (i//3)*h + (h-frame.height)//2))
+                sheet.paste(
+                    frame,
+                    ((i % 3) * w + (w - frame.width) // 2, (i // 3) * h + (h - frame.height) // 2),
+                )
         except (subprocess.SubprocessError, OSError):
             raise ValueError("视频抽帧失败，请确认视频完整") from None
         seconds.append(f"{at:.2f}")
@@ -231,9 +278,10 @@ def _jpeg(im):
 
 def _preview(im):
     from PIL import Image, ImageOps
+
     fitted = ImageOps.contain(im, (320, 240))
     out = Image.new("RGB", (320, 240), (15, 20, 26))
-    out.paste(fitted, ((320-fitted.width)//2, (240-fitted.height)//2))
+    out.paste(fitted, ((320 - fitted.width) // 2, (240 - fitted.height) // 2))
     return out.tobytes()
 
 
@@ -250,8 +298,13 @@ def _prepare(sid, token, question, preview):
     if preview:
         row = _choice(sid, kind, item)
         row["hint"] = "返回当前消息"
-        data = dict(title="附件预览", rows=[row], body="仅本机预览，尚未上传",
-                    refresh="attach.preview", refresh_arg=token)
+        data = dict(
+            title="附件预览",
+            rows=[row],
+            body="仅本机预览，尚未上传",
+            refresh="attach.preview",
+            refresh_arg=token,
+        )
         if image is not None:
             data["_pixels"] = _preview(image)
         else:
@@ -266,9 +319,12 @@ def _prepare(sid, token, question, preview):
         if kind == "image":
             prompt = "【图片】" + (question or "请描述这张图片。")
         else:
-            prompt = ("【视频抽帧】" + (question or "请描述画面的变化。") +
-                      "\n画面共两行，每行三帧，按从左到右、从上到下顺序，"
-                      f"采样时间约为 {times} 秒。仅依据这六帧作答，未提供音频。")
+            prompt = (
+                "【视频抽帧】"
+                + (question or "请描述画面的变化。")
+                + "\n画面共两行，每行三帧，按从左到右、从上到下顺序，"
+                f"采样时间约为 {times} 秒。仅依据这六帧作答，未提供音频。"
+            )
         data = dict(model=VISION, image=_jpeg(image))
     if len(prompt.encode()) > 12000:
         raise ValueError("附件和问题合计超过 12000 字节，请缩短内容")
@@ -277,7 +333,8 @@ def _prepare(sid, token, question, preview):
 
 def handle(sid, op, arg, text, confirmed, call):
     if not re.fullmatch(r"[1-9][0-9]{0,17}", sid) or any(
-            not isinstance(s, str) or "\0" in s for s in (op, arg, text)):
+        not isinstance(s, str) or "\0" in s for s in (op, arg, text)
+    ):
         raise ValueError("无效附件请求")
     if len(text.encode()) > 11500:
         raise ValueError("问题过长")

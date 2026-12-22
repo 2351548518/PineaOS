@@ -4,6 +4,7 @@ Only fixed counters, booleans and known names leave the machine. Boot images
 are stat'ed, never opened. No /boot listing or raw boot parameters, storage
 identifiers, environment, network settings, module addresses or process names.
 """
+
 import gzip
 import json
 import os
@@ -14,19 +15,58 @@ import sys
 import zlib
 
 FLAGS = (
-    "KERNFS", "PAGE_COUNTER", "EVENTFD", "MEMCG_KMEM", "SLOB", "SLUB",
-    "SWAP", "MEMCG_SWAP", "RT_GROUP_SCHED", "MULTIUSER", "SMP", "PREEMPT",
-    "ARM64", "CGROUPS", "MEMCG", "CGROUP_PIDS", "CGROUP_SCHED",
-    "FAIR_GROUP_SCHED", "CFS_BANDWIDTH", "CGROUP_CPUACCT", "CPUSETS",
-    "NAMESPACES", "UTS_NS", "IPC_NS", "USER_NS", "PID_NS", "NET_NS",
-    "SECCOMP", "SECCOMP_FILTER", "MODULES", "MODVERSIONS", "MODULE_SIG",
-    "MODULE_SIG_FORCE", "MODULE_UNLOAD", "IKCONFIG_PROC",
+    "KERNFS",
+    "PAGE_COUNTER",
+    "EVENTFD",
+    "MEMCG_KMEM",
+    "SLOB",
+    "SLUB",
+    "SWAP",
+    "MEMCG_SWAP",
+    "RT_GROUP_SCHED",
+    "MULTIUSER",
+    "SMP",
+    "PREEMPT",
+    "ARM64",
+    "CGROUPS",
+    "MEMCG",
+    "CGROUP_PIDS",
+    "CGROUP_SCHED",
+    "FAIR_GROUP_SCHED",
+    "CFS_BANDWIDTH",
+    "CGROUP_CPUACCT",
+    "CPUSETS",
+    "NAMESPACES",
+    "UTS_NS",
+    "IPC_NS",
+    "USER_NS",
+    "PID_NS",
+    "NET_NS",
+    "SECCOMP",
+    "SECCOMP_FILTER",
+    "MODULES",
+    "MODVERSIONS",
+    "MODULE_SIG",
+    "MODULE_SIG_FORCE",
+    "MODULE_UNLOAD",
+    "IKCONFIG_PROC",
 )
 CONTROLLERS = {"memory", "pids", "cpu", "cpuset", "io", "hugetlb", "rdma", "misc"}
 UNITS = ("minicpm-go", "pineacam-board-status", "pineadesk")
 IMAGES = ("boot.bin", "uboot.bin", "atf.img", "dtb.img", "kernel.img")
-AX_MODULES = ("ax_vo", "ax_fb", "ax_npu", "ax_ivps", "ax_proton", "ax_vin",
-              "ax_isp", "ax_sys", "ax_pool", "ax_cmm", "ax_base")
+AX_MODULES = (
+    "ax_vo",
+    "ax_fb",
+    "ax_npu",
+    "ax_ivps",
+    "ax_proton",
+    "ax_vin",
+    "ax_isp",
+    "ax_sys",
+    "ax_pool",
+    "ax_cmm",
+    "ax_base",
+)
 LIMITS = ("memory.max", "pids.max", "cpu.max")
 BASE = ("CGROUPS", "MEMCG", "CGROUP_PIDS")
 CPU = ("CGROUP_SCHED", "FAIR_GROUP_SCHED", "CFS_BANDWIDTH")
@@ -78,17 +118,34 @@ def check_config(path, cpu=False):
         return 2
     # This profile matches the paired AX630C / 4.19.125 board. MEMCG_KMEM is
     # implicit for SLUB here. Avoid enabling RT scheduling, swap or user NS.
-    required = BASE + ("ARM64", "SMP", "KERNFS", "PAGE_COUNTER", "EVENTFD",
-                       "SLUB", "MEMCG_KMEM", "MODULES", "IKCONFIG_PROC",
-                       "SECCOMP", "SECCOMP_FILTER") + (CPU if cpu else ())
+    required = (
+        BASE
+        + (
+            "ARM64",
+            "SMP",
+            "KERNFS",
+            "PAGE_COUNTER",
+            "EVENTFD",
+            "SLUB",
+            "MEMCG_KMEM",
+            "MODULES",
+            "IKCONFIG_PROC",
+            "SECCOMP",
+            "SECCOMP_FILTER",
+        )
+        + (CPU if cpu else ())
+    )
     disabled = ("SLOB", "SWAP", "NAMESPACES") + (() if cpu else ("CGROUP_SCHED",))
     missing = [k for k in required if values[k] != "y"]
     drift = [k for k in disabled if values[k] != "n"]
     # Kconfig omits invisible children when the corresponding parent is off.
-    drift += [k for k in ("RT_GROUP_SCHED", "MEMCG_SWAP", "USER_NS")
-              if values[k] in ("y", "m")]
-    print(json.dumps({"profile": "cpu" if cpu else "base",
-                      "missing": missing, "unexpected": drift}, sort_keys=True))
+    drift += [k for k in ("RT_GROUP_SCHED", "MEMCG_SWAP", "USER_NS") if values[k] in ("y", "m")]
+    print(
+        json.dumps(
+            {"profile": "cpu" if cpu else "base", "missing": missing, "unexpected": drift},
+            sort_keys=True,
+        )
+    )
     return int(bool(missing or drift))
 
 
@@ -119,8 +176,9 @@ def unit(root, group):
                 private_mount = not (proc / "ns/mnt").samefile(root / "proc/1/ns/mnt")
             except OSError:
                 pass
-            evidence.append((fields.get("NoNewPrivs") == "1", fields.get("Seccomp") == "2",
-                             private_mount))
+            evidence.append(
+                (fields.get("NoNewPrivs") == "1", fields.get("Seccomp") == "2", private_mount)
+            )
     return {
         "group_present": group.is_dir(),
         "v2_limits": limits,
@@ -143,7 +201,11 @@ def storage(root):
         if len(fields) < 6 or len(meta) < 2 or fields[4] not in targets:
             continue
         path = fields[4]
-        fs = meta[0] if meta[0] in ("vfat", "ext4", "cgroup", "cgroup2", "tmpfs", "overlay") else "other"
+        fs = (
+            meta[0]
+            if meta[0] in ("vfat", "ext4", "cgroup", "cgroup2", "tmpfs", "overlay")
+            else "other"
+        )
         row = {"fs": fs, "read_only": "ro" in fields[5].split(",")}
         part = re.fullmatch(r"/dev/(mmcblk\d+)p(\d+)", meta[1])
         if part:
@@ -160,7 +222,9 @@ def storage(root):
             sizes[name] = None
     return {
         "mounts": targets,
-        "root_boot_same_mmc": disks["/"] == disks["/boot"] if disks.keys() >= {"/", "/boot"} else None,
+        "root_boot_same_mmc": disks["/"] == disks["/boot"]
+        if disks.keys() >= {"/", "/boot"}
+        else None,
         "boot_image_bytes": sizes,
         "boot_file_set_complete": all(sizes.values()),
         "boot_slot": "not verified",
@@ -185,7 +249,10 @@ def modules(root, release):
             continue
         try:
             for path in folder.rglob("ax_*.ko*"):
-                if re.fullmatch(r"ax_[a-zA-Z0-9_]+\.ko(?:\.xz|\.gz|\.zst)?", path.name) and path.is_file():
+                if (
+                    re.fullmatch(r"ax_[a-zA-Z0-9_]+\.ko(?:\.xz|\.gz|\.zst)?", path.name)
+                    and path.is_file()
+                ):
                     found.add(path.name.split(".")[0])
         except OSError:
             continue
@@ -195,7 +262,9 @@ def modules(root, release):
         "ax_loaded": len(active) if count is not None else None,
         "known_ax_loaded": sorted(active.intersection(AX_MODULES)),
         "ax_module_names_on_disk": len(found),
-        "ax_loaded_without_file_in_checked_dirs": len(active - found) if count is not None else None,
+        "ax_loaded_without_file_in_checked_dirs": len(active - found)
+        if count is not None
+        else None,
         "release_tree": base.is_dir(),
         "release_build_makefile": (base / "build/Makefile").is_file(),
         "release_module_symvers": (base / "build/Module.symvers").is_file(),
@@ -214,7 +283,9 @@ def audit(root, release, machine):
         "controllers_v2": controllers(groups / "cgroup.controllers"),
         "delegated_to_children_v2": controllers(groups / "cgroup.subtree_control"),
         "system_slice_v2": controllers(groups / "system.slice/cgroup.controllers"),
-        "services": {name: unit(root, groups / "system.slice" / (name + ".service")) for name in UNITS},
+        "services": {
+            name: unit(root, groups / "system.slice" / (name + ".service")) for name in UNITS
+        },
         "modules": modules(root, release),
         "boot": storage(root),
     }
@@ -230,8 +301,10 @@ def main(args):
     if len(args) == 2 and args[0] == "--check-config":
         return check_config(Path(args[1]), cpu)
     if args or cpu or sys.platform != "linux":
-        raise SystemExit("Use no arguments on Linux, or --fragment [--cpu], "
-                         "or --check-config FILE [--cpu] offline")
+        raise SystemExit(
+            "Use no arguments on Linux, or --fragment [--cpu], "
+            "or --check-config FILE [--cpu] offline"
+        )
     uts = os.uname()
     print(json.dumps(audit(Path("/"), uts.release, uts.machine), indent=2, sort_keys=True))
     return 0

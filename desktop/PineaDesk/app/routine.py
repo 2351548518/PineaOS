@@ -1,4 +1,5 @@
 """Local, single-session actions. No upload, persisted coordinates or arbitrary commands."""
+
 import hashlib
 import stat
 import time
@@ -9,28 +10,46 @@ from PIL import Image, ImageDraw
 ZERO = (0, 0, 0)
 MODE, BACK = (54, 452), (24, 24)
 _ENTRY = "1e452c5b11881d410a90bc2e780908c77b250d0876b50f7c1aaac2b6fd2484af"
-_PAGE = "be53f4acca09ba8ebdfa150dd3aaf7513e878073f97f9830fae5eb2feb86ec87"
+_PAGES = (
+    "55f157f561166dc6fc21ddc59ecca0df2072436f263d0d2de0c1e4f5cf3d1ad8",
+    "be53f4acca09ba8ebdfa150dd3aaf7513e878073f97f9830fae5eb2feb86ec87",
+)
 _ADAPTER = "883bc3bd9659f91ddabdaa4d78d3b22e92bd54fde56498bd78bad90e00971c0f"
 
 
 def trusted_benchmark():
     from session import APPS, SDK_ROOT, verified, sdk_ready
+
     try:
         root = SDK_ROOT.resolve(strict=True)
-        if (root.parent != SDK_ROOT.parent or not root.name.startswith("rust-")
-                or SDK_ROOT.lstat().st_uid or not verified("benchmark") or not sdk_ready("benchmark")):
+        if (
+            root.parent != SDK_ROOT.parent
+            or not root.name.startswith("rust-")
+            or SDK_ROOT.lstat().st_uid
+            or not verified("benchmark")
+            or not sdk_ready("benchmark")
+        ):
             return False
         folder = root / "benchmark"
         for parent in (SDK_ROOT.parent, root, folder, root / "sdk"):
             info = parent.lstat()
             if info.st_uid or info.st_mode & 0o022 or not stat.S_ISDIR(info.st_mode):
                 return False
-        for path, digest in ((APPS / "benchmark/main.py", _ENTRY), (folder / "libapp.so", _PAGE),
-                             (folder / "benchmark_adapter.py", _ADAPTER)):
+        for path, digests in (
+            (APPS / "benchmark/main.py", (_ENTRY,)),
+            (folder / "libapp.so", _PAGES),
+            (folder / "benchmark_adapter.py", (_ADAPTER,)),
+        ):
             info = path.lstat()
-            if (path.resolve() != path or info.st_uid or info.st_mode & 0o022 or info.st_nlink != 1
-                    or not stat.S_ISREG(info.st_mode) or not 0 < info.st_size < 4*1024*1024
-                    or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
+            if (
+                path.resolve() != path
+                or info.st_uid
+                or info.st_mode & 0o022
+                or info.st_nlink != 1
+                or not stat.S_ISREG(info.st_mode)
+                or not 0 < info.st_size < 4 * 1024 * 1024
+                or hashlib.sha256(path.read_bytes()).hexdigest() not in digests
+            ):
                 return False
         return SDK_ROOT.resolve(strict=True) == root
     except (OSError, RuntimeError):
@@ -45,38 +64,46 @@ def menu_signature(frame):
     button, active, card = bytes.fromhex("2a5263"), bytes.fromhex("aef4db"), bytes.fromhex("204557")
 
     def pixel(x, y):
-        i = (640*y+x)*3
-        return raw[i:i+3]
+        i = (640 * y + x) * 3
+        return raw[i : i + 3]
 
-    if not (pixel(51,414)==pixel(181,446)==pixel(470,35)==pixel(602,60)==button
-            and pixel(455,414)==pixel(581,446)==active
-            and pixel(37,246)==pixel(607,294)==card):
+    if not (
+        pixel(51, 414) == pixel(181, 446) == pixel(470, 35) == pixel(602, 60) == button
+        and pixel(455, 414) == pixel(581, 446) == active
+        and pixel(37, 246) == pixel(607, 294) == card
+    ):
         return None
     selected = []
     for i in range(5):
-        x = 20 + 122*i
-        color = pixel(x+23,110)
-        if color != pixel(x+89,141) or color not in (button, active):
+        x = 20 + 122 * i
+        color = pixel(x + 23, 110)
+        if color != pixel(x + 89, 141) or color not in (button, active):
             return None
         if color == active:
             selected.append(i)
-    if len(selected)!=1:
+    if len(selected) != 1:
         return None
 
-    def area(l,t,r,b):
-        return b"".join(raw[(y*640+l)*3:(y*640+r)*3] for y in range(t,b))
+    def area(l, t, r, b):
+        return b"".join(raw[(y * 640 + l) * 3 : (y * 640 + r) * 3] for y in range(t, b))
 
-    title = area(44,192,320,235)
-    number = area(282,411,358,448)
-    if (max(title)<175 or max(number)<135 or max(area(36,33,56,62))<175
-            or max(area(73,417,167,444))<168 or min(area(470,417,570,444))>120
-            or max(area(486,32,589,63))<168):
+    title = area(44, 192, 320, 235)
+    number = area(282, 411, 358, 448)
+    if (
+        max(title) < 175
+        or max(number) < 135
+        or max(area(36, 33, 56, 62)) < 175
+        or max(area(73, 417, 167, 444)) < 168
+        or min(area(470, 417, 570, 444)) > 120
+        or max(area(486, 32, 589, 63)) < 168
+    ):
         return None
     return zlib.crc32(title), selected[0], zlib.crc32(number)
 
 
 class Routine:
     """Fixed local plans. No model output or user text can supply a control target."""
+
     RUNNING = {"arm", "mode", "observe", "checked", "back", "exit", "walk"}
 
     def __init__(self, app, frame, desktop=None, clock=time.monotonic):
@@ -128,8 +155,12 @@ class Routine:
         if self.phase == "observe":
             if sig == self.signature and self.selected is None:
                 return
-            if (sig[1] != (self.signature[1]+1)%5 or sig[0] == self.signature[0]
-                    or sig[2] == self.signature[2] or self.selected not in (None, sig)):
+            if (
+                sig[1] != (self.signature[1] + 1) % 5
+                or sig[0] == self.signature[0]
+                or sig[2] == self.signature[2]
+                or self.selected not in (None, sig)
+            ):
                 self.halt("模式名称、选项卡与页码没有同步切换。")
                 return
             if self.selected is None:
@@ -160,14 +191,19 @@ class Routine:
         if not updated or updated[:2] != (self.expected, self.apps) or updated[2] == current[2]:
             self.halt("没有观察到预期的新页面，已停止。")
             return
-        self.change("walk", .5)
+        self.change("walk", 0.5)
 
     def poll(self):
         now = self.clock()
         if self.running and now >= self.deadline:
             self.halt("等待变化超时，已停止。")
-        elif (self.running and self.app == "benchmark" and self.phase != "exit"
-              and self.last_seen is not None and now - self.last_seen > .45):
+        elif (
+            self.running
+            and self.app == "benchmark"
+            and self.phase != "exit"
+            and self.last_seen is not None
+            and now - self.last_seen > 0.45
+        ):
             self.halt("应用画面已停更，已停止。")
         elif self.phase == "walk" and now >= self.due:
             self._walk()
@@ -182,21 +218,21 @@ class Routine:
         if self.app == "benchmark" and self.phase != "exit":
             if self.last_seen is None:
                 return ZERO
-            if now - self.last_seen > .45:
+            if now - self.last_seen > 0.45:
                 self.halt("应用画面已停更，已停止。")
                 return ZERO
-        if self.phase in ("arm","checked") and now >= self.due and not trusted_benchmark():
+        if self.phase in ("arm", "checked") and now >= self.due and not trusted_benchmark():
             self.halt("应用版本已变化，已停止。")
             return ZERO
         if self.phase == "arm" and now >= self.due:
-            self.change("mode", .11)
+            self.change("mode", 0.11)
         if self.phase == "mode":
             if now < self.due:
                 return (*MODE, 1)
             self.change("observe")
             return (*MODE, 0)
         if self.phase == "checked" and now >= self.due:
-            self.change("back", .11)
+            self.change("back", 0.11)
         if self.phase == "back":
             if now < self.due:
                 return (*BACK, 1)
@@ -209,22 +245,24 @@ class Routine:
         if self.running:
             if down:
                 return None
-            if self.app == "benchmark" and self.phase!="exit":
+            if self.app == "benchmark" and self.phase != "exit":
                 # Rust pages send new pixels only when state changes. Each
                 # direct T request is a live heartbeat, never a substitute for
                 # the new RGB frame required by observe() after a mode tap.
                 now = self.clock()
-                if self.last_seen is not None and now-self.last_seen > .45:
+                if self.last_seen is not None and now - self.last_seen > 0.45:
                     self.halt("应用触摸请求已停更，已停止。")
                     return ZERO
-                expected = self.selected if self.phase=="observe" and self.selected else self.signature
+                expected = (
+                    self.selected if self.phase == "observe" and self.selected else self.signature
+                )
                 if menu_signature(last) != expected:
                     self.halt("选择页已变化，已停止。")
                     return ZERO
                 self.last_seen = now
-                if self.phase == "observe" and self.selected and now-self.changed_at >= .1:
+                if self.phase == "observe" and self.selected and now - self.changed_at >= 0.1:
                     self.signature = self.selected
-                    self.change("checked", .55)
+                    self.change("checked", 0.55)
             return self._next_event()
         if down:
             if self.down is None:
@@ -263,16 +301,17 @@ class Routine:
                         self.halt("版本或画面已变化，已取消。")
                     else:
                         self.deadline = self.clock() + 5
-                        self.change("arm", .48)
+                        self.change("arm", 0.48)
                 else:
                     self.deadline = self.clock() + 8
                     self.expected = self.origin
-                    self.change("walk", .4)
+                    self.change("walk", 0.4)
         return ZERO
 
     def draw(self, frame):
         from desktop_ui import _text, _box, _center, PAGE, PAPER, MUTED, TEAL, INK, AMBER
         from lens import picture
+
         if self.running or self.phase == "found":
             im = picture(*frame)
             d = ImageDraw.Draw(im)
@@ -299,26 +338,33 @@ class Routine:
         _box(im, (491, 6, 627, 57), PAPER, 18)
         _center(d, 559, 31, "关闭", 19)
         if self.phase == "pick":
-            for i, (_, label) in enumerate(self.apps[self.page * 8:self.page * 8 + 8]):
+            for i, (_, label) in enumerate(self.apps[self.page * 8 : self.page * 8 + 8]):
                 x, y = 16 + i % 2 * 309, 76 + i // 2 * 76
                 _box(im, (x, y, x + 299, y + 68), PAPER, 17)
                 _center(d, x + 149, y + 34, label, 20, INK, 265)
             for x, name in ((16, "上一页"), (472, "下一页")):
                 _box(im, (x, 390, x + 152, 465), TEAL, 19)
                 _center(d, x + 76, 426, name, 20, PAPER)
-            _center(d, 320, 426, f"{self.page + 1} / {(len(self.apps)+7)//8}", 20)
+            _center(d, 320, 426, f"{self.page + 1} / {(len(self.apps) + 7) // 8}", 20)
         elif self.phase == "halt":
             _box(im, (18, 94, 622, 388), PAPER, 24)
             _center(d, 320, 208, self.reason, 22, AMBER, 568)
             _center(d, 320, 276, "轻触屏幕，返回手动操作", 18, MUTED)
         else:
             if self.app == "benchmark":
-                lines = ("切换模式并返回桌面", "1    点切换模式，核对标题和选项卡",
-                         "2    确认已切换后，点左上角返回", "不会点开始测试，也不会运行跑分。")
+                lines = (
+                    "切换模式并返回桌面",
+                    "1    点切换模式，核对标题和选项卡",
+                    "2    确认已切换后，点左上角返回",
+                    "不会点开始测试，也不会运行跑分。",
+                )
             else:
-                lines = ("定位「" + self.apps[self.selected][1] + "」",
-                         f"从第 {self.origin + 1} 页走到第 {self.destination + 1} 页",
-                         "逐页核对应用列表，并标出图标", "只翻页和定位，不会打开任何应用。")
+                lines = (
+                    "定位「" + self.apps[self.selected][1] + "」",
+                    f"从第 {self.origin + 1} 页走到第 {self.destination + 1} 页",
+                    "逐页核对应用列表，并标出图标",
+                    "只翻页和定位，不会打开任何应用。",
+                )
             _box(im, (17, 79, 623, 349), PAPER, 25)
             for i, line in enumerate(lines):
                 _text(d, 44, 118 + i * 48, line, 24 if i == 0 else 20, INK, 553, strong=i == 0)

@@ -1,190 +1,220 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>松果 CAM · 蓝牙便笺</title>
-<style>
-  * { box-sizing: border-box }
-  body { margin: 0; padding: clamp(16px,5vw,42px); font: 16px/1.6 system-ui,"Microsoft YaHei",sans-serif;
-    color: #112f32; background: radial-gradient(ellipse at 0 0,#c7f0e5,transparent 60%),#eef4f6; min-height: 100vh }
-  main { max-width: 550px; margin: 4vh auto }
-  header, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px }
-  header { justify-content: flex-start; margin: 0 5px 20px }
-  svg { color: white; background: #0b7367; border-radius: 17px; padding: 10px }
-  h1 { margin: 0; font-size: 27px; line-height: 1.25 }
-  small, output, p { margin: 0; color: #46646a; font-size: 14px }
-  section { background: white; box-shadow: 0 12px 40px #1743430e; border-radius: 24px; padding: clamp(18px,5vw,30px) }
-  #device { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-  #device:before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 9px;
-    border-radius: 50%; background: #91a9ab }
-  #device[data-online=true]:before { background: #0c9d78 }
-  button { border: 0; font: inherit; font-weight: 600; padding: 10px 18px; color: #075c52; background: #daf2ec;
-    border-radius: 14px; cursor: pointer; min-height: 46px; flex: none }
-  button:disabled { cursor: default; opacity: .53 }
-  :focus-visible { outline: 3px solid #198e7b; outline-offset: 3px }
-  #send { background: #076f65; color: white; width: 100%; margin: 16px 0 10px; min-height: 52px }
-  label { font-weight: 600 }
-  .editor { margin-top: 22px; flex-wrap: wrap }
-  textarea { display: block; resize: vertical; width: 100%; line-height: 1.5; font: inherit; font-size: 19px;
-    background: #f5f8f9; color: inherit; margin: 9px 0; border: 1px solid #cddfe0; border-radius: 14px; padding: 13px }
-  #status { min-height: 2.8em; font-size: 15px; color: #076f65 }
-  [data-warn=true], #status[data-warn=true] { color: #9b4225 }
-  ol { margin: 22px 0 0; padding-left: 28px; font-size: 15px; color: #364e55 }
-  li { padding: 2px 0 2px 4px }
-  li::marker { color: #076f65; font-weight: 650 }
-  @media (max-width: 440px) { main { margin: 9px auto } button { padding: 9px 12px } }
-</style>
-<main>
-  <header>
-    <svg width="54" height="54" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M8 9l15 14-7 6V3l7 6L8 23"/>
-    </svg>
-    <div><small>松果 CAM</small><h1>蓝牙便笺</h1></div>
-  </header>
-  <section>
-    <div class="row"><strong id="device">未连接</strong><button id="connect" disabled>选择设备</button></div>
-    <div class="row editor">
-      <label for="text">短消息</label><output id="count" for="text"></output>
-    </div>
-    <textarea id="text" rows="3" autocomplete="off" spellcheck="false" placeholder="给松果发一句话…" aria-describedby="count hint"></textarea>
-    <p id="hint"></p>
-    <button id="send" disabled>发送到松果 CAM</button>
-    <p id="status" role="status" aria-live="polite">请先在系统蓝牙设置中配对，再选择设备。</p>
-  </section>
-  <ol>
-    <li>在板上打开「设置 → 蓝牙 → 蓝牙消息传输」，点「开启可发现并接收消息」。保持页面打开，可发现时间为 2 分钟。</li>
-    <li>先用系统蓝牙配对，再点此处的「选择设备」，核对 PineaCAM。一次只用一台设备发送。</li>
-    <li>手动发送后，在板上点接收或拒绝。此页只通过蓝牙发送，不保存消息。请勿发送密码等敏感信息。</li>
-  </ol>
-</main>
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const [serviceId, rxId, txId] = [1,2,3].map(n => '6e40000' + n + '-b5a3-f393-e0a9-e50e24dcca9e');
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-const supported = window.isSecureContext && !!navigator.bluetooth?.requestDevice;
-let session = null;
-let cooldown = null;
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  />
+  <title>松果 CAM · 蓝牙便笺</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; padding: clamp(16px,5vw,42px); font: 16px/1.6 system-ui,"Microsoft YaHei",sans-serif;
+      color: #112f32; background: radial-gradient(ellipse at 0 0,#c7f0e5,transparent 60%),#eef4f6; min-height: 100vh }
+    main { max-width: 550px; margin: 4vh auto }
+    header, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+    header { justify-content: flex-start; margin: 0 5px 20px }
+    svg { color: white; background: #0b7367; border-radius: 17px; padding: 10px }
+    h1 { margin: 0; font-size: 27px; line-height: 1.25 }
+    small, output, p { margin: 0; color: #46646a; font-size: 14px }
+    section { background: white; box-shadow: 0 12px 40px #1743430e; border-radius: 24px; padding: clamp(18px,5vw,30px) }
+    #device { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    #device:before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 9px;
+      border-radius: 50%; background: #91a9ab }
+    #device[data-online=true]:before { background: #0c9d78 }
+    button { border: 0; font: inherit; font-weight: 600; padding: 10px 18px; color: #075c52; background: #daf2ec;
+      border-radius: 14px; cursor: pointer; min-height: 46px; flex: none }
+    button:disabled { cursor: default; opacity: .53 }
+    :focus-visible { outline: 3px solid #198e7b; outline-offset: 3px }
+    #send { background: #076f65; color: white; width: 100%; margin: 16px 0 10px; min-height: 52px }
+    label { font-weight: 600 }
+    .editor { margin-top: 22px; flex-wrap: wrap }
+    textarea { display: block; resize: vertical; width: 100%; line-height: 1.5; font: inherit; font-size: 19px;
+      background: #f5f8f9; color: inherit; margin: 9px 0; border: 1px solid #cddfe0; border-radius: 14px; padding: 13px }
+    #status { min-height: 2.8em; font-size: 15px; color: #076f65 }
+    [data-warn=true], #status[data-warn=true] { color: #9b4225 }
+    ol { margin: 22px 0 0; padding-left: 28px; font-size: 15px; color: #364e55 }
+    li { padding: 2px 0 2px 4px }
+    li::marker { color: #076f65; font-weight: 650 }
+    @media (max-width: 440px) { main { margin: 9px auto } button { padding: 9px 12px } }
+  </style>
+  <main>
+    <header>
+      <svg
+        width="54"
+        height="54"
+        viewBox="0 0 32 32"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 9l15 14-7 6V3l7 6L8 23" />
+      </svg>
+      <div>
+        <small>松果 CAM</small>
+        <h1>蓝牙便笺</h1>
+      </div>
+    </header>
+    <section>
+      <div class="row">
+        <strong id="device">未连接</strong><button id="connect" disabled>选择设备</button>
+      </div>
+      <div class="row editor">
+        <label for="text">短消息</label><output id="count" for="text"></output>
+      </div>
+      <textarea
+        id="text"
+        rows="3"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="给松果发一句话…"
+        aria-describedby="count hint"
+      ></textarea>
+      <p id="hint"></p>
+      <button id="send" disabled>发送到松果 CAM</button>
+      <p id="status" role="status" aria-live="polite">请先在系统蓝牙设置中配对，再选择设备。</p>
+    </section>
+    <ol>
+      <li>
+        在板上打开「设置 → 蓝牙 →
+        蓝牙消息传输」，点「开启可发现并接收消息」。保持页面打开，可发现时间为 2 分钟。
+      </li>
+      <li>先用系统蓝牙配对，再点此处的「选择设备」，核对 PineaCAM。一次只用一台设备发送。</li>
+      <li>
+        手动发送后，在板上点接收或拒绝。此页只通过蓝牙发送，不保存消息。请勿发送密码等敏感信息。
+      </li>
+    </ol>
+  </main>
+  <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const [serviceId, rxId, txId] = [1,2,3].map(n => '6e40000' + n + '-b5a3-f393-e0a9-e50e24dcca9e');
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const supported = window.isSecureContext && !!navigator.bluetooth?.requestDevice;
+    let session = null;
+    let cooldown = null;
 
-function report(text, warn = false) {
-  $('status').textContent = text;
-  $('status').dataset.warn = String(warn);
-}
-function redraw() {
-  const ready = !!session?.ready;
-  const pending = !!session?.pending;
-  $('device').textContent = ready ? session.device.name || '已连接' : session ? '连接中…' : '未连接';
-  $('device').dataset.online = String(ready);
-  $('connect').disabled = !supported || (!!session && !ready);
-  $('connect').textContent = ready ? '断开连接' : '选择设备';
-  const value = $('text').value;
-  const chars = Array.from(value).length;
-  const bytes = encoder.encode(value).length;
-  const tooLong = chars > 36 || bytes > 120;
-  const control = /[\u0000-\u001f\u007f-\u009f]/u.test(value);
-  $('count').textContent = chars + '/36 字 · ' + bytes + '/120 字节';
-  $('count').dataset.warn = String(tooLong);
-  $('hint').textContent = tooLong ? '消息过长，请删减内容。' : control ? '请输入单行文字，去掉换行或控制字符。' :
-    '默认 MTU 下单次可发 20 字节，约 6 个汉字。更长的消息取决于设备支持。';
-  $('hint').dataset.warn = String(tooLong || control || bytes > 20);
-  $('text').readOnly = pending;
-  $('send').disabled = !ready || pending || !!cooldown || tooLong || control || !value.trim();
-  $('send').textContent = pending ? '等待板上确认…' : '发送到松果 CAM';
-}
-function closeLink(link, reason, warn = false) {
-  if (session !== link) return;
-  session = null;
-  clearTimeout(link.pending?.timer);
-  link.tx?.removeEventListener('characteristicvaluechanged',link.notify);
-  link.device?.removeEventListener('gattserverdisconnected',link.lost);
-  try { link.device?.gatt?.disconnect(); } catch {}
-  redraw();
-  report(reason, warn);
-}
-function finish(link) {
-  const p = link.pending;
-  // Notifications can arrive before the browser resolves the write callback.
-  if (session !== link || !p?.written || !p.ack) return;
-  clearTimeout(p.timer);
-  link.pending = null;
-  const accepted = p.ack === 'OK';
-  if (accepted) $('text').value = '';
-  report(accepted ? '板上已确认接收。' : '板上已拒绝。消息保留在编辑框中。', !accepted);
-  redraw();
-}
-async function selectDevice() {
-  if (!supported || session) return;
-  const link = session = {};
-  redraw();
-  report('请核对并选择已配对的 PineaCAM。');
-  try {
-    link.device = await navigator.bluetooth.requestDevice({filters: [{services: [serviceId]}]});
-    if (session !== link) return;
-    link.lost = () => closeLink(link, link.pending ? '蓝牙断开，结果未知。请在板上核对后再发。' : '连接已断开，请重新选择设备。', true);
-    link.device.addEventListener('gattserverdisconnected', link.lost);
-    report('正在连接蓝牙并订阅回执…');
-    const server = await link.device.gatt.connect();
-    if (session !== link) return;
-    const service = await server.getPrimaryService(serviceId);
-    if (session !== link) return;
-    link.rx = await service.getCharacteristic(rxId);
-    if (session !== link) return;
-    if (!link.rx.writeValueWithResponse) throw new Error('response');
-    link.tx = await service.getCharacteristic(txId);
-    if (session !== link) return;
-    link.notify = event => {
-      if (session !== link || !link.pending || link.pending.ack) return;
-      const reply = decoder.decode(event.target.value);
-      if (reply !== 'OK' && reply !== 'DECLINED') return;
-      link.pending.ack = reply;
-      finish(link);
-    };
-    link.tx.addEventListener('characteristicvaluechanged', link.notify);
-    await link.tx.startNotifications();
-    if (session !== link) return;
-    link.ready = true;
+    function report(text, warn = false) {
+      $('status').textContent = text;
+      $('status').dataset.warn = String(warn);
+    }
+    function redraw() {
+      const ready = !!session?.ready;
+      const pending = !!session?.pending;
+      $('device').textContent = ready ? session.device.name || '已连接' : session ? '连接中…' : '未连接';
+      $('device').dataset.online = String(ready);
+      $('connect').disabled = !supported || (!!session && !ready);
+      $('connect').textContent = ready ? '断开连接' : '选择设备';
+      const value = $('text').value;
+      const chars = Array.from(value).length;
+      const bytes = encoder.encode(value).length;
+      const tooLong = chars > 36 || bytes > 120;
+      const control = /[\u0000-\u001f\u007f-\u009f]/u.test(value);
+      $('count').textContent = chars + '/36 字 · ' + bytes + '/120 字节';
+      $('count').dataset.warn = String(tooLong);
+      $('hint').textContent = tooLong ? '消息过长，请删减内容。' : control ? '请输入单行文字，去掉换行或控制字符。' :
+        '默认 MTU 下单次可发 20 字节，约 6 个汉字。更长的消息取决于设备支持。';
+      $('hint').dataset.warn = String(tooLong || control || bytes > 20);
+      $('text').readOnly = pending;
+      $('send').disabled = !ready || pending || !!cooldown || tooLong || control || !value.trim();
+      $('send').textContent = pending ? '等待板上确认…' : '发送到松果 CAM';
+    }
+    function closeLink(link, reason, warn = false) {
+      if (session !== link) return;
+      session = null;
+      clearTimeout(link.pending?.timer);
+      link.tx?.removeEventListener('characteristicvaluechanged',link.notify);
+      link.device?.removeEventListener('gattserverdisconnected',link.lost);
+      try { link.device?.gatt?.disconnect(); } catch {}
+      redraw();
+      report(reason, warn);
+    }
+    function finish(link) {
+      const p = link.pending;
+      // Notifications can arrive before the browser resolves the write callback.
+      if (session !== link || !p?.written || !p.ack) return;
+      clearTimeout(p.timer);
+      link.pending = null;
+      const accepted = p.ack === 'OK';
+      if (accepted) $('text').value = '';
+      report(accepted ? '板上已确认接收。' : '板上已拒绝。消息保留在编辑框中。', !accepted);
+      redraw();
+    }
+    async function selectDevice() {
+      if (!supported || session) return;
+      const link = session = {};
+      redraw();
+      report('请核对并选择已配对的 PineaCAM。');
+      try {
+        link.device = await navigator.bluetooth.requestDevice({filters: [{services: [serviceId]}]});
+        if (session !== link) return;
+        link.lost = () => closeLink(link, link.pending ? '蓝牙断开，结果未知。请在板上核对后再发。' : '连接已断开，请重新选择设备。', true);
+        link.device.addEventListener('gattserverdisconnected', link.lost);
+        report('正在连接蓝牙并订阅回执…');
+        const server = await link.device.gatt.connect();
+        if (session !== link) return;
+        const service = await server.getPrimaryService(serviceId);
+        if (session !== link) return;
+        link.rx = await service.getCharacteristic(rxId);
+        if (session !== link) return;
+        if (!link.rx.writeValueWithResponse) throw new Error('response');
+        link.tx = await service.getCharacteristic(txId);
+        if (session !== link) return;
+        link.notify = event => {
+          if (session !== link || !link.pending || link.pending.ack) return;
+          const reply = decoder.decode(event.target.value);
+          if (reply !== 'OK' && reply !== 'DECLINED') return;
+          link.pending.ack = reply;
+          finish(link);
+        };
+        link.tx.addEventListener('characteristicvaluechanged', link.notify);
+        await link.tx.startNotifications();
+        if (session !== link) return;
+        link.ready = true;
+        redraw();
+        report('蓝牙已连接。点发送后，请在板上确认。');
+      } catch (error) {
+        const cancelled = !link.device && error.name === 'NotFoundError';
+        closeLink(link, cancelled ? '未选择设备。' : error.message === 'response' ?
+          '浏览器缺少带响应写入支持，请更换浏览器。' : '连接未完成。请确认已配对、蓝牙已开启，并重新开启板上可发现。', !cancelled);
+      }
+    }
+    async function send() {
+      redraw();
+      if ($('send').disabled) return;
+      const link = session;
+      const p = link.pending = {};
+      // The board permits one message per 1.5 seconds. Never queue retries.
+      cooldown = setTimeout(() => { cooldown = null; redraw(); }, 1600);
+      p.timer = setTimeout(() => {
+        if (link.pending === p) closeLink(link, '未收到回执，已断开且未重发。请先在板上核对。', true);
+      }, 30000);
+      redraw();
+      report('正在发送…');
+      try {
+        await link.rx.writeValueWithResponse(encoder.encode($('text').value));
+        if (session !== link || link.pending !== p) return;
+        p.written = true;
+        report('请在板上点接收或拒绝。');
+        finish(link);
+      } catch {
+        closeLink(link, '写入未确认，请核对板上提示、配对和可发现状态。可尝试缩短到 20 字节以内。', true);
+      }
+    }
+    $('text').addEventListener('input', redraw);
+    $('connect').addEventListener('click', () => {
+      if (!session) return selectDevice();
+      closeLink(session, session.pending ? '已断开，结果未知。请先在板上核对。' : '已断开。', !!session.pending);
+    });
+    $('send').addEventListener('click', send);
+    window.addEventListener('pagehide', () => { if (session) closeLink(session, '已断开。'); });
+    if (!supported) report(window.isSecureContext ?
+      '此浏览器不支持 Web Bluetooth，请使用支持它的桌面或 Android 浏览器。' :
+      '请通过本机 localhost 或 HTTPS 打开此页，普通局域网 HTTP 无法访问蓝牙。', true);
     redraw();
-    report('蓝牙已连接。点发送后，请在板上确认。');
-  } catch (error) {
-    const cancelled = !link.device && error.name === 'NotFoundError';
-    closeLink(link, cancelled ? '未选择设备。' : error.message === 'response' ?
-      '浏览器缺少带响应写入支持，请更换浏览器。' : '连接未完成。请确认已配对、蓝牙已开启，并重新开启板上可发现。', !cancelled);
-  }
-}
-async function send() {
-  redraw();
-  if ($('send').disabled) return;
-  const link = session;
-  const p = link.pending = {};
-  // The board permits one message per 1.5 seconds. Never queue retries.
-  cooldown = setTimeout(() => { cooldown = null; redraw(); }, 1600);
-  p.timer = setTimeout(() => {
-    if (link.pending === p) closeLink(link, '未收到回执，已断开且未重发。请先在板上核对。', true);
-  }, 30000);
-  redraw();
-  report('正在发送…');
-  try {
-    await link.rx.writeValueWithResponse(encoder.encode($('text').value));
-    if (session !== link || link.pending !== p) return;
-    p.written = true;
-    report('请在板上点接收或拒绝。');
-    finish(link);
-  } catch {
-    closeLink(link, '写入未确认，请核对板上提示、配对和可发现状态。可尝试缩短到 20 字节以内。', true);
-  }
-}
-$('text').addEventListener('input', redraw);
-$('connect').addEventListener('click', () => {
-  if (!session) return selectDevice();
-  closeLink(session, session.pending ? '已断开，结果未知。请先在板上核对。' : '已断开。', !!session.pending);
-});
-$('send').addEventListener('click', send);
-window.addEventListener('pagehide', () => { if (session) closeLink(session, '已断开。'); });
-if (!supported) report(window.isSecureContext ?
-  '此浏览器不支持 Web Bluetooth，请使用支持它的桌面或 Android 浏览器。' :
-  '请通过本机 localhost 或 HTTPS 打开此页，普通局域网 HTTP 无法访问蓝牙。', true);
-redraw();
-</script>
+  </script>
 </html>

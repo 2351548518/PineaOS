@@ -1,4 +1,5 @@
 """SelfLearnClassifier bridge. No file writes on startup or per-frame updates."""
+
 import math
 import os
 from pathlib import Path
@@ -55,6 +56,7 @@ class LearningAdapter(VisionAdapter):
     def _load(self, source):
         """Release the old model first. Keep at most one SDK network resident."""
         from maix import nn
+
         self._detector = None
         self._detector = model = nn.SelfLearnClassifier(model=_MODEL)
         self._labels = []
@@ -67,12 +69,15 @@ class LearningAdapter(VisionAdapter):
             return
         labels = list(model.load(str(source)) or [])
         count = model.class_num()
-        self._labels = [str(labels[i]) if i < len(labels) else f"Class {i+1}" for i in range(count)]
+        self._labels = [
+            str(labels[i]) if i < len(labels) else f"Class {i + 1}" for i in range(count)
+        ]
         self._origin = "legacy" if source == _LEGACY else "private"
 
     def _crop(self, img):
-        return img.resize(self._detector.input_width(), self._detector.input_height(),
-                          self._image.Fit.FIT_COVER)
+        return img.resize(
+            self._detector.input_width(), self._detector.input_height(), self._image.Fit.FIT_COVER
+        )
 
     def _objects(self, img):
         model = self._detector
@@ -127,7 +132,7 @@ class LearningAdapter(VisionAdapter):
                 model.add_class(self._crop(self._frame))
                 if model.class_num() != before_classes + 1:
                     raise RuntimeError("class not added")
-                self._labels.append(f"Class {before_classes+1}")
+                self._labels.append(f"Class {before_classes + 1}")
             elif operation == "sample":
                 model.add_sample(self._crop(self._frame))
                 if model.sample_num() <= before_samples:
@@ -144,6 +149,7 @@ class LearningAdapter(VisionAdapter):
                 raise IOError("classifier save rejected")
             if result is not None and result is not True and result != 0:
                 from maix import err
+
                 if result != err.Err.ERR_NONE:
                     raise IOError("classifier save failed")
             _publish(stage, current)
@@ -161,35 +167,40 @@ class LearningAdapter(VisionAdapter):
                     raise ValueError("unsupported model")
                 self._acquire()
                 from maix import camera, image
+
                 self._method = "learning"
                 self._image = image
                 self._load(self._source())
-                self._camera = camera.Camera(640,480)
-                return "vision","ready"
+                self._camera = camera.Camera(640, 480)
+                return "vision", "ready"
             except Exception as exc:
                 self._diagnose(exc)
                 self.close()
-                return "vision","error"
+                return "vision", "error"
         if key == "freeze" and self._pending is None:
             self._manual_pause = value == "1"
-            return super().request(key,value)
+            return super().request(key, value)
         if key == "learn_cancel":
             self._pending = None
             self._paused = self._manual_pause
-            return "learning","cancelled"
+            return "learning", "cancelled"
         if key == "learn_prepare":
-            if self._pending or self._frame is None or value not in ("class","sample","train","clear","undo"):
-                return "learning","denied"
-            if value in ("sample","train","clear") and not self._detector.class_num():
-                return "learning","empty"
+            if (
+                self._pending
+                or self._frame is None
+                or value not in ("class", "sample", "train", "clear", "undo")
+            ):
+                return "learning", "denied"
+            if value in ("sample", "train", "clear") and not self._detector.class_num():
+                return "learning", "empty"
             if value == "undo" and not self._undo:
-                return "learning","denied"
+                return "learning", "denied"
             self._pending = value
             self._paused = True
-            return "learning","prepared"
+            return "learning", "prepared"
         if key == "learn_commit":
             if self._pending is None or value != self._pending or not self._paused:
-                return "learning","denied"
+                return "learning", "denied"
             self._pending = None
             self._manual_pause = self._paused = False
             try:
@@ -200,11 +211,11 @@ class LearningAdapter(VisionAdapter):
             # before restoring the last successfully published model.
             try:
                 self._load(self._source())
-                return "learning","failed"
+                return "learning", "failed"
             except Exception as exc:
                 self._diagnose(exc)
                 self.close()
-                return "vision","error"
+                return "vision", "error"
         return None
 
     def close(self):

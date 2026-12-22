@@ -12,42 +12,82 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 NAMES = Path(__file__).with_name("source_names.toml")
 EXTENSIONS = {
-    ".bat", ".c", ".cc", ".cjs", ".cmd", ".cpp", ".cxx", ".h", ".hpp", ".js",
-    ".mjs", ".ps1", ".py", ".rs", ".sh", ".ts", ".tsx",
+    ".bash",
+    ".hh",
+    ".hxx",
+    ".html",
+    ".jsx",
+    ".psm1",
+    ".pyi",
+    ".zsh",
+    ".bat",
+    ".c",
+    ".cc",
+    ".cjs",
+    ".cmd",
+    ".cpp",
+    ".cxx",
+    ".h",
+    ".hpp",
+    ".js",
+    ".mjs",
+    ".ps1",
+    ".py",
+    ".rs",
+    ".sh",
+    ".ts",
+    ".tsx",
 }
 # Add a name here only if the number identifies a chip, API, algorithm or format.
 TERMS = {
-    "aarch64", "arm64", "ax630c", "crc32", "h264", "h265", "i2c", "i2s", "ipv4",
-    "ipv6", "mp3", "mp4", "o5", "sha256", "utf8", "v4l2", "yolo11",
+    "aarch64",
+    "arm64",
+    "ax630c",
+    "crc32",
+    "h264",
+    "h265",
+    "i2c",
+    "i2s",
+    "ipv4",
+    "ipv6",
+    "mp3",
+    "mp4",
+    "o5",
+    "sha256",
+    "utf8",
+    "v4l2",
+    "yolo11",
 }
 # Package-manager hooks run in priority order. Keep their published names.
 HOOKS = {"services/PineaNetwork/system/61-pinea-dns", "services/PineaNetwork/system/pinea-idle"}
 
 
-# Grandfather only exact pre-existing module roots referenced by manifests,
-# board staging scripts or frozen captures. No wildcard for new numbered paths.
-COMPATIBILITY_DIRS = {
-    "agent/MiniCPM_Go/docs/prototype63",
-    "agent/MiniCPM_Go/docs/qa53",
-    "agent/MiniCPM_Go/native/agent/mcp51",
-    "agent/MiniCPM_Go/native/ui53",
-    "agent/MiniCPM_Go/native/voice52",
-    "agent/MiniCPM_Go/tests/fixtures/v53_ui",
-    "agent/MiniCPM_Go/tools/offline70",
-    "desktop/PineaDesk/docs/control42",
-    "desktop/PineaDesk/tools/pets32",
-    "frameworks/PineaSDK/native59",
-}
 # Deployed application/service names are public IDs, not release counters.
 PRODUCT_DIRS = {
-    "apps/map_ocr_cam2", "apps/map_omni_cam2", "apps/map_vision_cam2",
-    "apps/map_voxcpm_cam2", "apps/thermal160_camera", "apps/thermal256_camera",
-    "apps/thermal256_night_vision", "apps/yolo11_seg", "hardware/ax630c",
+    "apps/map_ocr_cam2",
+    "apps/map_omni_cam2",
+    "apps/map_vision_cam2",
+    "apps/map_voxcpm_cam2",
+    "apps/thermal160_camera",
+    "apps/thermal256_camera",
+    "apps/thermal256_night_vision",
+    "apps/yolo11_seg",
+    "hardware/ax630c",
     "services/o5-board-status",
 }
-NATIVE = {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".rs"}
-INCLUDE = re.compile(r'^[ \t]*(?:#[ \t]*include[ \t]*|#\[path\s*=\s*|'
-                     r'include(?:_bytes|_str)?!\(\s*)"([^"\n]+)"', re.MULTILINE)
+# The filename is part of the firmware identity or the system loading order.
+DEPLOYED_FILES = HOOKS | {
+    "desktop/PineaDesk/tests/fixtures/firmware_1_1_12.json",
+    "system/config/62-pinea.conf",
+    "system/config/95-pinea-speaker.conf",
+    "system/config/98-pinea-bt.conf",
+}
+NATIVE = {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".hh", ".hxx", ".rs"}
+INCLUDE = re.compile(
+    r'^[ \t]*(?:#[ \t]*include[ \t]*|#\[path\s*=\s*|'
+    r'include(?:_bytes|_str)?!\(\s*)"([^"\n]+)"',
+    re.MULTILINE,
+)
 INCLUDE_ROOTS = {
     "services/PineaBluetooth/tests": "services/PineaBluetooth/src",
     "services/PineaNetwork/tests": "agent/MiniCPM_Go/native/agent/models",
@@ -60,17 +100,31 @@ EXTERNAL_HEADERS = {
 
 
 def valid_directory(path):
-    if not path.name.isascii():
+    if not path.as_posix().isascii() or not re.fullmatch(r"[A-Za-z_.-][A-Za-z0-9_.-]*", path.name):
         return False
     if not re.search("[0-9]", path.name):
         return True
     name = path.as_posix()
-    if name in PRODUCT_DIRS or name in COMPATIBILITY_DIRS:
+    if name in PRODUCT_DIRS:
         return True
     if re.fullmatch(r"system/kernel/config/linux-\d+\.\d+\.\d+", name):
         return True
-    return all(not re.search("[0-9]", word) or word in TERMS
-               for word in re.split("[-_]", path.name))
+    return all(
+        not re.search("[0-9]", word) or word in TERMS for word in re.split("[-_]", path.name)
+    )
+
+
+def valid_path(path):
+    """Cover docs, manifests and assets as well as executable source names."""
+    if not path.as_posix().isascii() or not re.fullmatch(r"[A-Za-z0-9_.-]+", path.name):
+        return False
+    if is_source(path):
+        return valid_filename(path)
+    if path.as_posix() in DEPLOYED_FILES:
+        return True
+    return all(
+        not re.search("[0-9]", word) or word in TERMS for word in re.split("[-_.]", path.name)
+    )
 
 
 def native_includes(path, data, tracked):
@@ -84,6 +138,22 @@ def native_includes(path, data, tracked):
             roots.append(alternate)
         if not any(posixpath.normpath(posixpath.join(base, name)) in tracked for base in roots):
             yield f"{path}: untracked or incorrectly cased include {name!r}"
+
+
+DOC_LINK = re.compile(r"\]\(([^#)\s]+)(?:#[^)]*)?\)")
+
+
+def documentation_links(path, text, tracked):
+    """Check repository-relative source links. Logs and adjacent reference repos are external."""
+    for href in DOC_LINK.findall(text):
+        if ":" in href or href.startswith("/"):
+            continue
+        target = posixpath.normpath(posixpath.join(path.parent.as_posix(), href))
+        if target.startswith("../"):
+            continue
+        suffix = PurePosixPath(target).suffix.lower()
+        if suffix in EXTENSIONS | {".md", ".toml"} and target not in tracked:
+            yield f"{path}: missing or incorrectly cased source link {href!r}"
 
 
 def unique_keys(items):
@@ -121,7 +191,7 @@ def valid_filename(path):
     stem = path.stem
     if path.suffix in {".js", ".mjs", ".cjs", ".ts", ".tsx"}:
         stem = stem.removesuffix(".test")
-    if path.suffix == ".py" and stem in {"__init__", "__main__"}:
+    if path.suffix in (".py", ".pyi") and stem in {"__init__", "__main__"}:
         return True
     return all(re.fullmatch("[a-z]+", word) or word in TERMS for word in stem.split("_"))
 
@@ -129,7 +199,7 @@ def valid_filename(path):
 def issues(path, data):
     if not valid_filename(path):
         yield "use ASCII lower_snake_case without iteration numbers"
-    if path.suffix == ".py" and path.stem in sys.stdlib_module_names:
+    if path.suffix in (".py", ".pyi") and path.stem in sys.stdlib_module_names:
         yield "module shadows Python standard library"
     if data.startswith(b"\xef\xbb\xbf"):
         yield "UTF-8 BOM"
@@ -163,42 +233,73 @@ def validate_names(names, tracked):
         current.add(new.casefold())
 
 
+def lookup_path(key, names, directories, tracked):
+    """Resolve direct and intermediate paths without inventing missing files."""
+    if key in names:
+        return names[key]
+    for old, new in directories.items():
+        if key == old:
+            return new
+        if key.startswith(old + "/"):
+            updated = new + key[len(old) :]
+            if updated in tracked:
+                return updated
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lookup", metavar="OLD_PATH", help="look up a former repository path")
     args = parser.parse_args()
-    names = tomllib.loads(NAMES.read_text(encoding="utf-8"))["renamed"]
+    index = tomllib.loads(NAMES.read_text(encoding="utf-8"))
+    names, moved = index["renamed"], index["directories"]
+    tracked = set(
+        subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+        .decode("utf-8")
+        .split("\0")[:-1]
+    )
     if args.lookup:
         key = PurePosixPath(args.lookup.replace("\\", "/")).as_posix()
-        if key not in names:
+        result = lookup_path(key, names, moved, tracked)
+        if not result:
             parser.error("no migration recorded for this exact repository path")
-        print(names[key])
+        print(result)
         return 0
-    tracked = set(subprocess.check_output(
-        ["git", "ls-files", "-z"], cwd=ROOT
-    ).decode("utf-8").split("\0")[:-1])
     errors = list(validate_names(names, tracked))
     seen = set()
-    directories = {parent for name in tracked for parent in PurePosixPath(name).parents
-                   if parent != PurePosixPath(".")}
+    directories = {
+        parent
+        for name in tracked
+        for parent in PurePosixPath(name).parents
+        if parent != PurePosixPath(".")
+    }
+    errors.extend(validate_names(moved, {p.as_posix() for p in directories}))
     for directory in sorted(directories):
         if not valid_directory(directory):
             errors.append(f"{directory}: use ASCII directory names without release counters")
     if len({p.as_posix().casefold() for p in directories}) != len(directories):
         errors.append("case-insensitive directory collision")
+    all_paths = {p.as_posix().casefold() for p in directories}
     configs = 0
     for name in sorted(tracked):
         path = PurePosixPath(name)
+        if path.suffix == ".md":
+            errors.extend(documentation_links(path, (ROOT / path).read_text("utf-8"), tracked))
         if path.suffix in {".toml", ".json"}:
             try:
                 validate_config(path, ROOT.joinpath(path).read_bytes())
             except ValueError as error:
                 errors.append(f"{path}: {error}")
             configs += 1
+        if name.casefold() in all_paths:
+            errors.append(f"case-insensitive path collision: {name}")
+        all_paths.add(name.casefold())
         if not is_source(path):
+            if not valid_path(path):
+                errors.append(
+                    f"{path}: use portable descriptive filenames without release counters"
+                )
             continue
-        if name.casefold() in seen:
-            errors.append(f"case-insensitive collision: {name}")
         seen.add(name.casefold())
         data = ROOT.joinpath(path).read_bytes()
         errors.extend(f"{name}: {problem}" for problem in issues(path, data))
@@ -207,8 +308,10 @@ def main():
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
-    print(f"Style: {len(seen)} sources, {len(directories)} directories, "
-          f"{configs} configurations, {len(names)} historical paths")
+    print(
+        f"Style: {len(seen)} sources, {len(directories)} directories, "
+        f"{configs} configurations, {len(names)} historical paths"
+    )
     return 0
 
 

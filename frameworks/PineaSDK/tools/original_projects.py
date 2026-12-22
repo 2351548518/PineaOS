@@ -4,6 +4,7 @@ The application list comes from the manifest, never from untrusted CLI paths.
 Only public metadata and the declared icon are copied by --generate. A private
 single-app tar is produced only by an explicit --export-original.
 """
+
 import argparse
 import csv
 import hashlib
@@ -16,7 +17,10 @@ import tarfile
 import tempfile
 
 PROJECTS = Path(__file__).resolve().parents[3] / "apps"
-BACKUP = Path(os.environ.get("PINEA_BACKUP_ROOT") or PROJECTS.parents[1] / "_backups").resolve() / "pre-rust-016"
+BACKUP = (
+    Path(os.environ.get("PINEA_BACKUP_ROOT") or PROJECTS.parents[1] / "_backups").resolve()
+    / "pre-rust-016"
+)
 ARCHIVE = "pineacam-apps-1.1.12.tar.gz"
 MANIFEST_SHA = "fd09992f8ac02fbd8dd52bff0a955c6c59524a7f6e1204176060844e97401193"
 PREFIX = "maixapp/apps/"
@@ -33,23 +37,46 @@ LABELS = {
     "yolo_obb": "旋转目标检测",
     "ocr": "文字识别",
     "hand_landmarks": "手部关键点",
-    "app_store": "应用商店", "camera": "相机", "classifier": "图像分类",
-    "desktop_monitor": "桌面监视器", "detector": "目标检测", "face_emotion": "表情识别",
-    "face_landmarks": "人脸关键点", "face_recognizer": "人脸识别", "face_tracking": "人脸跟踪",
-    "find_blobs": "色块检测", "gesture_classifier": "手势分类",
-    "http_file_browser": "HTTP 文件浏览器", "image_generation": "图像生成",
-    "line_tracking": "巡线", "local_chat": "本地对话", "local_vlm": "本地视觉语言模型",
-    "maixhub": "MaixHub 客户端", "map_ocr_cam2": "MiniCPM 文档识别",
-    "map_omni_cam2": "MiniCPM-O Harness", "map_vision_cam2": "MiniCPM 视觉理解",
-    "map_voxcpm_cam2": "VoxCPM 语音合成", "modelbest_update": "ModelBest 更新",
-    "mouse": "鼠标模拟器", "picoclaw": "PicoClaw", "rtmp_live": "RTMP 直播",
-    "rtsp_stream": "RTSP 推流", "scan_qrcode": "二维码扫描",
-    "self_learn_classifier": "自学习分类", "self_learn_tracker": "自学习跟踪",
-    "speech": "语音识别", "thermal160_camera": "160 热成像",
-    "thermal256_camera": "256 热成像", "thermal256_night_vision": "256 热成像夜视",
-    "thermal_camera": "热成像", "tof_camera": "ToF 测距", "tracker_counter": "跟踪计数",
-    "usb_hand_ctrl": "USB 手势控制", "usb_pose_mario": "USB 姿态控制",
-    "webrtc_stream": "WebRTC 推流", "yoloworld": "YOLO-World 检测",
+    "app_store": "应用商店",
+    "camera": "相机",
+    "classifier": "图像分类",
+    "desktop_monitor": "桌面监视器",
+    "detector": "目标检测",
+    "face_emotion": "表情识别",
+    "face_landmarks": "人脸关键点",
+    "face_recognizer": "人脸识别",
+    "face_tracking": "人脸跟踪",
+    "find_blobs": "色块检测",
+    "gesture_classifier": "手势分类",
+    "http_file_browser": "HTTP 文件浏览器",
+    "image_generation": "图像生成",
+    "line_tracking": "巡线",
+    "local_chat": "本地对话",
+    "local_vlm": "本地视觉语言模型",
+    "maixhub": "MaixHub 客户端",
+    "map_ocr_cam2": "MiniCPM 文档识别",
+    "map_omni_cam2": "MiniCPM-O Harness",
+    "map_vision_cam2": "MiniCPM 视觉理解",
+    "map_voxcpm_cam2": "VoxCPM 语音合成",
+    "modelbest_update": "ModelBest 更新",
+    "mouse": "鼠标模拟器",
+    "picoclaw": "PicoClaw",
+    "rtmp_live": "RTMP 直播",
+    "rtsp_stream": "RTSP 推流",
+    "scan_qrcode": "二维码扫描",
+    "self_learn_classifier": "自学习分类",
+    "self_learn_tracker": "自学习跟踪",
+    "speech": "语音识别",
+    "thermal160_camera": "160 热成像",
+    "thermal256_camera": "256 热成像",
+    "thermal256_night_vision": "256 热成像夜视",
+    "thermal_camera": "热成像",
+    "tof_camera": "ToF 测距",
+    "tracker_counter": "跟踪计数",
+    "usb_hand_ctrl": "USB 手势控制",
+    "usb_pose_mario": "USB 姿态控制",
+    "webrtc_stream": "WebRTC 推流",
+    "yoloworld": "YOLO-World 检测",
 }
 
 
@@ -61,8 +88,12 @@ def digest(stream):
 
 
 def valid_name(name):
-    return (name.isprintable() and "\\" not in name and ":" not in name
-            and not any(s in ("", ".", "..") for s in name.split("/")))
+    return (
+        name.isprintable()
+        and "\\" not in name
+        and ":" not in name
+        and not any(s in ("", ".", "..") for s in name.split("/"))
+    )
 
 
 def snapshot():
@@ -70,8 +101,11 @@ def snapshot():
     if hashlib.sha256(raw).hexdigest() != MANIFEST_SHA:
         raise ValueError("备份清单与已核验版本不一致")
     manifest = json.loads(raw)
-    ids = {k[len(PREFIX):] for k, v in manifest["files"].items()
-           if k.startswith(PREFIX) and k.count("/") == 2 and v == "dir"}
+    ids = {
+        k[len(PREFIX) :]
+        for k, v in manifest["files"].items()
+        if k.startswith(PREFIX) and k.count("/") == 2 and v == "dir"
+    }
     if ids - EXCLUDE != set(LABELS) or not EXCLUDE <= ids:
         raise ValueError("应用目录清单与当前版本不一致")
     return manifest
@@ -81,9 +115,12 @@ def public_info(app, raw):
     # Read a strict subset. Never copy YAML templates, credentials or config.
     text = raw.decode("utf-8-sig")
     data = {}
-    for field, pattern in (("id", r"[a-z0-9_]+"), ("name", r"[A-Za-z0-9 ._-]{1,64}"),
-                           ("version", r"\d+\.\d+\.\d+"),
-                           ("icon", r"[A-Za-z0-9_./-]{1,128}\.(?:png|json)")):
+    for field, pattern in (
+        ("id", r"[a-z0-9_]+"),
+        ("name", r"[A-Za-z0-9 ._-]{1,64}"),
+        ("version", r"\d+\.\d+\.\d+"),
+        ("icon", r"[A-Za-z0-9_./-]{1,128}\.(?:png|json)"),
+    ):
         found = re.search(r"(?m)^" + field + r":[ \t]*(" + pattern + r")[ \t]*\r?$", text)
         if found:
             data[field] = found.group(1).strip()
@@ -112,7 +149,10 @@ def verify(manifest, ids, target=None):
     for key, value in manifest["files"].items():
         if key.startswith(PREFIX) and key.split("/")[2] in ids:
             expected[key] = value
-    if any(expected.get(PREFIX + app) != "dir" or PREFIX + app + "/app.yaml" not in expected for app in ids):
+    if any(
+        expected.get(PREFIX + app) != "dir" or PREFIX + app + "/app.yaml" not in expected
+        for app in ids
+    ):
         raise ValueError("应用目录或元数据缺失")
     summary = {a: dict(files=0, size=0) for a in ids}
     with (BACKUP / ARCHIVE).open("rb") as fp:
@@ -171,8 +211,9 @@ class HashReader:
 
 def icons(manifest, summary):
     """Return only declared application icons, independently hash-checked."""
-    wanted = {PREFIX + app + "/" + info["icon"]: app for app, info in summary.items()
-              if "icon" in info}
+    wanted = {
+        PREFIX + app + "/" + info["icon"]: app for app, info in summary.items() if "icon" in info
+    }
     result = {}
     with tarfile.open(BACKUP / ARCHIVE, "r|gz") as ar:
         for entry in ar:
@@ -206,7 +247,8 @@ def project_files(app, info, icon):
         yaml["icon"] = "icon" + Path(info["icon"]).suffix
         files["reference/" + yaml["icon"]] = icon
     files["reference/app.yaml"] = "".join(
-        f"{k}: {json.dumps(v)}\n" for k, v in yaml.items()).encode()
+        f"{k}: {json.dumps(v)}\n" for k, v in yaml.items()
+    ).encode()
     files["project.toml"] = f'''[project]
 id = "{app}"
 label = "{label}"
@@ -278,8 +320,17 @@ def private_directory(root):
             sid = next(csv.reader([out.decode(errors="replace").strip()]))[-1]
             if not re.fullmatch(r"S-\d+(?:-\d+)+", sid):
                 raise ValueError("无法核验本机用户")
-            subprocess.run([system / "icacls.exe", path, "/inheritance:r", "/grant:r",
-                            "*" + sid + ":(OI)(CI)F"], check=True, capture_output=True)
+            subprocess.run(
+                [
+                    system / "icacls.exe",
+                    path,
+                    "/inheritance:r",
+                    "/grant:r",
+                    "*" + sid + ":(OI)(CI)F",
+                ],
+                check=True,
+                capture_output=True,
+            )
         else:
             path.chmod(0o700)
         return path
@@ -294,8 +345,12 @@ def export(manifest, app):
     root = private_directory(BACKUP.parent)
     output = root / (app + ".tar")
     try:
-        with os.fdopen(os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY |
-                               getattr(os, "O_BINARY", 0), 0o600), "wb") as fp:
+        with os.fdopen(
+            os.open(
+                output, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600
+            ),
+            "wb",
+        ) as fp:
             with tarfile.open(fileobj=fp, mode="w|") as target:
                 verify(manifest, {app}, target)
         return output
@@ -312,7 +367,9 @@ def main(app=None, project=None):
     if app is None:
         actions.add_argument("--generate", action="store_true", help="仅创建尚不存在的项目")
     else:
-        actions.add_argument("--export-original", action="store_true", help="导出本应用的私有 tar 归档")
+        actions.add_argument(
+            "--export-original", action="store_true", help="导出本应用的私有 tar 归档"
+        )
     args = parser.parse_args()
     try:
         if not (BACKUP / "manifest.json").is_file():
@@ -324,8 +381,12 @@ def main(app=None, project=None):
             print(export(manifest, app))
             return
         summary = verify(manifest, {app} if app else set(LABELS))
-        print("verified", app or str(len(summary)) + " apps",
-              sum(row["files"] for row in summary.values()), "files")
+        print(
+            "verified",
+            app or str(len(summary)) + " apps",
+            sum(row["files"] for row in summary.values()),
+            "files",
+        )
         if not app and args.generate:
             print("created", generate(manifest, summary), "new projects")
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:

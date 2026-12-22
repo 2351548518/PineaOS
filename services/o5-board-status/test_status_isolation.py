@@ -1,4 +1,5 @@
 """Offline checks of the dedicated status unit and the recovery transaction."""
+
 import configparser
 import hashlib
 from pathlib import Path
@@ -28,7 +29,9 @@ class Unit(unittest.TestCase):
             self.assertTrue(s.getboolean(k))
         self.assertNotIn("ReadWritePaths", s)
         self.assertEqual(s["RestrictAddressFamilies"], "AF_INET")
-        self.assertEqual(s["ExecStart"].split()[-1], str(release.APP/"board_status.py").replace("\\", "/"))
+        self.assertEqual(
+            s["ExecStart"].split()[-1], str(release.APP / "board_status.py").replace("\\", "/")
+        )
 
     def test_kernel_limits_and_allowed_calls(self):
         s = self.service
@@ -39,8 +42,11 @@ class Unit(unittest.TestCase):
         self.assertEqual(s["LimitFSIZE"], "0")
         self.assertNotIn("TasksMax", s)
         self.assertNotIn("MemoryMax", s)
-        filters = [line.partition("=")[2] for line in self.unit.splitlines()
-                   if line.startswith("SystemCallFilter=")]
+        filters = [
+            line.partition("=")[2]
+            for line in self.unit.splitlines()
+            if line.startswith("SystemCallFilter=")
+        ]
         self.assertEqual(filters[0], "@system-service")
         self.assertEqual(len(filters), 2)
         self.assertTrue(filters[1].startswith("~"))
@@ -56,13 +62,16 @@ class Release(unittest.TestCase):
     def setUp(self):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
-        self.paths = {key:Path(root.name)/key for key in ("app","unit","copy")}
-        self.old = {k:("old-"+k).encode() for k in self.paths}
-        self.new = {k:("new-"+k).encode() for k in self.paths}
-        for k,p in self.paths.items():
+        self.paths = {key: Path(root.name) / key for key in ("app", "unit", "copy")}
+        self.old = {k: ("old-" + k).encode() for k in self.paths}
+        self.new = {k: ("new-" + k).encode() for k in self.paths}
+        for k, p in self.paths.items():
             p.write_bytes(self.old[k])
         self.calls = []
-        for name, fake in (("secure", lambda p:p.stat()), ("write", lambda p,data,mode:p.write_bytes(data))):
+        for name, fake in (
+            ("secure", lambda p: p.stat()),
+            ("write", lambda p, data, mode: p.write_bytes(data)),
+        ):
             scope = patch.object(release, name, fake)
             scope.start()
             self.addCleanup(scope.stop)
@@ -72,14 +81,15 @@ class Release(unittest.TestCase):
             release.swap(self.paths, self.old, self.new, True)
 
     def read(self):
-        return {key:path.read_bytes() for key,path in self.paths.items()}
+        return {key: path.read_bytes() for key, path in self.paths.items()}
 
     def test_health_failure_rolls_back_and_checks_old(self):
         def restart(isolated):
             self.calls.append(isolated)
             if isolated:
                 raise RuntimeError("candidate refused")
-        with self.assertRaisesRegex(RuntimeError,"candidate refused"):
+
+        with self.assertRaisesRegex(RuntimeError, "candidate refused"):
             self.apply(restart)
         self.assertEqual(self.calls, [True, False])
         self.assertEqual(self.read(), self.old)

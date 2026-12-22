@@ -5,6 +5,7 @@ persist or print a frame. No shell, microphone, camera, or model is started.
 The separate opt-in PTY test is terminal::tests::terminal_local_service.
 Run with /usr/local/bin/python3 -IB tests/qa_installed_launch.py while idle at home.
 """
+
 from collections import deque
 import hashlib
 import json
@@ -27,8 +28,8 @@ MINT = bytes.fromhex("087e70")
 
 
 def pixel(buf, x, y):
-    k = (640*y+x)*3
-    return buf[k:k+3]
+    k = (640 * y + x) * 3
+    return buf[k : k + 3]
 
 
 def controls(buf):
@@ -43,7 +44,7 @@ def controls(buf):
         if pixel(buf, 416, 22) == bytes.fromhex("f0f5f7"):
             if pixel(buf, 30, 120) == PAGE_MARK:
                 return "sessions"
-            if any(pixel(buf, 30, y) in (PAGE_MARK, bytes.fromhex("da5667")) for y in (199,278)):
+            if any(pixel(buf, 30, y) in (PAGE_MARK, bytes.fromhex("da5667")) for y in (199, 278)):
                 return "policy"
         if pixel(buf, 30, 120) == PAGE_MARK and pixel(buf, 338, 120) == PAGE_MARK:
             if pixel(buf, 30, 199) != PAGE_MARK:
@@ -56,9 +57,9 @@ def controls(buf):
 
 def static_digest(buf, x, y, w, h):
     digest = hashlib.blake2b(digest_size=16)
-    for line in range(y, y+h):
-        k = (640*line+x)*3
-        digest.update(buf[k:k+w*3])
+    for line in range(y, y + h):
+        k = (640 * line + x) * 3
+        digest.update(buf[k : k + w * 3])
     return digest.digest()
 
 
@@ -79,16 +80,16 @@ class Probe:
 
     def read_idle(self):
         if not self.queue:
-            time.sleep(.012)
+            time.sleep(0.012)
         return self.read()
 
     def available(self):
         return bool(self.queue)
 
     def display(self, op, buf):
-        assert op == b"R" and len(buf) == 640*480*3
+        assert op == b"R" and len(buf) == 640 * 480 * 3
         if self.first is None:
-            self.first = round((time.monotonic()-self.client.started)*1000, 2)
+            self.first = round((time.monotonic() - self.client.started) * 1000, 2)
         self.page = controls(buf)
         self.title = self.pager = None
         if self.page == "feature":
@@ -102,23 +103,23 @@ class Probe:
         assert not any(os.path.lexists(p) for p in (PENDING, BUSY, TALK)), "device busy"
         s = self.client
         assert not (s.parked or s.quick_settings or s.leaving or s.flow or s.open_after)
-        assert (self.proc/"exe").resolve() == ELF, "unexpected frontend"
-        maps = (self.proc/"maps").read_bytes()
+        assert (self.proc / "exe").resolve() == ELF, "unexpected frontend"
+        maps = (self.proc / "maps").read_bytes()
         assert b"libpython" not in maps and b"/PIL/" not in maps and b"/_imaging" not in maps
-        for task in (self.proc/"task").iterdir():
+        for task in (self.proc / "task").iterdir():
             try:
-                assert not (task/"children").read_bytes().strip(), "unexpected UI subprocess"
+                assert not (task / "children").read_bytes().strip(), "unexpected UI subprocess"
             except FileNotFoundError:
                 pass  # a worker thread exited while sampling
-        status = (self.proc/"status").read_bytes().splitlines()
+        status = (self.proc / "status").read_bytes().splitlines()
         rss = next(int(x.split()[1]) for x in status if x.startswith(b"VmRSS:"))
         self.peak = max(rss, self.peak)
 
     def wait(self, expected, at_least):
-        deadline = time.monotonic()+6
+        deadline = time.monotonic() + 6
         s = self.client
         while time.monotonic() < deadline:
-            assert s.step(self.display, self, .04), "unexpected exit"
+            assert s.step(self.display, self, 0.04), "unexpected exit"
             if not self.queue and s.ready and s.frames >= at_least and self.page == expected:
                 self.guard()
                 self.seen.append(expected)
@@ -129,7 +130,7 @@ class Probe:
         self.guard()
         assert not self.queue
         self.queue.extend([(x, y, True), (x, y, False)])
-        self.wait(expected, self.client.frames+1)
+        self.wait(expected, self.client.frames + 1)
 
 
 def launch(session, check, entry, references):
@@ -174,11 +175,18 @@ def launch(session, check, entry, references):
             p.tap(35, 34, "home")
         assert not s.activity_page
         p.guard()
-        report = dict(entry=entry, exe=ELF.name, first_ms=p.first, peak_rss_KiB=p.peak,
-                      frames=s.frames, pages=p.seen, python_ui=False)
+        report = dict(
+            entry=entry,
+            exe=ELF.name,
+            first_ms=p.first,
+            peak_rss_KiB=p.peak,
+            frames=s.frames,
+            pages=p.seen,
+            python_ui=False,
+        )
         s.request_stop()
-        deadline = time.monotonic()+6
-        while s.step(p.display, p, .05):
+        deadline = time.monotonic() + 6
+        while s.step(p.display, p, 0.05):
             assert time.monotonic() < deadline
         assert s.proc.wait(timeout=4) == 0 and s.finished
     assert check.idle() == mark
@@ -188,11 +196,12 @@ def launch(session, check, entry, references):
 def main():
     if not __debug__ or os.geteuid() != 0:
         raise RuntimeError("Requires an idle board and assertions enabled")
-    sys.path[:0] = [str(ROOT/"tools"), str(DESK)]
+    sys.path[:0] = [str(ROOT / "tools"), str(DESK)]
     import release_service_isolation as check
     import session
+
     assert session.go_native53(APP) and session.verified("minicpm_go")
-    assert not (APP/"panel.py").exists() and (APP/"headless54.py").is_file()
+    assert not (APP / "panel.py").exists() and (APP / "headless54.py").is_file()
     with ELF.open("rb") as file:
         header = file.read(20)
     assert header[:6] == b"\x7fELF\x02\x01" and header[18:20] == b"\xb7\0"

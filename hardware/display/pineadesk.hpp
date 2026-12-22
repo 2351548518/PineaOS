@@ -14,14 +14,14 @@
 
 namespace pineadesk {
 
-struct Stopped {};  // The host requested exit. E has already been sent.
+struct Stopped {}; // The host requested exit. E has already been sent.
 struct Touch {
     std::uint16_t x, y;
     bool down;
 };
 
 class Client {
-public:
+  public:
     static constexpr std::size_t width = 640, height = 480;
     static constexpr std::size_t rgb_bytes = width * height * 3;
     static constexpr std::size_t rgba_bytes = width * height * 4;
@@ -31,16 +31,14 @@ public:
         if (frame_fd < 0 || socket_fd < 0 || frame_fd == socket_fd)
             throw std::invalid_argument("Invalid PineaDesk descriptors");
         try {
-            if (::fcntl(frame_fd, F_SETFD, FD_CLOEXEC) < 0 ||
-                ::fcntl(link_, F_SETFD, FD_CLOEXEC) < 0)
+            if (::fcntl(frame_fd, F_SETFD, FD_CLOEXEC) < 0 || ::fcntl(link_, F_SETFD, FD_CLOEXEC) < 0)
                 throw std::runtime_error("Cannot protect PineaDesk descriptors");
 
             const int seals = ::fcntl(frame_fd, F_GET_SEALS);
             constexpr int required = F_SEAL_GROW | F_SEAL_SHRINK;
             struct stat st{};
-            if (seals < 0 || (seals & required) != required ||
-                ::fstat(frame_fd, &st) < 0 || !S_ISREG(st.st_mode) ||
-                st.st_size != static_cast<off_t>(rgba_bytes))
+            if (seals < 0 || (seals & required) != required || ::fstat(frame_fd, &st) < 0 ||
+                !S_ISREG(st.st_mode) || st.st_size != static_cast<off_t>(rgba_bytes))
                 throw std::runtime_error("Invalid PineaDesk frame buffer");
 
             int type = 0;
@@ -48,9 +46,8 @@ public:
             sockaddr_storage peer{};
             socklen_t peer_len = sizeof(peer);
             const timeval timeout{5, 0};
-            if (::getsockopt(link_, SOL_SOCKET, SO_TYPE, &type, &len) < 0 ||
-                type != SOCK_SEQPACKET ||
-                ::getpeername(link_, reinterpret_cast<sockaddr*>(&peer), &peer_len) < 0 ||
+            if (::getsockopt(link_, SOL_SOCKET, SO_TYPE, &type, &len) < 0 || type != SOCK_SEQPACKET ||
+                ::getpeername(link_, reinterpret_cast<sockaddr *>(&peer), &peer_len) < 0 ||
                 peer.ss_family != AF_UNIX ||
                 ::setsockopt(link_, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0 ||
                 ::setsockopt(link_, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) < 0)
@@ -68,19 +65,26 @@ public:
         ::close(frame_fd);
     }
 
-    Client(const Client&) = delete;
-    Client& operator=(const Client&) = delete;
-    ~Client() { release(); }
+    Client(const Client &) = delete;
+    Client &operator=(const Client &) = delete;
+    ~Client() {
+        release();
+    }
 
-    std::uint8_t* pixels() {
-        if (buffer_ == MAP_FAILED) throw std::logic_error("Closed PineaDesk session");
-        return static_cast<std::uint8_t*>(buffer_);
+    std::uint8_t *pixels() {
+        if (buffer_ == MAP_FAILED)
+            throw std::logic_error("Closed PineaDesk session");
+        return static_cast<std::uint8_t *>(buffer_);
     }
 
     // Write packed RGB888 or RGBA8888 directly to pixels(), starting at byte 0.
     // Both calls wait for the host to consume the frame before allowing reuse.
-    void show_rgb()  { ack('R'); }
-    void show_rgba() { ack('Q'); }
+    void show_rgb() {
+        ack('R');
+    }
+    void show_rgba() {
+        ack('Q');
+    }
 
     Touch touch() {
         std::uint8_t data[5];
@@ -102,18 +106,21 @@ public:
 
     // Explicitly report normal exit. Unwinding after a fault must not report success.
     void finish() {
-        if (link_ < 0) return;
+        if (link_ < 0)
+            return;
         send('E');
         release();
     }
 
-private:
+  private:
     int link_;
-    void* buffer_ = MAP_FAILED;
+    void *buffer_ = MAP_FAILED;
 
     void release() noexcept {
-        if (buffer_ != MAP_FAILED) ::munmap(buffer_, rgba_bytes);
-        if (link_ >= 0) ::close(link_);
+        if (buffer_ != MAP_FAILED)
+            ::munmap(buffer_, rgba_bytes);
+        if (link_ >= 0)
+            ::close(link_);
         buffer_ = MAP_FAILED;
         link_ = -1;
     }
@@ -123,10 +130,11 @@ private:
         do {
             n = ::send(link_, &op, 1, MSG_NOSIGNAL);
         } while (n < 0 && errno == EINTR);
-        if (n != 1) throw std::runtime_error("PineaDesk send failed");
+        if (n != 1)
+            throw std::runtime_error("PineaDesk send failed");
     }
 
-    void exchange(char op, std::uint8_t* data, std::size_t size) {
+    void exchange(char op, std::uint8_t *data, std::size_t size) {
         send(op);
         ssize_t n;
         do {
@@ -144,8 +152,9 @@ private:
     void ack(char op) {
         std::uint8_t reply;
         exchange(op, &reply, 1);
-        if (reply != 'K') throw std::runtime_error("Expected PineaDesk ACK");
+        if (reply != 'K')
+            throw std::runtime_error("Expected PineaDesk ACK");
     }
 };
 
-}  // namespace pineadesk
+} // namespace pineadesk

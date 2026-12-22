@@ -2,7 +2,7 @@
 
 这里包含 51 个 Rust 应用。每个目录名对应板端应用 ID。第 52 个应用 [MiniCPM Go](../agent/MiniCPM_Go/README.md) 独立构建。下文记录迁移前固件 1.1.12 的验收结果，不代表新版本已部署。
 
-[PineaDesk](../desktop/PineaDesk/README.md) 管理桌面、触控和应用切换。[PineaSDK](../frameworks/PineaSDK/README.md) 提供画布、事件、硬件接口和板端构建说明。[历史测试](../frameworks/PineaSDK/docs/ROLLOUT-18.md) 记录了当时的应用加载耗时。
+[PineaDesk](../desktop/PineaDesk/README.md) 管理桌面、触控和应用切换。[PineaSDK](../frameworks/PineaSDK/README.md) 提供画布、事件、硬件接口和板端构建说明。[历史测试](../frameworks/PineaSDK/docs/app_migration.md) 记录了当时的应用加载耗时。
 
 ## 构建与测试
 

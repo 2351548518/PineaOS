@@ -4,6 +4,7 @@ Stage in desk/qaNN/ alongside the matching pins and new/. Run with
 python3 -IBu. A separate wifiNN-* snapshot preserves the previous settings.
 No Wi-Fi commands, camera requests, boot writes, or SDK link changes.
 """
+
 import json
 import os
 from pathlib import Path
@@ -13,7 +14,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 FILES = ("libapp.so", "settings_adapter.py", "settings_wireless.py")
-TAG = {"qa37":"wifi37-", "qa38":"wifi38-", "qa40":"wifi40-", "qa41":"wifi41-"}.get(HERE.name)
+TAG = {"qa37": "wifi37-", "qa38": "wifi38-", "qa40": "wifi40-", "qa41": "wifi41-"}.get(HERE.name)
 
 
 def manifest(path):
@@ -28,7 +29,12 @@ def manifest(path):
 def probe(sdk, folder):
     # Use a fresh process to avoid reusing a previous dlopen handle. No
     # touch event or adapter request is needed to verify the page ABI.
-    subprocess.run([sys.executable, "-IB", "-c", """
+    subprocess.run(
+        [
+            sys.executable,
+            "-IB",
+            "-c",
+            """
 import sys
 from pathlib import Path
 sys.path[:0] = sys.argv[1:3]
@@ -38,7 +44,13 @@ lib = _lib(Path(sys.argv[2]) / "libapp.so")
 handle = lib.pd_start(b"settings", 8)
 assert handle
 lib.pd_close(handle)
-""", str(sdk), str(folder)], check=True, timeout=10)
+""",
+            str(sdk),
+            str(folder),
+        ],
+        check=True,
+        timeout=10,
+    )
 
 
 def ensure_idle(r):
@@ -49,8 +61,9 @@ def ensure_idle(r):
     pid = owner[0]
     assert r.state() == f"{pid} home" and r.lamp() > 0
     assert os.path.samefile(f"/proc/{pid}/exe", r.FRONT)
-    children = subprocess.run(["ps", "--ppid", str(pid), "-o", "pid="],
-                              text=True, capture_output=True, timeout=3)
+    children = subprocess.run(
+        ["ps", "--ppid", str(pid), "-o", "pid="], text=True, capture_output=True, timeout=3
+    )
     assert children.returncode in (0, 1) and not children.stderr
     for child in children.stdout.split():
         try:
@@ -64,17 +77,19 @@ def main(args):
     assert TAG and HERE.parent == Path("/root/pinea-v022-session/desk")
     restore = len(args) == 2 and args[0] in ("--check-restore", "--idle-restore")
     if restore:
-        assert re.fullmatch(TAG+r"[a-z0-9_]{8}", args[1])
+        assert re.fullmatch(TAG + r"[a-z0-9_]{8}", args[1])
     elif args not in (["--check"], ["--idle-install"]):
         raise SystemExit("Use --check, --idle-install, --check-restore NAME or --idle-restore NAME")
     tools = HERE.parent / "tools"
     sys.path.insert(0, str(tools))
-    if HERE.name in ("qa40","qa41"):
+    if HERE.name in ("qa40", "qa41"):
         import publish_status_bar as prior
-        settings_pin,desktop_pin="pins"+HERE.name[2:]+".json","pins39.json"
+
+        settings_pin, desktop_pin = "pins" + HERE.name[2:] + ".json", "pins_status_bar.json"
     else:
         import publish_live_captions as prior
-        settings_pin,desktop_pin="pins37.json","pins36.json"
+
+        settings_pin, desktop_pin = "pins37.json", "pins_live_captions.json"
     r = prior.release
     prior.check()
     for folder in (HERE, tools, r.BACKUP, r.LIVE.parent):

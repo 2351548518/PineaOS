@@ -1,0 +1,3 @@
+ruff==0.14.10
+clang-format==21.1.8
+shfmt-py==3.13.0.3

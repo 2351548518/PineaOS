@@ -1,4 +1,5 @@
 """Bounded Linux service health summary. No application requests or task data."""
+
 import argparse
 import json
 import os
@@ -26,7 +27,7 @@ def started(proc):
 
 def observe(report, key, value):
     row = report.setdefault(key, dict(first=value, last=value, min=value, max=value, n=0))
-    row.update(last=value, min=min(row["min"], value), max=max(row["max"], value), n=row["n"]+1)
+    row.update(last=value, min=min(row["min"], value), max=max(row["max"], value), n=row["n"] + 1)
 
 
 def sample(report, previous):
@@ -38,9 +39,21 @@ def sample(report, previous):
         failed = True
     try:
         result = subprocess.run(
-            ["/usr/bin/systemctl", "show", "--no-pager", "--property=MainPID,ActiveState,NRestarts", UNIT],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            env={"LC_ALL": "C"}, text=True, check=True, timeout=5)
+            [
+                "/usr/bin/systemctl",
+                "show",
+                "--no-pager",
+                "--property=MainPID,ActiveState,NRestarts",
+                UNIT,
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env={"LC_ALL": "C"},
+            text=True,
+            check=True,
+            timeout=5,
+        )
         data = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
         pid, state, restarts = int(data["MainPID"]), data["ActiveState"], int(data["NRestarts"])
         observe(report, "MainPID", pid)
@@ -86,8 +99,17 @@ def publish(path, report):
 
 def watch(duration, interval, output):
     start = time.monotonic()
-    report = dict(service=UNIT, duration_s=duration, interval_s=interval, start_unix=int(time.time()),
-                  samples=0, failures=0, probe_errors=0, inactive_samples=0, process_changes=0)
+    report = dict(
+        service=UNIT,
+        duration_s=duration,
+        interval_s=interval,
+        start_unix=int(time.time()),
+        samples=0,
+        failures=0,
+        probe_errors=0,
+        inactive_samples=0,
+        process_changes=0,
+    )
     previous = None
     while True:
         previous = sample(report, previous)
@@ -105,7 +127,11 @@ def tick(output, duration, interval):
     now = time.monotonic()
     previous = None
     if output.exists():
-        if output.is_symlink() or output.stat().st_uid != os.getuid() or output.stat().st_size > 8192:
+        if (
+            output.is_symlink()
+            or output.stat().st_uid != os.getuid()
+            or output.stat().st_size > 8192
+        ):
             raise ValueError("unexpected report")
         report = json.loads(output.read_bytes())
         if report.get("complete") or report["service"] != UNIT:
@@ -113,17 +139,26 @@ def tick(output, duration, interval):
         if report.get("identity"):
             previous = tuple(report["identity"])
     else:
-        report = dict(service=UNIT, duration_s=duration, interval_s=interval,
-                      start_unix=int(time.time()), start_mono=now, samples=0, failures=0,
-                      probe_errors=0, inactive_samples=0, process_changes=0)
+        report = dict(
+            service=UNIT,
+            duration_s=duration,
+            interval_s=interval,
+            start_unix=int(time.time()),
+            start_mono=now,
+            samples=0,
+            failures=0,
+            probe_errors=0,
+            inactive_samples=0,
+            process_changes=0,
+        )
     report["identity"] = sample(report, previous)
     elapsed = time.monotonic() - report["start_mono"]
     report.update(elapsed_s=round(elapsed, 3), complete=elapsed >= duration)
     publish(output, report)
     if report["complete"]:
         return 0
-    due = min(duration, (int(elapsed // interval)+1)*interval)
-    return max(.05, round(due-elapsed, 3))
+    due = min(duration, (int(elapsed // interval) + 1) * interval)
+    return max(0.05, round(due - elapsed, 3))
 
 
 if __name__ == "__main__":
@@ -131,7 +166,9 @@ if __name__ == "__main__":
     cli.add_argument("--duration", type=int, default=86400, help="seconds")
     cli.add_argument("--interval", type=int, default=60, help="seconds")
     cli.add_argument("--output", type=Path, default=Path("/run/minicpm-go-health.json"))
-    cli.add_argument("--tick", action="store_true", help="sample once and print seconds until next check")
+    cli.add_argument(
+        "--tick", action="store_true", help="sample once and print seconds until next check"
+    )
     args = cli.parse_args()
     if min(args.duration, args.interval) < 1:
         cli.error("duration and interval must be positive seconds")

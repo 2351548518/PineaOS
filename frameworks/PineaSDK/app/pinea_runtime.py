@@ -1,4 +1,5 @@
 """Load one independently built ARM64 page. All touch coordinates are logical pixels."""
+
 import ctypes as C
 import functools
 import importlib.util
@@ -11,48 +12,95 @@ FONT = "/maixapp/share/font/SourceHanSansCN-Regular.otf"
 # the first input packet. The library ABI already defines op 4 (Event::Back).
 BACK_INPUT = 1
 _DRAG = frozenset(("self_learn_tracker", "mouse"))
-DRIVERS = {"camera":("capture","CaptureAdapter"), "classifier":("object","ObjectAdapter"),
-           "detector":("object","ObjectAdapter"), "find_blobs":("color","ColorAdapter"),
-           "line_tracking":("color","ColorAdapter"),
-           "tracker_counter":("object","ObjectAdapter"), "yoloworld":("object","ObjectAdapter"),
-           "self_learn_tracker":("learning","LearningAdapter"),"self_learn_classifier":("learning","LearningAdapter"),
-           "face_landmarks": ("face", "FaceAdapter"), "face_emotion": ("face", "FaceAdapter"),
-           "gesture_classifier": ("gesture","GestureAdapter"), "scan_qrcode": ("qr","QrAdapter"),
-           "settings": ("settings", "SettingsAdapter"), "photos": ("gallery", "GalleryAdapter"),
-           "imu_ahrs": ("imu", "ImuAdapter"), "benchmark": ("benchmark", "BenchmarkAdapter")}
-DRIVERS.update({
-    "app_store": ("service", "ServiceAdapter"),
-    "desktop_monitor": ("monitor", "MonitorAdapter"),
-    "face_recognizer": ("sensor", "SensorAdapter"),
-    "face_tracking": ("sensor", "SensorAdapter"),
-    "http_file_browser": ("browser", "BrowserAdapter"),
-    "image_generation": ("model", "ModelAdapter"),
-    "local_chat": ("model", "ModelAdapter"),
-    "local_vlm": ("model", "ModelAdapter"),
-    "maixhub": ("service", "ServiceAdapter"),
-    "map_ocr_cam2": ("model", "ModelAdapter"),
-    "map_omni_cam2": ("model", "ModelAdapter"),
-    "map_vision_cam2": ("model", "ModelAdapter"),
-    "map_voxcpm_cam2": ("model", "ModelAdapter"),
-    "modelbest_update": ("service", "ServiceAdapter"),
-    "mouse": ("sensor", "SensorAdapter"),
-    "picoclaw": ("service", "ServiceAdapter"),
-    "rtmp_live": ("stream", "StreamAdapter"),
-    "rtsp_stream": ("stream", "StreamAdapter"),
-    "speech": ("model", "ModelAdapter"),
-    "thermal_camera": ("sensor", "SensorAdapter"),
-    "thermal160_camera": ("sensor", "SensorAdapter"),
-    "thermal256_camera": ("sensor", "SensorAdapter"),
-    "thermal256_night_vision": ("sensor", "SensorAdapter"),
-    "tof_camera": ("sensor", "SensorAdapter"),
-    "usb_hand_ctrl": ("sensor", "SensorAdapter"),
-    "usb_pose_mario": ("sensor", "SensorAdapter"),
-    "webrtc_stream": ("stream", "StreamAdapter"),
-})
-VISION = frozenset(("mono_depth_estimation", "human_pose", "human_pose_classifier", "yolo11_seg",
-                    "yolo_obb", "ocr", "hand_landmarks"))
+DRIVERS = {
+    "camera": ("capture", "CaptureAdapter"),
+    "classifier": ("object", "ObjectAdapter"),
+    "detector": ("object", "ObjectAdapter"),
+    "find_blobs": ("color", "ColorAdapter"),
+    "line_tracking": ("color", "ColorAdapter"),
+    "tracker_counter": ("object", "ObjectAdapter"),
+    "yoloworld": ("object", "ObjectAdapter"),
+    "self_learn_tracker": ("learning", "LearningAdapter"),
+    "self_learn_classifier": ("learning", "LearningAdapter"),
+    "face_landmarks": ("face", "FaceAdapter"),
+    "face_emotion": ("face", "FaceAdapter"),
+    "gesture_classifier": ("gesture", "GestureAdapter"),
+    "scan_qrcode": ("qr", "QrAdapter"),
+    "settings": ("settings", "SettingsAdapter"),
+    "photos": ("gallery", "GalleryAdapter"),
+    "imu_ahrs": ("imu", "ImuAdapter"),
+    "benchmark": ("benchmark", "BenchmarkAdapter"),
+}
+DRIVERS.update(
+    {
+        "app_store": ("service", "ServiceAdapter"),
+        "desktop_monitor": ("monitor", "MonitorAdapter"),
+        "face_recognizer": ("sensor", "SensorAdapter"),
+        "face_tracking": ("sensor", "SensorAdapter"),
+        "http_file_browser": ("browser", "BrowserAdapter"),
+        "image_generation": ("model", "ModelAdapter"),
+        "local_chat": ("model", "ModelAdapter"),
+        "local_vlm": ("model", "ModelAdapter"),
+        "maixhub": ("service", "ServiceAdapter"),
+        "map_ocr_cam2": ("model", "ModelAdapter"),
+        "map_omni_cam2": ("model", "ModelAdapter"),
+        "map_vision_cam2": ("model", "ModelAdapter"),
+        "map_voxcpm_cam2": ("model", "ModelAdapter"),
+        "modelbest_update": ("service", "ServiceAdapter"),
+        "mouse": ("sensor", "SensorAdapter"),
+        "picoclaw": ("service", "ServiceAdapter"),
+        "rtmp_live": ("stream", "StreamAdapter"),
+        "rtsp_stream": ("stream", "StreamAdapter"),
+        "speech": ("model", "ModelAdapter"),
+        "thermal_camera": ("sensor", "SensorAdapter"),
+        "thermal160_camera": ("sensor", "SensorAdapter"),
+        "thermal256_camera": ("sensor", "SensorAdapter"),
+        "thermal256_night_vision": ("sensor", "SensorAdapter"),
+        "tof_camera": ("sensor", "SensorAdapter"),
+        "usb_hand_ctrl": ("sensor", "SensorAdapter"),
+        "usb_pose_mario": ("sensor", "SensorAdapter"),
+        "webrtc_stream": ("stream", "StreamAdapter"),
+    }
+)
+VISION = frozenset(
+    (
+        "mono_depth_estimation",
+        "human_pose",
+        "human_pose_classifier",
+        "yolo11_seg",
+        "yolo_obb",
+        "ocr",
+        "hand_landmarks",
+    )
+)
 CLIENTS = VISION | (DRIVERS.keys() - {"settings", "photos"})
-CAMERAS = frozenset(["mono_depth_estimation","human_pose","human_pose_classifier","yolo11_seg","yolo_obb","ocr","hand_landmarks","face_landmarks","face_emotion","gesture_classifier","tracker_counter","yoloworld","self_learn_tracker","self_learn_classifier","camera","classifier","detector","find_blobs","line_tracking","face_recognizer","face_tracking","usb_hand_ctrl","usb_pose_mario"])
+CAMERAS = frozenset(
+    [
+        "mono_depth_estimation",
+        "human_pose",
+        "human_pose_classifier",
+        "yolo11_seg",
+        "yolo_obb",
+        "ocr",
+        "hand_landmarks",
+        "face_landmarks",
+        "face_emotion",
+        "gesture_classifier",
+        "tracker_counter",
+        "yoloworld",
+        "self_learn_tracker",
+        "self_learn_classifier",
+        "camera",
+        "classifier",
+        "detector",
+        "find_blobs",
+        "line_tracking",
+        "face_recognizer",
+        "face_tracking",
+        "usb_hand_ctrl",
+        "usb_pose_mario",
+    ]
+)
 P, I, Z = C.c_void_p, C.c_int32, C.c_size_t
 
 
@@ -92,15 +140,24 @@ def native_host():
 
 def _methods(lib):
     # The Application keeps the library alive until ph_close has returned.
-    names = ("pd_start","pd_event","pd_frame","pd_close","pd_settings_label","pd_settings_idle")
-    return (P*6)(*(C.cast(getattr(lib,n,None),P).value for n in names))
+    names = (
+        "pd_start",
+        "pd_event",
+        "pd_frame",
+        "pd_close",
+        "pd_settings_label",
+        "pd_settings_idle",
+    )
+    return (P * 6)(*(C.cast(getattr(lib, n, None), P).value for n in names))
 
 
 def _lib(path):
     lib = C.CDLL(str(path))
     for fn, args, result in [
-        ("pd_abi", [], C.c_uint32), ("pd_start", [P, Z], P),
-        ("pd_frame", [P, Raster], P), ("pd_close", [P], None),
+        ("pd_abi", [], C.c_uint32),
+        ("pd_start", [P, Z], P),
+        ("pd_frame", [P, Raster], P),
+        ("pd_close", [P], None),
         ("pd_event", [P, I, I, I, I, I, C.c_uint64, P, Z, C.POINTER(P)], C.c_ssize_t),
     ]:
         f = getattr(lib, fn)
@@ -127,6 +184,7 @@ def _settings_class(path, identity):
 def _driver(name, screen):
     if name in VISION:
         from pinea_vision import VisionAdapter
+
         return VisionAdapter()
     stem, cls = DRIVERS[name]
     key = stem + "_adapter"
@@ -141,6 +199,7 @@ def _driver(name, screen):
 @functools.lru_cache(10)
 def _font(size):
     from PIL import ImageFont
+
     return ImageFont.truetype(FONT, size, layout_engine=ImageFont.Layout.BASIC)
 
 
@@ -149,20 +208,27 @@ def _atlas(size):
     # Pre-rasterise the small shared alphabet once. Keep the baseline stable
     # as the values change. Never put names or user content in this cache.
     from PIL import Image, ImageDraw
+
     font = _font(size)
     alphabet = "0123456789.-+:° ℃ms%/"
     left, top, right, bottom = font.getbbox(alphabet)
     atlas = {}
     for ch in alphabet:
-        glyph = Image.new("L", (max(1, round(font.getlength(ch))), bottom-top))
-        ImageDraw.Draw(glyph).text((0,-top), ch, font=font, fill=255)
+        glyph = Image.new("L", (max(1, round(font.getlength(ch))), bottom - top))
+        ImageDraw.Draw(glyph).text((0, -top), ch, font=font, fill=255)
         atlas[ch] = glyph
-    return atlas, bottom-top
+    return atlas, bottom - top
 
 
 def _label(s, w, size):
-    if s and len(s) <= 20 and s[0] in "0123456789-+" and all(ch in "0123456789.-+:° ℃ms%/" for ch in s):
+    if (
+        s
+        and len(s) <= 20
+        and s[0] in "0123456789-+"
+        and all(ch in "0123456789.-+:° ℃ms%/" for ch in s)
+    ):
         from PIL import Image
+
         atlas, h = _atlas(size)
         glyphs = [atlas[ch] for ch in s]
         width = sum(g.width for g in glyphs)
@@ -179,12 +245,12 @@ def _label(s, w, size):
     if mask.size[0] > w:
         lo, hi = 0, len(s)
         while lo < hi:
-            mid = (hi+lo+1)//2
-            if font.getlength(s[:mid]+"…") <= w:
+            mid = (hi + lo + 1) // 2
+            if font.getlength(s[:mid] + "…") <= w:
                 lo = mid
             else:
-                hi = mid-1
-        mask = font.getmask(s[:lo]+"…", mode="L")
+                hi = mid - 1
+        mask = font.getmask(s[:lo] + "…", mode="L")
     return (*mask.size, bytes(mask))
 
 
@@ -202,7 +268,7 @@ def _settings_stamp(lookup, key, width, height):
     bitmap = Bitmap()
     # Only the four numeric styles may need a composed mask. The outer
     # per-page LRU holds its storage until eviction or page.close().
-    size = width * height if (width, height) in ((184,16),(256,19),(136,26),(117,22)) else 0
+    size = width * height if (width, height) in ((184, 16), (256, 19), (136, 26), (117, 22)) else 0
     storage = C.create_string_buffer(size) if size and key[:1] in b"-0123456789" else None
     result = lookup(key, len(key), width, height, C.byref(bitmap), storage, size if storage else 0)
     if result == 2:
@@ -214,9 +280,9 @@ def _settings_stamp(lookup, key, width, height):
 
 
 def _standalone_edge(x, y, dx, dy):
-    if abs(dy)*4 >= abs(dx)*5 and y >= 456 and dy <= -58:
+    if abs(dy) * 4 >= abs(dx) * 5 and y >= 456 and dy <= -58:
         return "home"
-    if abs(dx)*4 >= abs(dy)*5 and ((x < 22 and dx >= 60) or (x >= 618 and dx <= -60)):
+    if abs(dx) * 4 >= abs(dy) * 5 and ((x < 22 and dx >= 60) or (x >= 618 and dx <= -60)):
         return "back"
 
 
@@ -234,14 +300,16 @@ class Application:
         self.lib = _lib(ROOT / name / "libapp.so")
         self.host = native_host() if isinstance(self.lib, C.CDLL) else None
         self.window = None
-        self.native_stats = (C.c_uint64*4)()
+        self.native_stats = (C.c_uint64 * 4)()
         self._reply = _Reply()
-        self._point = (I*4)()
+        self._point = (I * 4)()
         self._settings_network = None
         self._hardware = False
         if self.host:
             raw = P()
-            self.window = self.host.ph_open(_methods(self.lib), name.encode("ascii"), len(name), C.byref(raw))
+            self.window = self.host.ph_open(
+                _methods(self.lib), name.encode("ascii"), len(name), C.byref(raw)
+            )
             self.handle = raw.value
         else:
             self.handle = self.lib.pd_start(name.encode("ascii"), len(name))
@@ -287,7 +355,7 @@ class Application:
                 # Only cache persistent chrome on text-recognition pages.
                 label = _stamp if self.private_text and key not in _CHROME else self.mask
                 self.hold, dest[0] = label(key, width, height)
-                if self.name=="benchmark" and hasattr(self,"_benchmark_labels"):
+                if self.name == "benchmark" and hasattr(self, "_benchmark_labels"):
                     self._benchmark_labels.add(key)
                 self.labels += 1
             else:
@@ -304,14 +372,19 @@ class Application:
             return 0
 
     def frame(self, borrowed=False):
-        if hasattr(self,"_benchmark_labels"):self._benchmark_labels.clear()
+        if hasattr(self, "_benchmark_labels"):
+            self._benchmark_labels.clear()
         try:
             if self.window:
                 # A traced benchmark requires the exact label list. Keep that
                 # path on the observable callback but never re-run a frame.
                 prior = sum(self.native_stats[:3])
-                p = self.host.ph_frame(self.window, self.raster,
-                                       int(hasattr(self,"_benchmark_labels")), self.native_stats)
+                p = self.host.ph_frame(
+                    self.window,
+                    self.raster,
+                    int(hasattr(self, "_benchmark_labels")),
+                    self.native_stats,
+                )
                 self.labels += sum(self.native_stats[:3]) - prior
             else:
                 p = self.lib.pd_frame(self.handle, self.raster)
@@ -322,8 +395,9 @@ class Application:
         self.dirty = False
         # Host copies synchronously into shared memory before the next render.
         # Keep the Rust session alive until the copy finishes.
-        if borrowed:return memoryview((C.c_ubyte*(640*480*3)).from_address(p)).cast("B")
-        return C.string_at(p, 640*480*3)
+        if borrowed:
+            return memoryview((C.c_ubyte * (640 * 480 * 3)).from_address(p)).cast("B")
+        return C.string_at(p, 640 * 480 * 3)
 
     def _request(self, key, value):
         if self.name == "settings":
@@ -339,8 +413,12 @@ class Application:
                     self._display_level = "error"
                 return "brightness", self._display_level
             self._display_level = None
-            if (self._hardware and self._settings_network is not None
-                    and key == "settings" and value == "network"):
+            if (
+                self._hardware
+                and self._settings_network is not None
+                and key == "settings"
+                and value == "network"
+            ):
                 buf = C.create_string_buffer(256)
                 n = self._settings_network(buf, len(buf))
                 if 0 < n <= len(buf):
@@ -364,25 +442,35 @@ class Application:
                 self.event(5, data=b"brightness\n" + level.encode())
 
     def event(self, op=0, x=0, y=0, dx=0, dy=0, data=b""):
-        now = int((time.monotonic()-self.started)*1000)
+        now = int((time.monotonic() - self.started) * 1000)
         if self.window:
             for _ in range(8):
-                flags = self.host.ph_event(self.window,op,x,y,dx,dy,now,data,len(data),C.byref(self._reply))
+                flags = self.host.ph_event(
+                    self.window, op, x, y, dx, dy, now, data, len(data), C.byref(self._reply)
+                )
                 if flags < 0:
                     raise RuntimeError("Native page rejected an event")
-                if flags & 1:self.dirty = True
-                if flags & 2:self.result = "home"
-                if flags & 4:self.result = "open:photos"
-                if flags & 16:self._display_level = None
-                if not flags & 8:return
-                rest = C.string_at(self._reply.data,self._reply.size).decode()
-                answer = self._request(*rest.split("\n",1))
-                if not answer:return
+                if flags & 1:
+                    self.dirty = True
+                if flags & 2:
+                    self.result = "home"
+                if flags & 4:
+                    self.result = "open:photos"
+                if flags & 16:
+                    self._display_level = None
+                if not flags & 8:
+                    return
+                rest = C.string_at(self._reply.data, self._reply.size).decode()
+                answer = self._request(*rest.split("\n", 1))
+                if not answer:
+                    return
                 op, data = 5, "\n".join(answer).encode()
             raise RuntimeError("Application request loop")
         for _ in range(8):
             p = P()
-            size = self.lib.pd_event(self.handle, op, x, y, dx, dy, now, data, len(data), C.byref(p))
+            size = self.lib.pd_event(
+                self.handle, op, x, y, dx, dy, now, data, len(data), C.byref(p)
+            )
             if size < 0 or size > 262144:
                 raise RuntimeError("Application event failed")
             if not size:
@@ -391,8 +479,12 @@ class Application:
             # Periodic settings reads return synchronously. The Rust page
             # decides whether a changed value needs a new frame. Never clear
             # a dirty flag left by input or by another event in this cycle.
-            if not (op == 0 and self.name == "settings" and verb == "request"
-                    and rest.startswith("settings\n")):
+            if not (
+                op == 0
+                and self.name == "settings"
+                and verb == "request"
+                and rest.startswith("settings\n")
+            ):
                 self.dirty = True
             if verb == "request":
                 answer = self._request(*rest.split("\n", 1))
@@ -432,7 +524,7 @@ class Application:
         # A compositor back packet replaces the entire touch, including the
         # release. A partial contact must not commit a selection or a click.
         if self.window:
-            return self._contact(0,0,-1,0)
+            return self._contact(0, 0, -1, 0)
         dragging = self.press is not None and self.name in _DRAG
         self.press = self.end = None
         self.travel = 0
@@ -442,40 +534,54 @@ class Application:
 
     def _contact(self, x, y, down, edges):
         now = time.monotonic()
-        action = self.host.ph_contact(self.window,x,y,down,edges,int(now*1000000),self._point)
-        if action < 0:raise RuntimeError("Invalid contact")
+        action = self.host.ph_contact(
+            self.window, x, y, down, edges, int(now * 1000000), self._point
+        )
+        if action < 0:
+            raise RuntimeError("Invalid contact")
         if down == 1:
-            if self.press is None:self.press = (x,y,now)
-        else:self.press = None
-        if not action:return
-        if action & 16:self.event(5,data=b"drag\n")
+            if self.press is None:
+                self.press = (x, y, now)
+        else:
+            self.press = None
+        if not action:
+            return
+        if action & 16:
+            self.event(5, data=b"drag\n")
         op = action & 15
-        if op == 5:self.result = "home"
-        elif op == 6:self.result = "settings"
-        elif op == 8:self.event(5,data=("drag\n%d %d %d %d"%tuple(self._point)).encode())
-        elif op in (1,2,3):self.event(op,*self._point)
-        elif op == 4:self.event(4)
+        if op == 5:
+            self.result = "home"
+        elif op == 6:
+            self.result = "settings"
+        elif op == 8:
+            self.event(5, data=("drag\n%d %d %d %d" % tuple(self._point)).encode())
+        elif op in (1, 2, 3):
+            self.event(op, *self._point)
+        elif op == 4:
+            self.event(4)
 
     def touch(self, x, y, down, edge=None):
         if self.window:
-            if not down and self.press is None:return
+            if not down and self.press is None:
+                return
             edges = 0 if edge is None else 1 if edge is _standalone_edge else 2
-            return self._contact(x,y,int(bool(down)),edges)
+            return self._contact(x, y, int(bool(down)), edges)
         if down:
             if self.press is None:
                 self.press = x, y, time.monotonic()
                 self.travel = 0
             a, b, _ = self.press
-            if self.name in _DRAG and not (edge and _rim(a,b)):
-                self.event(5, data=f"drag\n{a} {b} {x-a} {y-b}".encode())
+            if self.name in _DRAG and not (edge and _rim(a, b)):
+                self.event(5, data=f"drag\n{a} {b} {x - a} {y - b}".encode())
             self.end = x, y
-            self.travel = max(self.travel, abs(x-a)+abs(y-b))
+            self.travel = max(self.travel, abs(x - a) + abs(y - b))
         elif self.press:
             a, b, start = self.press
             self.press = None
-            dx, dy = self.end[0]-a, self.end[1]-b
-            rim = edge and _rim(a,b)
-            if self.name in _DRAG and not rim:self.event(5, data=b"drag\n")
+            dx, dy = self.end[0] - a, self.end[1] - b
+            rim = edge and _rim(a, b)
+            if self.name in _DRAG and not rim:
+                self.event(5, data=b"drag\n")
             act = edge(a, b, dx, dy) if edge else None
             if act == "back":
                 self.back()
@@ -488,7 +594,7 @@ class Application:
             elif self.travel > 32:
                 self.event(3, a, b, dx, dy)
             else:
-                self.event(2 if time.monotonic()-start > .65 else 1, a, b)
+                self.event(2 if time.monotonic() - start > 0.65 else 1, a, b)
 
     def _dispose(self):
         if self.window:
@@ -517,48 +623,64 @@ class Application:
 
 def run_direct(name):
     from maix import app, display, touchscreen, image
-    if name not in CLIENTS and name not in ("settings","photos"):
+
+    if name not in CLIENTS and name not in ("settings", "photos"):
         raise ValueError("Not a standalone application")
     screen, touch = display.Display(), touchscreen.TouchScreen()
     direct = getattr(screen, "pinea_rgb", False)
+
     def show(raw):
         if direct:
             screen.show_rgb(raw)
         else:
             screen.show(image.from_bytes(640, 480, image.Format.FMT_RGB888, raw, copy=True))
+
     # Direct RGB means the host owns gesture recognition. Independent script
     # entry points use local geometry and do not depend on the desktop's path.
     edge = None if direct else _standalone_edge
     pop_back = getattr(touch, "pop_back", None) if direct else None
     with Application(name, screen) as page:
         page._hardware = True
-        ticket=touch.agent_ticket() if direct and hasattr(type(touch),"agent_ticket") else None
-        operator=None
+        ticket = touch.agent_ticket() if direct and hasattr(type(touch), "agent_ticket") else None
+        operator = None
         if ticket:
             from operator51 import Live
-            operator=Live.join(name,ticket)
+
+            operator = Live.join(name, ticket)
             operator.attach(page)
         show(page.frame(borrowed=direct))
-        if operator:operator.shown(name)
-        command=(touch.camera_action() if not ticket and direct and name=="camera"
-                 and hasattr(type(touch),"camera_action") else None)
-        if command in (b'S',b'P'):
+        if operator:
+            operator.shown(name)
+        command = (
+            touch.camera_action()
+            if not ticket and direct and name == "camera" and hasattr(type(touch), "camera_action")
+            else None
+        )
+        if command in (b'S', b'P'):
             import sdk_sequence
-            settle=time.monotonic()+.68
-        else:command=None
-        quiet_read = (getattr(touch,"read_quiet",None) if direct and name not in CAMERAS
-                      and name != "imu_ahrs" else None)
+
+            settle = time.monotonic() + 0.68
+        else:
+            command = None
+        quiet_read = (
+            getattr(touch, "read_quiet", None)
+            if direct and name not in CAMERAS and name != "imu_ahrs"
+            else None
+        )
         unchanged = 0
         while not app.need_exit() and not page.result:
             quiet = quiet_read is not None and unchanged >= 16 and page.press is None
             sample = quiet_read() if quiet else touch.read()
             if operator:
-                operator.tick(page,sample[2] or getattr(touch,"agent_revoked",False))
-                if not operator.active:operator=None
-                if page.result:break
-            if sample[2]:command=None
+                operator.tick(page, sample[2] or getattr(touch, "agent_revoked", False))
+                if not operator.active:
+                    operator = None
+                if page.result:
+                    break
+            if sample[2]:
+                command = None
             if pop_back and pop_back():
-                command=None
+                command = None
                 page.back()
                 unchanged = 0
             else:
@@ -570,31 +692,40 @@ def run_direct(name):
             if rendered:
                 unchanged = 0
                 show(page.frame(borrowed=direct))
-                if operator:operator.rendered()
-                if hasattr(page.adapter,"presented"):page.adapter.presented()
+                if operator:
+                    operator.rendered()
+                if hasattr(page.adapter, "presented"):
+                    page.adapter.presented()
             elif name != "imu_ahrs":
-                unchanged = 0 if sample[2] else min(16,unchanged+1)
+                unchanged = 0 if sample[2] else min(16, unchanged + 1)
                 # Real idle clients return as soon as touch is readable.
                 # A short guard keeps an intercepted edge or a test input from
                 # turning into an unbounded poll loop.
-                if not page.window:time.sleep(.006 if quiet or sample[2] else .015)
+                if not page.window:
+                    time.sleep(0.006 if quiet or sample[2] else 0.015)
             if page.window:
-                delay = page.host.ph_wait(page.window,2 | int(bool(sample[2])) | (4 if rendered else 0) | (8 if quiet else 0))
-                if delay:time.sleep(delay*.001)
+                delay = page.host.ph_wait(
+                    page.window,
+                    2 | int(bool(sample[2])) | (4 if rendered else 0) | (8 if quiet else 0),
+                )
+                if delay:
+                    time.sleep(delay * 0.001)
             elif name == "imu_ahrs":
-                time.sleep(.005)
-            if command and time.monotonic()>=settle:
-                if time.monotonic()-settle>7:
-                    page.result="home"
+                time.sleep(0.005)
+            if command and time.monotonic() >= settle:
+                if time.monotonic() - settle > 7:
+                    page.result = "home"
                 elif sdk_sequence.ready(page):
                     # Consume before firing. Never retry a shutter on a slow
                     # write, lost ACK, user contact or teardown failure.
-                    action,command=command,None
-                    if not app.need_exit() and touch.camera_action()==action:
-                        receipt=sdk_sequence.capture_once(page) if action==b'S' else None
-                        if touch.camera_ack(receipt):page.result="home"
+                    action, command = command, None
+                    if not app.need_exit() and touch.camera_action() == action:
+                        receipt = sdk_sequence.capture_once(page) if action == b'S' else None
+                        if touch.camera_ack(receipt):
+                            page.result = "home"
         result = page.result
-    if not direct and result=="open:photos":app.switch_app("photos")
+    if not direct and result == "open:photos":
+        app.switch_app("photos")
     return result
 
 
@@ -602,47 +733,60 @@ def visit(host, update, item):
     from native_return import NEXT
     from navigation import edge
     from PIL import Image
+
     name = item["id"]
-    flow=getattr(host,"flow",None)
-    selector=name=="benchmark" and flow and flow.alive() and flow.current()=="benchmark"
+    flow = getattr(host, "flow", None)
+    selector = name == "benchmark" and flow and flow.alive() and flow.current() == "benchmark"
     if name not in ("settings", "photos") and not selector:
         raise ValueError("Not a system page")
-    update("system "+name)
+    update("system " + name)
     host.confirm = host.switch_card = None
     blocked = True
-    panel = getattr(host,"controls",None)
+    panel = getattr(host, "controls", None)
     covered = False
     try:
-        private=object() if selector or (flow and name=="photos" and not getattr(flow,"interactive51",False)) else None
+        private = (
+            object()
+            if selector or (flow and name == "photos" and not getattr(flow, "interactive51", False))
+            else None
+        )
         with Application(name, host.screen, adapter=private) as page:
             page._hardware = private is None
-            first=flow.enter(page) if flow else page.frame()
+            first = flow.enter(page) if flow else page.frame()
             host.reveal_page(Image.frombytes("RGB", (640, 480), first), host.tile_center(name))
             del first
             # A reveal may have presented an animation buffer. Reuse only an
             # exact, immutable RGB frame this page has submitted to the host.
             clean = None
-            if flow:flow.shown(name)
+            if flow:
+                flow.shown(name)
             while not host.ending and not page.result:
                 if host.app.need_exit():
-                    if flow:flow.cancel("back")
+                    if flow:
+                        flow.cancel("back")
                     host.app.set_exit_flag(False)
-                    if panel and not NEXT.exists() and panel.back():continue
+                    if panel and not NEXT.exists() and panel.back():
+                        continue
                     break
                 moving = page.press or (panel and panel.moving)
-                x, y, down = host.touch.read0() if moving and hasattr(host.touch, "read0") else host.touch.read()
+                x, y, down = (
+                    host.touch.read0()
+                    if moving and hasattr(host.touch, "read0")
+                    else host.touch.read()
+                )
                 if flow and flow.alive():
-                    flow.tick(page,down)
-                    if page.result:break
+                    flow.tick(page, down)
+                    if page.result:
+                        break
                 if selector:
                     # No real input may reach this temporary, adapter-free page.
                     # Cancel on touch or timeout, and always leave on completion.
                     if not flow.alive():
-                        page.result="home"
+                        page.result = "home"
                         break
                 elif blocked:
                     blocked = bool(down)
-                elif not panel or not panel.input(x,y,down):
+                elif not panel or not panel.input(x, y, down):
                     page.touch(x, y, down, edge)
                 if panel and page.result == "settings":
                     page.result = None
@@ -666,21 +810,32 @@ def visit(host, update, item):
                     host.output(b'R', clean)
                     # Never keep a native borrowed view, a replaced buffer or
                     # an extra copy of a user frame. Media stays page-local.
-                    if (flow or type(clean) is not bytes or len(clean)!=640*480*3
-                            or host.buffer is not clean):
+                    if (
+                        flow
+                        or type(clean) is not bytes
+                        or len(clean) != 640 * 480 * 3
+                        or host.buffer is not clean
+                    ):
                         clean = None
-                    if flow and getattr(flow,"interactive51",False):flow.rendered()
+                    if flow and getattr(flow, "interactive51", False):
+                        flow.rendered()
                 if not down:
                     host.standby.maintain(False)
-                    if panel and not panel.busy:panel.prime()
+                    if panel and not panel.busy:
+                        panel.prime()
                 wait = 14 if down or name == "photos" else 70
                 # 90 permits VO idle waits without the desktop's special 85 ms
                 # deep-idle policy. Touch input wakes the fd immediately.
-                quiet = (name == "settings" and not down and not page.press
-                        and not (panel and panel.busy) and not (flow and flow.alive())
-                        and getattr(host, "touch_wait_fd", None) is not None)
+                quiet = (
+                    name == "settings"
+                    and not down
+                    and not page.press
+                    and not (panel and panel.busy)
+                    and not (flow and flow.alive())
+                    and getattr(host, "touch_wait_fd", None) is not None
+                )
                 if page.window:
-                    wait = page.host.ph_wait(page.window,int(bool(down)) | (16 if quiet else 0))
+                    wait = page.host.ph_wait(page.window, int(bool(down)) | (16 if quiet else 0))
                 elif quiet and page._settings_idle and page._settings_idle(page.handle):
                     wait = 90
                 host.wait_desktop(wait)

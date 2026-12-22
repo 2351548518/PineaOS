@@ -1,4 +1,5 @@
 """Materialise reviewed text inputs only, inventory prebuilt AX modules without extraction."""
+
 from collections import Counter
 from pathlib import Path, PurePosixPath
 from hashlib import file_digest
@@ -16,11 +17,17 @@ PROJECT = "AX630C_emmc_arm64_k419_sipeed_maixcam2"
 DEF = "arch/arm64/configs/axera_" + PROJECT + "_defconfig"
 PREBUILT = "osdrv/out/arm64_glibc_linux-4.19.125/ko/"
 EXTRA = {
-    "linux/Makefile.kernel", "osdrv/Makefile", "osdrv/private_drv2kernel/Makefile",
-    LINUX + DEF, LINUX + "arch/arm64/configs/axera_config_maps.txt",
-    LINUX + "include/linux/sched.h", LINUX + "include/linux/mm_types.h",
-    LINUX + "include/linux/cgroup-defs.h", LINUX + "include/linux/cgroup_subsys.h",
-    LINUX + "scripts/kconfig/merge_config.sh", LINUX + "Makefile",
+    "linux/Makefile.kernel",
+    "osdrv/Makefile",
+    "osdrv/private_drv2kernel/Makefile",
+    LINUX + DEF,
+    LINUX + "arch/arm64/configs/axera_config_maps.txt",
+    LINUX + "include/linux/sched.h",
+    LINUX + "include/linux/mm_types.h",
+    LINUX + "include/linux/cgroup-defs.h",
+    LINUX + "include/linux/cgroup_subsys.h",
+    LINUX + "scripts/kconfig/merge_config.sh",
+    LINUX + "Makefile",
 }
 
 
@@ -54,7 +61,7 @@ def main():
         for entry in tf:
             if not entry.isfile() or not entry.name.startswith(prefix):
                 continue
-            rel = entry.name[len(prefix):]
+            rel = entry.name[len(prefix) :]
             p = PurePosixPath(rel)
             if rel.startswith("osdrv/private_drv2kernel/"):
                 private_types[p.suffix or p.name] += 1
@@ -63,7 +70,13 @@ def main():
                 continue
             if rel not in EXTRA and not (rel.startswith(LINUX) and p.name.startswith("Kconfig")):
                 continue
-            if entry.size > 4*1024**2 or ".." in p.parts or p.is_absolute() or "\\" in rel or ":" in rel:
+            if (
+                entry.size > 4 * 1024**2
+                or ".." in p.parts
+                or p.is_absolute()
+                or "\\" in rel
+                or ":" in rel
+            ):
                 raise ValueError("Unexpected archive entry")
             target = BASE / KERNEL / Path(*p.parts)
             if target.is_reserved():
@@ -72,9 +85,24 @@ def main():
             count += 1
     if not (TREE / DEF).is_file() or not binary:
         raise ValueError("Missing vendor inputs")
-    report("source-index.json", dict(kernel=KERNEL, sha256=ARCHIVE_SHA, texts=count,
-                                    private_types=private_types, prebuilts=binary))
-    print("Audited source texts", count, "AX prebuilt modules", len(binary), "private driver file types", dict(private_types))
+    report(
+        "source-index.json",
+        dict(
+            kernel=KERNEL,
+            sha256=ARCHIVE_SHA,
+            texts=count,
+            private_types=private_types,
+            prebuilts=binary,
+        ),
+    )
+    print(
+        "Audited source texts",
+        count,
+        "AX prebuilt modules",
+        len(binary),
+        "private driver file types",
+        dict(private_types),
+    )
 
 
 if __name__ == "__main__":

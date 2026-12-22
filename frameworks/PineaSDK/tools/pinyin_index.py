@@ -1,4 +1,5 @@
 """Generate the SDK T9 index from the MiniCPM Go ICU/GB2312 character table."""
+
 from pathlib import Path
 import argparse
 

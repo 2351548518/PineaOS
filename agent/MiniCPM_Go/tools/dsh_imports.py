@@ -1,4 +1,5 @@
 """Build navigable source and test references offline, without executing dsh-Go code."""
+
 import csv
 import posixpath
 import re
@@ -28,16 +29,23 @@ rx = {
     "c": re.compile(r'^\s*#\s*include\s*"([^"]+)"', re.M),
     "python": re.compile(r"^\s*(?:from|import)\s+([\w.]+)", re.M),
 }
-languages = {ext: key for key, group in {
-    "dart": "dart", "js": "js ts mjs tsx cjs jsx ets",
-    "jvm": "java kt kts", "c": "c cpp cc hpp h mm", "python": "py",
-}.items() for ext in group.split()}
+languages = {
+    ext: key
+    for key, group in {
+        "dart": "dart",
+        "js": "js ts mjs tsx cjs jsx ets",
+        "jvm": "java kt kts",
+        "c": "c cpp cc hpp h mm",
+        "python": "py",
+    }.items()
+    for ext in group.split()
+}
 
 
 def area(name):
     parts = name.split("/")
     k = 3 if name.startswith(("app/lib/", "app/test/", "runtime/bridge/")) else 2
-    return "/".join(parts[:max(1, min(k, len(parts)-1))])
+    return "/".join(parts[: max(1, min(k, len(parts) - 1))])
 
 
 for name, row in data.items():
@@ -109,8 +117,16 @@ report = [
 ]
 for module, count in sorted(counts.items()):
     uses = "、".join(f"{target} ({n})" for target, n in regions[module].most_common(3))
-    report.append(f"| [{module}](../../../../../reference/dsh-Go/{module}) | {count['code']} | {count['test']} | {count['generated']} | {count['lines']} | {uses} |")
-report += ["", "## 被不同文件直接引用较多的接口", "", "| 路径 | 引用它的文件 | 其中为测试 |", "|---|---:|---:|"]
+    report.append(
+        f"| [{module}](../../../../../reference/dsh-Go/{module}) | {count['code']} | {count['test']} | {count['generated']} | {count['lines']} | {uses} |"
+    )
+report += [
+    "",
+    "## 被不同文件直接引用较多的接口",
+    "",
+    "| 路径 | 引用它的文件 | 其中为测试 |",
+    "|---|---:|---:|",
+]
 for dest in sorted(refs, key=lambda k: -len(refs[k]))[:40]:
     n = sum(data[p]["category"] == "test" for p in refs[dest])
     report.append(f"| [{dest}](../../../../../reference/dsh-Go/{dest}) | {len(refs[dest])} | {n} |")

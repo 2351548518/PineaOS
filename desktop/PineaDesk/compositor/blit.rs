@@ -23,7 +23,10 @@ pub extern "C" fn pinea_blit_version() -> u32 {
 }
 
 fn buffers(a: *const u8, b: *const u8, out: *mut u8, len: usize) -> bool {
-    len == SIZE && !a.is_null() && !b.is_null() && !out.is_null()
+    len == SIZE
+        && !a.is_null()
+        && !b.is_null()
+        && !out.is_null()
         && (a as usize).abs_diff(out as usize) >= SIZE
         && (b as usize).abs_diff(out as usize) >= SIZE
 }
@@ -79,11 +82,15 @@ pub unsafe extern "C" fn pinea_rgb_to_bgr(src: *const u8, out: *mut u8, len: usi
 /// writable RGB888 bytes. Discard alpha without blending or premultiplying.
 #[no_mangle]
 pub unsafe extern "C" fn pinea_rgba_to_rgb(
-    src: *const u8, out: *mut u8, len: usize, src_len: usize,
+    src: *const u8,
+    out: *mut u8,
+    len: usize,
+    src_len: usize,
 ) -> i32 {
     let input = src as usize;
     let output = out as usize;
-    if src_len != W * H * 4 || !buffers(src, src, out, len)
+    if src_len != W * H * 4
+        || !buffers(src, src, out, len)
         || (input < output && output - input < src_len)
     {
         return -1;
@@ -127,13 +134,26 @@ fn mix(a: u8, b: u8, alpha: f32) -> u8 {
 /// corners points to 32 readable bytes outside out, one inset per corner scanline.
 #[no_mangle]
 pub unsafe extern "C" fn pinea_returning(
-    a: *const u8, b: *const u8, out: *mut u8, len: usize,
-    left: usize, top: usize, width: usize, height: usize,
-    corners: *const u8, alpha: f32,
+    a: *const u8,
+    b: *const u8,
+    out: *mut u8,
+    len: usize,
+    left: usize,
+    top: usize,
+    width: usize,
+    height: usize,
+    corners: *const u8,
+    alpha: f32,
 ) -> i32 {
-    if !buffers(a, b, out, len) || corners.is_null()
-        || width == 0 || width > W || height == 0 || height > H
-        || left > W - width || top > H - height || !(0.0..=1.0).contains(&alpha)
+    if !buffers(a, b, out, len)
+        || corners.is_null()
+        || width == 0
+        || width > W
+        || height == 0
+        || height > H
+        || left > W - width
+        || top > H - height
+        || !(0.0..=1.0).contains(&alpha)
     {
         return -1;
     }
@@ -155,7 +175,11 @@ pub unsafe extern "C" fn pinea_returning(
     copy(b, out, top * ROW);
     for y in 0..height {
         let edge = y.min(height - 1 - y);
-        let cut = if edge < CORNER { (*corners.add(edge) as usize).min(width / 2) } else { 0 };
+        let cut = if edge < CORNER {
+            (*corners.add(edge) as usize).min(width / 2)
+        } else {
+            0
+        };
         let row = (top + y) * ROW;
         let begin = (left + cut) * 3;
         let end = (left + width - cut) * 3;
@@ -191,8 +215,14 @@ pub unsafe extern "C" fn pinea_returning(
 /// a and b each point to len readable bytes, out to len distinct writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn pinea_paging(
-    a: *const u8, b: *const u8, out: *mut u8, len: usize,
-    shift: usize, next: u32, new_chrome: u32, alpha: f32,
+    a: *const u8,
+    b: *const u8,
+    out: *mut u8,
+    len: usize,
+    shift: usize,
+    next: u32,
+    new_chrome: u32,
+    alpha: f32,
 ) -> i32 {
     let header = if new_chrome != 0 { b } else { a };
     paging(a, b, out, len, shift, next, new_chrome, alpha, header)
@@ -203,14 +233,23 @@ pub unsafe extern "C" fn pinea_paging(
 /// in display order. It may share a source frame but must never overlap out.
 #[no_mangle]
 pub unsafe extern "C" fn pinea_paging_header(
-    a: *const u8, b: *const u8, out: *mut u8, len: usize,
-    shift: usize, next: u32, new_chrome: u32, alpha: f32,
-    header: *const u8, header_len: usize,
+    a: *const u8,
+    b: *const u8,
+    out: *mut u8,
+    len: usize,
+    shift: usize,
+    next: u32,
+    new_chrome: u32,
+    alpha: f32,
+    header: *const u8,
+    header_len: usize,
 ) -> i32 {
     let dst = out as usize;
     let src = header as usize;
-    if header.is_null() || header_len != HEADER
-        || (src <= dst && dst - src < HEADER) || (src > dst && src - dst < SIZE)
+    if header.is_null()
+        || header_len != HEADER
+        || (src <= dst && dst - src < HEADER)
+        || (src > dst && src - dst < SIZE)
     {
         return -1;
     }
@@ -218,8 +257,15 @@ pub unsafe extern "C" fn pinea_paging_header(
 }
 
 unsafe fn paging(
-    a: *const u8, b: *const u8, out: *mut u8, len: usize,
-    shift: usize, next: u32, new_chrome: u32, alpha: f32, header: *const u8,
+    a: *const u8,
+    b: *const u8,
+    out: *mut u8,
+    len: usize,
+    shift: usize,
+    next: u32,
+    new_chrome: u32,
+    alpha: f32,
+    header: *const u8,
 ) -> i32 {
     if !buffers(a, b, out, len) || shift > W || !(0.0..=1.0).contains(&alpha) {
         return -1;
@@ -234,7 +280,11 @@ unsafe fn paging(
         copy(chrome.add(HEADER), out.add(HEADER), SIZE - HEADER);
         return 0;
     }
-    let (left, right, offset) = if next != 0 { (a, b, shift * 3) } else { (b, a, (W - shift) * 3) };
+    let (left, right, offset) = if next != 0 {
+        (a, b, shift * 3)
+    } else {
+        (b, a, (W - shift) * 3)
+    };
     for y in 122..387 {
         let row = y * ROW;
         copy(left.add(row + offset), out.add(row), ROW - offset);
@@ -267,7 +317,12 @@ unsafe fn dock(a: *const u8, b: *const u8, chrome: *const u8, out: *mut u8, alph
 fn separate(src: *const u8, n: usize, out: *mut u8) -> bool {
     let src = src as usize;
     let dst = out as usize;
-    src != 0 && if src <= dst { dst - src >= n } else { src - dst >= SIZE }
+    src != 0
+        && if src <= dst {
+            dst - src >= n
+        } else {
+            src - dst >= SIZE
+        }
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -281,7 +336,7 @@ unsafe fn over16(icons: *const u8, wall: *const u8, out: *mut u8) {
     // Transparent gutters occupy most of a page. Don't unpack RGB or
     // multiply pixels where a whole vector belongs to just one layer.
     if vmaxvq_u8(alpha) == 0 {
-        copy(wall,out,48);
+        copy(wall, out, 48);
         return;
     }
     if vminvq_u8(alpha) == 255 {
@@ -298,7 +353,10 @@ unsafe fn over16(icons: *const u8, wall: *const u8, out: *mut u8) {
         let x = vraddhn_u16(lo, vrshrq_n_u16::<8>(lo));
         vraddhn_high_u16(x, hi, vrshrq_n_u16::<8>(hi))
     };
-    vst3q_u8(out, uint8x16x3_t(blend(fg.0, bg.0), blend(fg.1, bg.1), blend(fg.2, bg.2)));
+    vst3q_u8(
+        out,
+        uint8x16x3_t(blend(fg.0, bg.0), blend(fg.1, bg.1), blend(fg.2, bg.2)),
+    );
 }
 
 #[inline]
@@ -340,14 +398,30 @@ unsafe fn over(mut icons: *const u8, mut wall: *const u8, mut out: *mut u8, mut 
 /// remain readable for their declared lengths, disjoint from writable out.
 #[no_mangle]
 pub unsafe extern "C" fn pinea_paging_layers(
-    a: *const u8, b: *const u8, out: *mut u8, len: usize,
-    shift: usize, next: u32, new_chrome: u32, alpha: f32,
-    header: *const u8, header_len: usize,
-    old_grid: *const u8, new_grid: *const u8, grid_len: usize, wall: *const u8, wall_len: usize,
+    a: *const u8,
+    b: *const u8,
+    out: *mut u8,
+    len: usize,
+    shift: usize,
+    next: u32,
+    new_chrome: u32,
+    alpha: f32,
+    header: *const u8,
+    header_len: usize,
+    old_grid: *const u8,
+    new_grid: *const u8,
+    grid_len: usize,
+    wall: *const u8,
+    wall_len: usize,
 ) -> i32 {
-    if !buffers(a, b, out, len) || shift > W || !(0.0..=1.0).contains(&alpha)
-        || grid_len != ICONS || wall_len != WALL || !separate(wall, WALL, out)
-        || !separate(old_grid, ICONS, out) || !separate(new_grid, ICONS, out)
+    if !buffers(a, b, out, len)
+        || shift > W
+        || !(0.0..=1.0).contains(&alpha)
+        || grid_len != ICONS
+        || wall_len != WALL
+        || !separate(wall, WALL, out)
+        || !separate(old_grid, ICONS, out)
+        || !separate(new_grid, ICONS, out)
     {
         return -1;
     }
@@ -387,19 +461,35 @@ pub unsafe extern "C" fn pinea_paging_layers(
 /// Pixel geometry from motion.opening. Signed positions allow partially visible cards.
 #[repr(C)]
 pub struct Opening {
-    x: i32, y: i32, cx: i32, cy: i32, hw: i32, hh: i32,
-    side: i32, icon_y: i32, dy: i32, flags: u32,
-    tint: f64, dots: f32, reveal: f32,
+    x: i32,
+    y: i32,
+    cx: i32,
+    cy: i32,
+    hw: i32,
+    hh: i32,
+    side: i32,
+    icon_y: i32,
+    dy: i32,
+    flags: u32,
+    tint: f64,
+    dots: f32,
+    reveal: f32,
 }
 
 impl Opening {
     fn valid(&self) -> bool {
-        (0..640).contains(&self.x) && (0..480).contains(&self.y)
-            && (0..640).contains(&self.cx) && (0..496).contains(&self.cy)
-            && (71..=300).contains(&self.hw) && (62..=139).contains(&self.hh)
-            && (64..=92).contains(&self.side) && (-83..496).contains(&self.icon_y)
-            && (0..=10).contains(&self.dy) && self.flags <= 3
-            && (0.0..=1.0).contains(&self.tint) && (0.0..=1.0).contains(&self.dots)
+        (0..640).contains(&self.x)
+            && (0..480).contains(&self.y)
+            && (0..640).contains(&self.cx)
+            && (0..496).contains(&self.cy)
+            && (71..=300).contains(&self.hw)
+            && (62..=139).contains(&self.hh)
+            && (64..=92).contains(&self.side)
+            && (-83..496).contains(&self.icon_y)
+            && (0..=10).contains(&self.dy)
+            && self.flags <= 3
+            && (0.0..=1.0).contains(&self.tint)
+            && (0.0..=1.0).contains(&self.dots)
             && (0.0..=1.0).contains(&self.reveal)
     }
 }
@@ -408,7 +498,9 @@ impl Opening {
 unsafe fn fill(row: *mut u8, x0: i32, x1: i32, rgb: [u8; 3]) {
     let left = x0.max(0);
     let right = x1.min(W as i32);
-    if left >= right { return; }
+    if left >= right {
+        return;
+    }
     let start = row.add(left as usize * 3);
     let count = (right - left) as usize;
     if rgb == [255; 3] {
@@ -466,13 +558,17 @@ unsafe fn opening_background(a: *const u8, b: *const u8, out: *mut u8, g: &Openi
         let (left, right, top, end) = if g.flags & 2 != 0 {
             (40, 600, 122, 324)
         } else {
-            ((g.cx-g.hw+24).max(0) as usize,(g.cx+g.hw-24).min(W as i32) as usize,
-             (g.cy-g.hh).clamp(122,389) as usize,(g.cy+g.hh+1).clamp(122,389) as usize)
+            (
+                (g.cx - g.hw + 24).max(0) as usize,
+                (g.cx + g.hw - 24).min(W as i32) as usize,
+                (g.cy - g.hh).clamp(122, 389) as usize,
+                (g.cy + g.hh + 1).clamp(122, 389) as usize,
+            )
         };
         let mut start = HEADER / 3;
         for y in top..end {
-            span(start, y*W+left);
-            start = y*W+right;
+            span(start, y * W + left);
+            start = y * W + right;
         }
         span(start, SIZE / 3);
         if g.dots > 0.0 {
@@ -499,9 +595,15 @@ unsafe fn opening_card(out: *mut u8, g: &Opening) {
     }
     // Scanline insets for a Pillow radius-25 shadow and a radius-24 card
     // with a one-pixel outline. The two dark spans merge at the bottom.
-    const SHADOW: [i32; 25] = [21,17,15,13,11,10,9,8,7,6,5,4,4,3,3,2,2,1,1,1,1,0,0,0,0];
-    const OUTER: [i32; 25] = [20,16,14,12,11,9,8,7,6,5,5,4,3,3,2,2,1,1,1,1,0,0,0,0,0];
-    const INNER: [i32; 25] = [0,20,16,14,12,11,9,8,7,6,6,5,4,4,3,3,2,2,2,2,1,1,1,1,1];
+    const SHADOW: [i32; 25] = [
+        21, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0,
+    ];
+    const OUTER: [i32; 25] = [
+        20, 16, 14, 12, 11, 9, 8, 7, 6, 5, 5, 4, 3, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    ];
+    const INNER: [i32; 25] = [
+        0, 20, 16, 14, 12, 11, 9, 8, 7, 6, 6, 5, 4, 4, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1,
+    ];
     const BORDER: [u8; 3] = [203, 220, 224];
     let (l, r) = (g.cx - g.hw, g.cx + g.hw + 1);
     let (top, bottom) = (g.cy - g.hh, g.cy + g.hh);
@@ -510,7 +612,11 @@ unsafe fn opening_card(out: *mut u8, g: &Opening) {
         let edge = (y - top).min(bottom - y).min(24);
         let shadow = (y - top - 3).min(bottom + 3 - y).min(24);
         let outer = if edge < 0 { 26 } else { OUTER[edge as usize] };
-        let shade = if shadow < 0 { 26 } else { SHADOW[shadow as usize] };
+        let shade = if shadow < 0 {
+            26
+        } else {
+            SHADOW[shadow as usize]
+        };
         let cut = outer.min(shade);
         if edge <= 0 {
             fill(row, l + cut, r - cut, BORDER);
@@ -537,7 +643,9 @@ unsafe fn opening_contents(b: *const u8, out: *mut u8, g: &Opening) {
     let x1 = g.side.min(W as i32 - left) as usize;
     for (y, &sy) in offsets[..g.side as usize].iter().enumerate() {
         let row = top + y as i32;
-        if !(0..480).contains(&row) { continue; }
+        if !(0..480).contains(&row) {
+            continue;
+        }
         let src = b.add((88 + sy) * ROW + 282 * 3);
         let mut dst = out.add(row as usize * ROW + (left + x0 as i32) as usize * 3);
         for &sx in &offsets[x0..x1] {
@@ -545,15 +653,21 @@ unsafe fn opening_contents(b: *const u8, out: *mut u8, g: &Opening) {
             dst = dst.add(3);
         }
     }
-    if g.reveal <= 0.0 { return; }
+    if g.reveal <= 0.0 {
+        return;
+    }
     let lo = (g.cx - g.hw + 24).max(40);
     let hi = (g.cx + g.hw - 24).min(600);
     let start = (g.icon_y + g.side / 2 + 2 - g.dy).max(179);
     let end = (g.cy + g.hh - 16 - g.dy).min(323);
-    if hi <= lo || end <= start { return; }
+    if hi <= lo || end <= start {
+        return;
+    }
     let mut words = [0u8; 256];
     if g.reveal < 1.0 {
-        for (k, v) in words.iter_mut().enumerate() { *v = mix(255, k as u8, g.reveal); }
+        for (k, v) in words.iter_mut().enumerate() {
+            *v = mix(255, k as u8, g.reveal);
+        }
     }
     let bytes = (hi - lo) as usize * 3;
     for y in start..end {
@@ -562,7 +676,9 @@ unsafe fn opening_contents(b: *const u8, out: *mut u8, g: &Opening) {
         if g.reveal >= 1.0 {
             copy(src, dst, bytes);
         } else {
-            for i in 0..bytes { *dst.add(i) = words[*src.add(i) as usize]; }
+            for i in 0..bytes {
+                *dst.add(i) = words[*src.add(i) as usize];
+            }
         }
     }
 }
@@ -572,7 +688,11 @@ unsafe fn opening_contents(b: *const u8, out: *mut u8, g: &Opening) {
 /// geometry points to one aligned, readable Opening outside the output buffer.
 #[no_mangle]
 pub unsafe extern "C" fn pinea_opening(
-    a: *const u8, b: *const u8, out: *mut u8, len: usize, geometry: *const Opening,
+    a: *const u8,
+    b: *const u8,
+    out: *mut u8,
+    len: usize,
+    geometry: *const Opening,
 ) -> i32 {
     if !buffers(a, b, out, len) || geometry.is_null() || !(*geometry).valid() {
         return -1;

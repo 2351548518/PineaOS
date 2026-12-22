@@ -5,6 +5,7 @@ settings_wireless.py}. Each child measures one first open and 15 subsequent open
 No desktop, real network, input, display, or camera is required. Frame checks are
 in memory only. Timings exclude hashes, memory sampling and interpreter startup.
 """
+
 import gc
 import hashlib
 import json
@@ -31,8 +32,11 @@ def memory_kib():
                     if key in fields:
                         fields[key] += int(line.split()[1])
             if fields["Pss:"]:
-                return dict(pss=fields["Pss:"], rss=fields["Rss:"],
-                            private=fields["Private_Dirty:"] + fields["Private_Clean:"])
+                return dict(
+                    pss=fields["Pss:"],
+                    rss=fields["Rss:"],
+                    private=fields["Private_Dirty:"] + fields["Private_Clean:"],
+                )
         except OSError:
             continue
     return dict(pss=None, rss=None, private=None)
@@ -48,7 +52,7 @@ def digest(pixels, second=False):
     h = hashlib.sha256()
     start = 0
     for y in range(128, 152):
-        h.update(mv[start:y * STRIDE + 90 * 3])
+        h.update(mv[start : y * STRIDE + 90 * 3])
         start = y * STRIDE + 292 * 3
     h.update(mv[start:])
     return h.hexdigest()
@@ -63,8 +67,14 @@ def fixture(runtime):
         if section != "network":
             raise AssertionError("Unexpected query")
         counts["queries"] += 1
-        return {"wlan0": "192.0.2.2", "gateway": "192.0.2.1", "signal": "-60 dBm",
-                "eth0": "—", "usb0": "—", "usb1": "—"}
+        return {
+            "wlan0": "192.0.2.2",
+            "gateway": "192.0.2.1",
+            "signal": "-60 dBm",
+            "eth0": "—",
+            "usb0": "—",
+            "usb1": "—",
+        }
 
     def load(name, screen):
         if name != "settings":
@@ -129,9 +139,11 @@ def measure(runtime, counts, memory, sample):
             raise RuntimeError("Static home must remain clean")
 
         # Match the host loop. Include event, poll and rendering in each latency.
-        for key, event in (("second", (3, 450, 220, -148, 5)),
-                           ("return", (3, 120, 220, 148, 5)),
-                           ("network", (1, 166, 122))):
+        for key, event in (
+            ("second", (3, 450, 220, -148, 5)),
+            ("return", (3, 120, 220, 148, 5)),
+            ("network", (1, 166, 122)),
+        ):
             start = now()
             page.event(*event)
             page.poll()
@@ -154,6 +166,7 @@ def measure(runtime, counts, memory, sample):
 def child(root):
     sys.path.insert(0, str(root / "sdk"))
     import pinea_runtime as runtime
+
     if runtime.ROOT.resolve() != root:
         raise RuntimeError("SDK resolved outside staged bundle")
     counts = fixture(runtime)
@@ -170,17 +183,28 @@ def child(root):
     gc.collect()
     memory["after_close_gc"] = memory_kib()
     typical = {k: median(v[k] for v in warm) for k in cold}
-    print(json.dumps(dict(cold={k: round(v, 4) for k, v in cold.items()},
-                          median={k: round(v, 4) for k, v in typical.items()},
-                          process_KiB=memory, hashes=reference)))
+    print(
+        json.dumps(
+            dict(
+                cold={k: round(v, 4) for k, v in cold.items()},
+                median={k: round(v, 4) for k, v in typical.items()},
+                process_KiB=memory,
+                hashes=reference,
+            )
+        )
+    )
 
 
 def compare(roots):
     report = {"repeat_count": REPEATS, "idle_polls_per_run": POLLS}
     hashes = []
     for label, root in zip(("old", "new"), roots):
-        for rel in ("sdk/pinea_runtime.py", "settings/libapp.so", "settings/settings_adapter.py",
-                    "settings/settings_wireless.py"):
+        for rel in (
+            "sdk/pinea_runtime.py",
+            "settings/libapp.so",
+            "settings/settings_adapter.py",
+            "settings/settings_wireless.py",
+        ):
             if not (root / rel).is_file():
                 raise FileNotFoundError(root / rel)
         child_cmd = [sys.executable, "-IB", str(Path(__file__).resolve()), "--child", str(root)]

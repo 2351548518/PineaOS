@@ -2,13 +2,13 @@
 
 本模块位于 `agent/MiniCPM_Go`。请连同 PineaOS 仓库一起检出。Rust 前台直接使用 [PineaUI](../../frameworks/PineaUI/) 和 [PineaInput](../../frameworks/PineaInput/)，[PineaDesk](../../desktop/PineaDesk/) 负责窗口与输入。模型执行器的主入口在 [native/agent](native/agent/main.cpp)。
 
-[离线构建与回归](tools/offline70/README.md) · [当前设备上下文与任务验收](docs/QA70.md) · [本地资源与部署](#电脑工作台与部署)
+[离线构建与回归](tools/offline/README.md) · [当前设备上下文与任务验收](docs/device_context.md) · [本地资源与部署](#电脑工作台与部署)
 
 [Wi-Fi 与 MAP 连接诊断](../../services/PineaNetwork/README.md) · 文字、语音和宠物的连接检查、重试边界及恢复。
 
-[宠物入口与单屏设置](docs/UI60.md) · 在首页点当前宠物的头像，进入互动页。顶部「宠物设置」可在一屏内调整七项偏好。
+[宠物入口与单屏设置](docs/pet_settings.md) · 在首页点当前宠物的头像，进入互动页。顶部「宠物设置」可在一屏内调整七项偏好。
 
-[0.14.0 使用说明和验收记录](docs/UI57.md) · 右上角「工具」打开功能列表，底部「＋」给消息添加附件。拍照分析先实时取景，按快门后可重拍或发送。
+[0.14.0 使用说明和验收记录](docs/attachments_and_camera.md) · 右上角「工具」打开功能列表，底部「＋」给消息添加附件。拍照分析先实时取景，按快门后可重拍或发送。
 
 点「输入消息」可以使用中文 9 键、中文 26 键、英文和符号，也可从[蓝牙便笺](../../services/PineaBluetooth/README.md)接收文字。普通聊天中点「蓝牙粘贴」只会写入当前草稿，检查内容后再发送。
 
@@ -22,11 +22,11 @@
 
 普通文字任务使用个人 MAP 额度，本次目标、你指定的媒体、生成的代码、命令和终端输出可能发给模型。请勿把密码、密钥或私人文件放进任务。任务内的追问可从任务详情点 **回答**，或输入「继续任务 编号 回答」。另发一条普通消息会新建任务，不会自动带上之前的运行环境。
 
-[0.13.0 导航和验收记录](docs/UI55.md) · [当前执行原理、真板证据与限制](docs/AGENT-53.md) · [51 个应用逐题结果](docs/qa53/acceptance.md) · [Rust 单一前台与回滚](docs/UI54.md) · [前台语音](docs/VOICE52.md) · [MCP 与 Cordis](docs/MCP-52.md) · [任务恢复](docs/RECOVERY-52.md) · [dsh-Go 源码导读](docs/DSH-CORE.md) · [引擎与终端](docs/REFERENCE-50.md)
+[0.13.0 导航和验收记录](docs/chat_navigation.md) · [当前执行原理、真板证据与限制](docs/native_chat_and_actions.md) · [51 个应用逐题结果](docs/ui_acceptance/acceptance.md) · [Rust 单一前台与回滚](docs/unified_frontend.md) · [前台语音](docs/voice_handoff.md) · [MCP 与 Cordis](docs/remote_mcp.md) · [任务恢复](docs/task_recovery.md) · [dsh-Go 源码导读](docs/DSH-CORE.md) · [引擎与终端](docs/agent_references.md)
 
 点左上角的菜单或会话名切换会话，右上角 **工具** 打开功能列表，底部 **＋** 添加图片、视频、文本文件或现场拍照。对话、语音、任务、工具和终端共用 Rust 前台。部分工具和媒体服务按需启动无界面的 Python 子进程。
 
-- [工程目录](docs/LAYOUT.md) · [技能包、记忆与权限](docs/AGENT.md) · [真机测试与回退](../../desktop/PineaDesk/docs/AGENT-47.md)
+- [工程目录](docs/LAYOUT.md) · [技能包、记忆与权限](docs/AGENT.md) · [真机测试与回退](../../desktop/PineaDesk/docs/agent_verification.md)
 - [内置技能资源](skills/) · [技能加载器](app/skills/) · [记忆](app/memory/) · [工具定义](app/runtime/tools/schema.py) · [Rust 前台执行核心](native/crates/harness-core/)
 - 开发机运行 `python -B tools/layout.py test -q tests`。安装器会将分组源码映射为原有的板端模块名，内置技能仍按目录分包。
 
@@ -34,7 +34,7 @@
 
 ### 历史版本与恢复资料
 
-[第 49 版条件解析与复算](docs/GOALS-49.md)和[第 49 版多模型流程与回退](docs/MULTIMODEL-49.md)记录预先编排的任务，仅供回归对照。旧流程的真机成绩不计入当前 Agent 的自主执行结果。[第 48 版执行器与回退](docs/NATIVE-48.md)保留命令行和早期测试记录。
+[第 49 版条件解析与复算](docs/goal_verification.md)和[第 49 版多模型流程与回退](docs/multimodal_execution.md)记录预先编排的任务，仅供回归对照。旧流程的真机成绩不计入当前 Agent 的自主执行结果。[第 48 版执行器与回退](docs/native_executor.md)保留命令行和早期测试记录。
 
 ## 快捷入口与系统导航
 
@@ -58,25 +58,25 @@
 
 配合松果桌面 0.10.0，留在桌面就能与宠物碰拳、挥手、击掌。点顶部气泡选择仅本地、云端陪伴或暂停。长按气泡约 0.7 秒关闭镜头。桌面陪伴会在打开应用时让出镜头，回来后自动恢复。云端模式每滚动一小时最多尝试 6 次，仅向 MiniCPM5-2B 提供预设动作或物品类别，不上传画面。
 
-[使用说明和真机性能](docs/RELEASE-0.10.md)
+[使用说明和真机性能](docs/desktop_companion.md)
 
 ## 0.9.0 探索乐园与轻量预热
 
 在聊天页点左上角菜单，进入「宠物 → 探索乐园」。有 22 种离线玩法，选择玩法后再点击开启镜头。试试对宠物比耶、跟着它做动作、记住杯子再找回。
 
-[性能、模型覆盖和实测](docs/RELEASE-0.9.md) · [手势与姿势](docs/PET_VISION.md) · [寻宝和识读](docs/PET_WORLD.md)
+[性能、模型覆盖和实测](docs/pet_park.md) · [手势与姿势](docs/PET_VISION.md) · [寻宝和识读](docs/PET_WORLD.md)
 
 ## 0.8.0 自主操作、显示托管与插件
 
-[真板测试及上手指南](docs/RELEASE-0.8.md) · [AI 自主操作](docs/GOAL_OPERATOR.md) · [10 个原生程序](../../desktop/PineaDesk/docs/SETTINGS_SURFACE.md) · [Cordis 与 npm 插件](docs/NODE.md)
+[真板测试及上手指南](docs/desktop_integration.md) · [AI 自主操作](docs/GOAL_OPERATOR.md) · [10 个原生程序](../../desktop/PineaDesk/docs/SETTINGS_SURFACE.md) · [Cordis 与 npm 插件](docs/NODE.md)
 
 ## 0.7.0 任务执行
 
-[0.7.0 实测、操作与限制](docs/RELEASE-0.7.md) · [独占应用读屏](docs/AUTOMATION.md) · [运行 dsh-Go 的 Node 插件](docs/NODE.md) · [后台自主交付](docs/AGENTS_FEATURE.md) · [设置快速返回](../../desktop/PineaDesk/docs/NATIVE_RETURN.md)
+[0.7.0 实测、操作与限制](docs/task_execution.md) · [独占应用读屏](docs/AUTOMATION.md) · [运行 dsh-Go 的 Node 插件](docs/NODE.md) · [后台自主交付](docs/AGENTS_FEATURE.md) · [设置快速返回](../../desktop/PineaDesk/docs/NATIVE_RETURN.md)
 
 ## 进阶工具
 
-点 **左上角菜单 → 全部功能 → 扩展中心 → 进阶工具**。通话中请先挂断，避免和顶部通话按钮冲突。[0.6.0 功能基线](docs/RELEASE-0.6.md)
+点 **左上角菜单 → 全部功能 → 扩展中心 → 进阶工具**。通话中请先挂断，避免和顶部通话按钮冲突。[0.6.0 功能基线](docs/initial_integration.md)
 
 [长期智能体与接力](docs/AGENTS_FEATURE.md) · [本机 Lua 插件](docs/LUA.md) · [自托管社区与中继](docs/NETWORK.md) · [独占悬浮](../../desktop/PineaDesk/docs/EXCLUSIVE_PET.md)
 
@@ -172,9 +172,9 @@
 
 ### 本地资源
 
-完整部署需要本地的 `app/voice/voice.wav`、`app/companions/buddy_cat.rgbz`、`app/runtime/companion54.rgbz`、`app/addons/node/node_bundle.zip`，以及 `samples/agent` 中的 `red7.jpg`、`blue2.jpg`、`digit.pcm`。需要历史界面回归时还要准备 `tests/fixtures/v53_ui/buddy_cat.rgbz`。请从有使用权的原始资源恢复这些文件，勿提交私有素材。部署还需备好桌面模块的 `build/ax/include`、配套 Rust 编译器和 ARM64 链接库，以及本模块 `build/node24/` 下的 Node 压缩包。版本与摘要见 [node_setup.py](tools/node_setup.py)。
+完整部署需要本地的 `app/voice/voice.wav`、`app/companions/buddy_cat.rgbz`、`app/runtime/companion54.rgbz`、`app/addons/node/node_bundle.zip`，以及 `samples/agent` 中的 `red7.jpg`、`blue2.jpg`、`digit.pcm`。需要历史界面回归时还要准备 `tests/fixtures/legacy_ui/buddy_cat.rgbz`。请从有使用权的原始资源恢复这些文件，勿提交私有素材。部署还需备好桌面模块的 `build/ax/include`、配套 Rust 编译器和 ARM64 链接库，以及本模块 `build/node24/` 下的 Node 压缩包。版本与摘要见 [node_setup.py](tools/node_setup.py)。
 
-从 PineaOS 根目录进入本模块。下列检查不连接开发板，执行前先按[离线构建说明](tools/offline70/README.md)准备工具链。`tools/rust_build.py` 找不到本地 Rust 时会下载并校验固定版本。
+从 PineaOS 根目录进入本模块。下列检查不连接开发板，执行前先按[离线构建说明](tools/offline/README.md)准备工具链。`tools/rust_build.py` 找不到本地 Rust 时会下载并校验固定版本。
 
 ```powershell
 Set-Location agent/MiniCPM_Go

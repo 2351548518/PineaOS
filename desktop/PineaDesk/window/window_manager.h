@@ -4,9 +4,9 @@
 #include <stdint.h>
 
 #if defined(_WIN32)
-# define PINEA_WM_API __declspec(dllexport)
+#define PINEA_WM_API __declspec(dllexport)
 #else
-# define PINEA_WM_API __attribute__((visibility("default")))
+#define PINEA_WM_API __attribute__((visibility("default")))
 #endif
 
 #ifdef __cplusplus
@@ -18,15 +18,11 @@ extern "C" {
  * Tokens belong to a binding, never to an app id. The host owns all buffers.
  * This API does not issue any display operation or keep any image pointers.
  */
-enum pinea_wm_owner {
-    PINEA_WM_HOME = 0,
-    PINEA_WM_CLIENT = 1,
-    PINEA_WM_SYSTEM = 2
-};
+enum pinea_wm_owner { PINEA_WM_HOME = 0, PINEA_WM_CLIENT = 1, PINEA_WM_SYSTEM = 2 };
 enum pinea_wm_action {
-    PINEA_WM_REJECT = -1,  /* Stale or invalid. Do not touch the live buffer. */
-    PINEA_WM_HOLD = 0,     /* Frame: cache latest and ACK. Panel: no repaint. */
-    PINEA_WM_PRESENT = 1   /* Send latest base frame to the primary plane. */
+    PINEA_WM_REJECT = -1, /* Stale or invalid. Do not touch the live buffer. */
+    PINEA_WM_HOLD = 0,    /* Frame: cache latest and ACK. Panel: no repaint. */
+    PINEA_WM_PRESENT = 1  /* Send latest base frame to the primary plane. */
 };
 
 /* A successful bind retires the previous token and its entire pending state.
@@ -46,8 +42,13 @@ PINEA_WM_API int pinea_wm_panel(uint64_t token, int rows, int plane);
 PINEA_WM_API int pinea_wm_frame(uint64_t token);
 
 enum pinea_wm_counter {
-    PINEA_WM_BINDINGS = 0, PINEA_WM_SENT, PINEA_WM_HELD, PINEA_WM_REPLAYS,
-    PINEA_WM_REJECTED, PINEA_WM_ROWS, PINEA_WM_OWNER
+    PINEA_WM_BINDINGS = 0,
+    PINEA_WM_SENT,
+    PINEA_WM_HELD,
+    PINEA_WM_REPLAYS,
+    PINEA_WM_REJECTED,
+    PINEA_WM_ROWS,
+    PINEA_WM_OWNER
 };
 /* Observes decisions only. Unsupported indices return zero. */
 PINEA_WM_API uint64_t pinea_wm_count(int index);

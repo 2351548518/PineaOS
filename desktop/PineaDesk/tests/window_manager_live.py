@@ -6,6 +6,7 @@ python3 -IBu tests/window_manager_live.py --require-replay
 Reads only /run/pineadesk/state and /run/pineadesk/wm26. Counts are cumulative
 for one renderer. A replay decision alone is not proof of a panel scanout.
 """
+
 import argparse
 import json
 import os
@@ -34,8 +35,7 @@ ABI = struct.Struct("<11Q")
 
 
 def read(directory, name, size):
-    fd = os.open(name, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK,
-                 dir_fd=directory)
+    fd = os.open(name, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
     try:
         meta = os.fstat(fd)
         if not stat.S_ISREG(meta.st_mode) or meta.st_uid or meta.st_mode & 0o022:
@@ -94,10 +94,15 @@ def check(directory, require_replay):
             if updates >= 3:
                 if require_replay and (not last.hidden or not last.replays):
                     raise ValueError("no hidden frames or replay decisions in this renderer")
-                return dict(last._asdict(), start_seq=start.seq, updates=updates,
-                            elapsed_ms=last.heartbeat_ms-start.heartbeat_ms, state="home")
+                return dict(
+                    last._asdict(),
+                    start_seq=start.seq,
+                    updates=updates,
+                    elapsed_ms=last.heartbeat_ms - start.heartbeat_ms,
+                    state="home",
+                )
             reason = "heartbeat or sequence did not advance three times"
-        time.sleep(.045)
+        time.sleep(0.045)
     raise ValueError(reason)
 
 

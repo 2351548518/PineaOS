@@ -81,7 +81,9 @@ def kernel_exports(symvers, system_map):
         ):
             raise ValueError("Unexpected kernel export")
         exports.add(symbol)
-    visible = set(re.findall(r"^[0-9a-fA-F]+\s+\w\s+__ksymtab_(\w+)$", system_map.decode("ascii"), re.M))
+    visible = set(
+        re.findall(r"^[0-9a-fA-F]+\s+\w\s+__ksymtab_(\w+)$", system_map.decode("ascii"), re.M)
+    )
     if not exports or exports - visible:
         raise ValueError("Kernel symbol table disagrees with export list")
     return exports
@@ -112,7 +114,9 @@ def resolve(modules, exports):
             "dependency_mismatch": sorted(board ^ info["depends"]),
             "missing": sorted(kernel - exports),
         }
-    metadata_gaps = {k: r["dependency_mismatch"] for k, r in report.items() if r["dependency_mismatch"]}
+    metadata_gaps = {
+        k: r["dependency_mismatch"] for k, r in report.items() if r["dependency_mismatch"]
+    }
     return {
         "required_references": sum(x["imports"] for x in report.values()),
         "unique_required": len(all_required),

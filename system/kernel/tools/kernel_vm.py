@@ -14,7 +14,10 @@ CONFIGS = {
         BASE.parent / "system27/firmware/kernel.config",
         "11de5af66cca5ac32a2e46d0190e216bb317ee71dae735510a16774dd011f569",
     ),
-    "pids": (PREV / "pids.merged", "ef4afded17f8604dafb05f47cb68eddec5de669c972851fe0da2387b95eb633a"),
+    "pids": (
+        PREV / "pids.merged",
+        "ef4afded17f8604dafb05f47cb68eddec5de669c972851fe0da2387b95eb633a",
+    ),
     "memory-pids": (
         PREV / "memory-pids.merged",
         "af21591616433d1b76e225ace0176d6a721ebad0c2c1aeda21d566741d45ca95",
@@ -43,6 +46,7 @@ def data_tar(path):
                 content = src.read(size)
                 if head.startswith(b"data.tar.zst"):
                     import zstandard
+
                     content = zstandard.ZstdDecompressor().decompress(
                         content, max_output_size=384 * 1024**2
                     )
@@ -102,7 +106,13 @@ def archive(out, inputs, target, workspace):
                         continue
                     name = "vm/" + name.split("/")[-1]
                 if name.startswith(
-                    ("usr/share/doc", "usr/share/locale", "usr/share/man", "usr/share/info", "boot/")
+                    (
+                        "usr/share/doc",
+                        "usr/share/locale",
+                        "usr/share/man",
+                        "usr/share/info",
+                        "boot/",
+                    )
                 ):
                     continue
                 if entry.isfile() or entry.islnk():
@@ -111,7 +121,9 @@ def archive(out, inputs, target, workspace):
                     fs.add(name, entry.linkname.encode(), 0o120777)
     for name, link in [("bin/sh", "bash"), ("usr/bin/cc", "gcc"), ("usr/bin/awk", "mawk")]:
         fs.add(name, link.encode(), 0o120777)
-    fs.add("init", (PROJECT / "tools/kernel_guest.sh").read_bytes().replace(b"\r\n", b"\n"), 0o100755)
+    fs.add(
+        "init", (PROJECT / "tools/kernel_guest.sh").read_bytes().replace(b"\r\n", b"\n"), 0o100755
+    )
     if target != "test":
         for k, args in CONFIGS.items():
             fs.add(k + ".config", checked(*args))
@@ -198,7 +210,11 @@ def execute(target, accel, workspace):
         serial.replace(BASE / (target + ".failed.log"))
         with tarfile.open(raw, mode="r:") as tf:
             for item in tf:
-                if item.name in {"build.log", "./build.log"} and item.isfile() and item.size < 8 * 1024**2:
+                if (
+                    item.name in {"build.log", "./build.log"}
+                    and item.isfile()
+                    and item.size < 8 * 1024**2
+                ):
                     log = workspace / "failed.log"
                     log.write_bytes(tf.extractfile(item).read())
                     log.replace(BASE / (target + ".failed-build.log"))

@@ -55,9 +55,15 @@ mod tests {
 
     #[test]
     fn polling_boundaries_and_cancellation() {
-        assert_eq!(poll(Duration::from_millis(259), true), Action::Wait(STARTING));
+        assert_eq!(
+            poll(Duration::from_millis(259), true),
+            Action::Wait(STARTING)
+        );
         assert_eq!(poll(STARTUP_WINDOW, true), Action::Wait(IDLE));
-        assert_eq!(poll(Duration::from_millis(100_999), true), Action::Wait(IDLE));
+        assert_eq!(
+            poll(Duration::from_millis(100_999), true),
+            Action::Wait(IDLE)
+        );
         assert_eq!(poll(Duration::from_secs(101), true), Action::Kill);
         assert_eq!(poll(Duration::ZERO, false), Action::Kill);
     }
@@ -65,8 +71,11 @@ mod tests {
     #[test]
     fn lane_selection_and_argv() {
         let root = Path::new("/synthetic root");
-        for (lane, program) in [(0, "/usr/local/bin/python3"), (1, "/synthetic root/go-terminal"),
-                                (2, "/synthetic root/go-agent")] {
+        for (lane, program) in [
+            (0, "/usr/local/bin/python3"),
+            (1, "/synthetic root/go-terminal"),
+            (2, "/synthetic root/go-agent"),
+        ] {
             let command = worker(root, lane, 17).unwrap();
             assert_eq!(command.get_program(), program);
             let args: Vec<_> = command.get_args().collect();

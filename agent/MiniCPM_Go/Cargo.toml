@@ -4,7 +4,7 @@ members = [
     "native/crates/dispatch",
     "native/crates/agent-runtime",
     "native/crates/harness-core",
-    "native/ui53",
+    "native/ui",
 ]
 
 [workspace.package]

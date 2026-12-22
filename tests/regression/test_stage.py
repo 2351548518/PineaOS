@@ -1,4 +1,5 @@
 """Offline tests of legacy exports and optional service images."""
+
 import hashlib
 from pathlib import Path
 import struct
@@ -17,8 +18,23 @@ finally:
 
 
 def elf(machine=183, flags=5):
-    header = struct.pack("<16sHHIQQQIHHHHHH", b"\x7fELF\x02\x01\x01", 3, machine, 1,
-                         120, 64, 0, 0, 64, 56, 1, 0, 0, 0)
+    header = struct.pack(
+        "<16sHHIQQQIHHHHHH",
+        b"\x7fELF\x02\x01\x01",
+        3,
+        machine,
+        1,
+        120,
+        64,
+        0,
+        0,
+        64,
+        56,
+        1,
+        0,
+        0,
+        0,
+    )
     segment = struct.pack("<IIQQQQQQ", 1, flags, 0, 0, 0, 124, 124, 4096)
     return header + segment + b"\x00" * 4
 
@@ -36,25 +52,39 @@ class StageTests(unittest.TestCase):
         units = tomllib.loads((ROOT / "system/units.toml").read_text("utf8"))
         expected = set(units["units"].values()) | set(units["historical"].values())
         expected.add(units["sockets"]["bt"])
-        expected.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "system/config").glob("*.conf"))
+        expected.update(
+            p.relative_to(ROOT).as_posix() for p in (ROOT / "system/config").glob("*.conf")
+        )
         layout = tomllib.loads((ROOT / "system/layout.toml").read_text("utf8"))
         self.assertSetEqual(set(layout["legacy"]), expected)
         for source, dest in layout["legacy"].items():
             self.assertEqual((self.destination / dest).read_bytes(), (ROOT / source).read_bytes())
-        self.assertEqual(tree["desktop/PineaDesk/tools/session12.service"][0],
-                         (ROOT / units["units"]["desktop"]).read_bytes())
-        self.assertNotEqual(tree["desktop/PineaDesk/tools/session12.service"],
-                            tree["desktop/PineaDesk/tools/pineadesk.service"])
+        self.assertEqual(
+            tree["desktop/PineaDesk/tools/session12.service"][0],
+            (ROOT / units["units"]["desktop"]).read_bytes(),
+        )
+        self.assertNotEqual(
+            tree["desktop/PineaDesk/tools/session12.service"],
+            tree["desktop/PineaDesk/tools/pineadesk.service"],
+        )
         status = self.destination / "services/o5-board-status"
-        for name in ("pineacam-board-status.service", "install.sh", "configure.py",
-                     "board_status.py", "tool.json", "release_status.py"):
+        for name in (
+            "pineacam-board-status.service",
+            "install.sh",
+            "configure.py",
+            "board_status.py",
+            "tool.json",
+            "release_status.py",
+        ):
             self.assertTrue((status / name).is_file())
         self.assertFalse((self.destination / "rootfs").exists())
         lines = tree["SHA256SUMS"][0].decode().splitlines()
         self.assertEqual(len(lines), len(tree) - 1)
         for line in lines:
             digest, name = line.split("  ")
-            self.assertEqual(hashlib.sha256((self.destination / name).read_bytes()).hexdigest(), digest)
+            self.assertEqual(
+                hashlib.sha256((self.destination / name).read_bytes()).hexdigest(), digest
+            )
 
     def test_hardware_is_explicit_and_does_not_enable_sockets(self):
         for key in ("camera", "audio", "power"):

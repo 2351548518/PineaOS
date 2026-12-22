@@ -3,6 +3,7 @@
 prepare_* snapshots inputs once. Its returned function emits immutable bytes
 for a display backend. CPython renders directly into a fresh bytes allocation.
 """
+
 import ctypes as C
 from functools import lru_cache
 from math import pi, sin
@@ -27,9 +28,15 @@ _BOARD_LIB = _PATH / "libpineadesk_blit.so"
 
 
 class _Opening(C.Structure):
-    _fields_ = [(key, C.c_int32) for key in ("x", "y", "cx", "cy", "hw", "hh", "side", "icon_y", "dy")]
-    _fields_ += [("flags", C.c_uint32), ("tint", C.c_double),
-                 ("dots", C.c_float), ("reveal", C.c_float)]
+    _fields_ = [
+        (key, C.c_int32) for key in ("x", "y", "cx", "cy", "hw", "hh", "side", "icon_y", "dy")
+    ]
+    _fields_ += [
+        ("flags", C.c_uint32),
+        ("tint", C.c_double),
+        ("dots", C.c_float),
+        ("reveal", C.c_float),
+    ]
 
 
 def _load():
@@ -48,7 +55,14 @@ def _load():
         lib.pinea_paging_header.restype = C.c_int32
     if hasattr(lib, "pinea_paging_layers"):
         lib.pinea_paging_layers.argtypes = lib.pinea_paging.argtypes + [
-            C.c_char_p, C.c_size_t, C.c_char_p, C.c_char_p, C.c_size_t, C.c_char_p, C.c_size_t]
+            C.c_char_p,
+            C.c_size_t,
+            C.c_char_p,
+            C.c_char_p,
+            C.c_size_t,
+            C.c_char_p,
+            C.c_size_t,
+        ]
         lib.pinea_paging_layers.restype = C.c_int32
     if hasattr(lib, "pinea_rgb_to_bgr"):  # optional extension to the RGB v1 ABI
         lib.pinea_rgb_to_bgr.argtypes = [C.c_char_p, C.POINTER(C.c_char), C.c_size_t]
@@ -59,38 +73,57 @@ def _load():
     if hasattr(lib, "pinea_opening"):
         lib.pinea_opening.argtypes = buffers + [C.POINTER(_Opening)]
         lib.pinea_opening.restype = C.c_int32
-    if hasattr(lib,"pinea_window_event"):
-        lib.pinea_window_event.argtypes=[C.POINTER(C.c_int32),C.c_size_t]+[C.c_int32]*4
-        lib.pinea_window_rows.argtypes=[C.c_int32]*3
-        lib.pinea_window_frame.argtypes=buffers+[C.c_int32]
-        for func in (lib.pinea_window_event,lib.pinea_window_rows,lib.pinea_window_frame):
-            func.restype=C.c_int32
-    if hasattr(lib,"pinea_compose_ui"):
-        lib.pinea_compose_ui.argtypes=[
-            C.c_char_p,C.POINTER(C.c_char),C.c_size_t,C.c_char_p,C.c_size_t,
-            C.c_char_p,C.c_size_t,C.c_size_t,C.c_char_p,C.c_size_t]
-        lib.pinea_compose_ui.restype=C.c_int32
+    if hasattr(lib, "pinea_window_event"):
+        lib.pinea_window_event.argtypes = [C.POINTER(C.c_int32), C.c_size_t] + [C.c_int32] * 4
+        lib.pinea_window_rows.argtypes = [C.c_int32] * 3
+        lib.pinea_window_frame.argtypes = buffers + [C.c_int32]
+        for func in (lib.pinea_window_event, lib.pinea_window_rows, lib.pinea_window_frame):
+            func.restype = C.c_int32
+    if hasattr(lib, "pinea_compose_ui"):
+        lib.pinea_compose_ui.argtypes = [
+            C.c_char_p,
+            C.POINTER(C.c_char),
+            C.c_size_t,
+            C.c_char_p,
+            C.c_size_t,
+            C.c_char_p,
+            C.c_size_t,
+            C.c_size_t,
+            C.c_char_p,
+            C.c_size_t,
+        ]
+        lib.pinea_compose_ui.restype = C.c_int32
     return lib
 
 
 class Window:
     def __init__(self):
-        if not hasattr(_lib,"pinea_window_event"):raise RuntimeError("Missing native window controller")
-        self.state=(C.c_int32 * 13)()
-        self.scratch=_scratch()
+        if not hasattr(_lib, "pinea_window_event"):
+            raise RuntimeError("Missing native window controller")
+        self.state = (C.c_int32 * 13)()
+        self.scratch = _scratch()
 
-    def event(self,x,y,down):
-        return _lib.pinea_window_event(self.state,13,int(x),int(y),bool(down),time.monotonic_ns()//1000000)
+    def event(self, x, y, down):
+        return _lib.pinea_window_event(
+            self.state, 13, int(x), int(y), bool(down), time.monotonic_ns() // 1000000
+        )
 
-    def rows(self,start,target,elapsed):
-        return _lib.pinea_window_rows(start,target,min(500,max(0,int(elapsed))))
+    def rows(self, start, target, elapsed):
+        return _lib.pinea_window_rows(start, target, min(500, max(0, int(elapsed))))
 
-    def compose(self,base,panel,rows):
-        if not isinstance(base,bytes) or not isinstance(panel,bytes) or len(base)!=_BYTES or len(panel)!=_BYTES:
+    def compose(self, base, panel, rows):
+        if (
+            not isinstance(base, bytes)
+            or not isinstance(panel, bytes)
+            or len(base) != _BYTES
+            or len(panel) != _BYTES
+        ):
             raise ValueError("Invalid window surface")
-        if rows<=0:return base
-        if rows>=480:return panel
-        return _emit(self.scratch,_lib.pinea_window_frame,(base,panel),(int(rows),))
+        if rows <= 0:
+            return base
+        if rows >= 480:
+            return panel
+        return _emit(self.scratch, _lib.pinea_window_frame, (base, panel), (int(rows),))
 
 
 try:
@@ -112,7 +145,8 @@ def _bytes_api():
         # PYFUNCTYPE retains the GIL for refcount and allocation operations.
         # Private bindings leave ctypes.pythonapi's shared signatures alone.
         create = C.PYFUNCTYPE(C.c_void_p, C.c_void_p, C.c_ssize_t)(
-            ("PyBytes_FromStringAndSize", C.pythonapi))
+            ("PyBytes_FromStringAndSize", C.pythonapi)
+        )
         data = C.PYFUNCTYPE(C.POINTER(C.c_char), C.c_void_p)(("PyBytes_AsString", C.pythonapi))
         release = C.PYFUNCTYPE(None, C.c_void_p)(("Py_DecRef", C.pythonapi))
         return create, data, release
@@ -149,26 +183,44 @@ def _emit(scratch, kernel, sources, params, size=_BYTES):
 def _patch(spans):
     # Only synthetic pet and activity art. Keep neither application pixels
     # nor a captured screen in this bounded cache.
-    return b"".join(struct.pack("<II",offset,len(run))+run for offset,run in spans)
+    return b"".join(struct.pack("<II", offset, len(run)) + run for offset, run in spans)
 
 
-def compose_ui(data,header=None,pet=None,bar=()):
+def compose_ui(data, header=None, pet=None, bar=()):
     """One output allocation, no Python loop per run. None selects software fallback."""
-    kernel=getattr(_lib,"pinea_compose_ui",None)
-    if kernel is None or not isinstance(data,bytes):return None
-    size=len(data)
-    if size not in (_BYTES,_RGBA_BYTES):raise ValueError("Invalid UI base")
-    if header is not None and (size!=_BYTES or not isinstance(header,bytes) or len(header)!=_HEADER_BYTES):
+    kernel = getattr(_lib, "pinea_compose_ui", None)
+    if kernel is None or not isinstance(data, bytes):
+        return None
+    size = len(data)
+    if size not in (_BYTES, _RGBA_BYTES):
+        raise ValueError("Invalid UI base")
+    if header is not None and (
+        size != _BYTES or not isinstance(header, bytes) or len(header) != _HEADER_BYTES
+    ):
         raise ValueError("Invalid UI header")
-    origin,spans=pet if pet is not None else (0,())
-    if not isinstance(origin,int) or not 0<=origin<=size:raise ValueError("Invalid pet origin")
-    sprite=_patch(spans) if spans else b""
-    capsule=_patch(bar) if bar else b""
-    if not (header or sprite or capsule):return data
-    scratch=C.create_string_buffer(size) if _BYTES_API is None else None
-    return _emit(scratch,kernel,(data,),
-                 (header,_HEADER_BYTES if header is not None else 0,sprite,len(sprite),origin,
-                  capsule,len(capsule)),size)
+    origin, spans = pet if pet is not None else (0, ())
+    if not isinstance(origin, int) or not 0 <= origin <= size:
+        raise ValueError("Invalid pet origin")
+    sprite = _patch(spans) if spans else b""
+    capsule = _patch(bar) if bar else b""
+    if not (header or sprite or capsule):
+        return data
+    scratch = C.create_string_buffer(size) if _BYTES_API is None else None
+    return _emit(
+        scratch,
+        kernel,
+        (data,),
+        (
+            header,
+            _HEADER_BYTES if header is not None else 0,
+            sprite,
+            len(sprite),
+            origin,
+            capsule,
+            len(capsule),
+        ),
+        size,
+    )
 
 
 def _rgb(src):
@@ -230,16 +282,25 @@ def prepare_opening(home, loading, center=None):
         if p >= 1:
             return b
         move = 1 - (1 - p) ** 3
-        expand = _smooth(p / .87)
-        reveal = _smooth((p - .40) / .49)
+        expand = _smooth(p / 0.87)
+        reveal = _smooth((p - 0.40) / 0.49)
         cx = round(x + (320 - x) * move)
         cy = round(y + 16 + (193 - y) * move)
         geometry = _Opening(
-            x, y, cx, cy, round(71 + 229 * expand), round(62 + 77 * expand),
+            x,
+            y,
+            cx,
+            cy,
+            round(71 + 229 * expand),
+            round(62 + 77 * expand),
             round(64 + 12 * expand + 16 * sin(pi * p) ** 2),
-            cy - round(16 + 67 * expand), round((1 - reveal) * 10),
+            cy - round(16 + 67 * expand),
+            round((1 - reveal) * 10),
             clear_tile | (2 if expand >= 1 else 0),
-            _smooth((p - .10) / .77), _smooth((p - .62) / .25), reveal)
+            _smooth((p - 0.10) / 0.77),
+            _smooth((p - 0.62) / 0.25),
+            reveal,
+        )
         return _emit(out, _lib.pinea_opening, (a, b), (C.byref(geometry),))
 
     return frame
@@ -283,11 +344,17 @@ def prepare_returning(last, home, center=None, *, output="RGB"):
 
 
 def _paging_layers(layers, output):
-    if not isinstance(layers, (tuple, list)) or len(layers) != 3 or not all(
-        isinstance(data, bytes) and len(data) == size
-        for data, size in zip(layers, (_GRID_BYTES, _GRID_BYTES, _WALL_BYTES))
+    if (
+        not isinstance(layers, (tuple, list))
+        or len(layers) != 3
+        or not all(
+            isinstance(data, bytes) and len(data) == size
+            for data, size in zip(layers, (_GRID_BYTES, _GRID_BYTES, _WALL_BYTES))
+        )
     ):
-        raise ValueError("Expected 640x265 packed RGBA, RGBA, RGB bytes for the icon layers and wallpaper")
+        raise ValueError(
+            "Expected 640x265 packed RGBA, RGBA, RGB bytes for the icon layers and wallpaper"
+        )
     if not hasattr(_lib, "pinea_paging_layers"):
         raise RuntimeError(load_error or "Missing fixed-wallpaper compositor")
     old, new, wall = layers

@@ -8,6 +8,7 @@ The original on-board verdict remains authoritative. The audit lists verified
 open receipts in order, including repeats and partial visits on failed jobs.
 Original live foreground samples are only retained as a count and a verdict.
 """
+
 import argparse
 from contextlib import closing
 import hashlib
@@ -32,14 +33,16 @@ PINS = {
 REPLAY, TRANSFER = ("b", "c", "e", "g"), ("A", "B", "D", "F", "H")
 DB = "file:/var/lib/minicpm-go/go.db?mode=ro"
 STATES = {"done", "failed", "paused", "cancelled", "canceled", "running", "queued"}
-OUTCOMES = set("""
+OUTCOMES = set(
+    """
 ok unexpected-question transport throttle-or-cap agent-incomplete no-reserved-post
 event-link answer-link wrong-clarification unplanned-or-failed tool-receipt-mismatch
 unconfirmed-exit missing-receipt bad-receipt invalid-trace wrong-header bad-revision
 missing-public-control missing-selection missing-mode wrong-sheet readback-mismatch
 window-observation missing-condition wrong-route-or-repeat answer-mismatch
 not-back-in-chat user-active wrong-foreground session-changed deadline unplanned-tool
-""".split())
+""".split()
+)
 
 
 def require(ok):
@@ -52,7 +55,7 @@ def load(batch):
     name = "apps66" if batch in REPLAY else "transfer66"
     source = HERE / suite_file(name)
     require(hashlib.sha256(source.read_bytes()).hexdigest() == PINS[name])
-    spec = importlib.util.spec_from_file_location("_recheck_"+name, source)
+    spec = importlib.util.spec_from_file_location("_recheck_" + name, source)
     suite = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(suite)
     suite.verify()
@@ -60,7 +63,7 @@ def load(batch):
     driver = suite.d
     driver.CASES, driver.APPS = suite.CASES, grader.TITLES
     driver.SCREENS, driver.evaluate = grader.SCREENS, grader.evaluate
-    return suite, grader, name+"-"+batch, HERE.parent/name
+    return suite, grader, name + "-" + batch, HERE.parent / name
 
 
 def private(path, directory=False):
@@ -75,6 +78,7 @@ def private(path, directory=False):
 
 def replay(args):
     import fcntl
+
     require(args.batch in REPLAY or args.batch in ("D", "F", "H"))
     suite, grader, batch, folder = load(args.batch)
     require(suite.d.evaluate is grader.evaluate and suite.d.CASES is suite.CASES)
@@ -87,14 +91,30 @@ def replay(args):
     private(folder, True)
     import device_acceptance
     import session
+
     # Same lock as the original suite. Each suffix gets a new request namespace,
     # reserved session name, marker, quota ledger and append-only result file.
-    with (folder/"lock").open("a") as lock:
+    with (folder / "lock").open("a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        require(set(grader.TITLES) <= {x["id"] for x in device_acceptance.list_apps()} and
-                session.verified_port(grader.S) and all(device_acceptance.verified(k) for k in grader.TITLES if k != grader.S))
-        print(json.dumps(dict(batch=batch, suite=suite.SUITE, grader=PINS["apps66"], driver=grader.DRIVER,
-                              cases=len(suite.CASES), apps=len(grader.TITLES), cap=args.max_posts)), flush=True)
+        require(
+            set(grader.TITLES) <= {x["id"] for x in device_acceptance.list_apps()}
+            and session.verified_port(grader.S)
+            and all(device_acceptance.verified(k) for k in grader.TITLES if k != grader.S)
+        )
+        print(
+            json.dumps(
+                dict(
+                    batch=batch,
+                    suite=suite.SUITE,
+                    grader=PINS["apps66"],
+                    driver=grader.DRIVER,
+                    cases=len(suite.CASES),
+                    apps=len(grader.TITLES),
+                    cap=args.max_posts,
+                )
+            ),
+            flush=True,
+        )
         return suite.d.batch_run(grader.Board(device_acceptance), args, folder)
 
 
@@ -103,8 +123,10 @@ def inspect(suite, grader, batch, db, marker, lines):
     sid = marker["sid"]
     require(isinstance(sid, str) and re.fullmatch("[1-9][0-9]{0,17}", sid))
     require(marker == dict(sid=sid, suite=suite.SUITE))
-    require(db.execute("SELECT id FROM sessions WHERE name=?", ("独立验收 64 "+batch,)).fetchall()
-            == [(int(sid),)])
+    require(
+        db.execute("SELECT id FROM sessions WHERE name=?", ("独立验收 64 " + batch,)).fetchall()
+        == [(int(sid),)]
+    )
     seen, posts = d.ledger(db, sid, batch, suite.LIMIT)
     records = {}
     for line in lines:
@@ -114,27 +136,36 @@ def inspect(suite, grader, batch, db, marker, lines):
             require("attempted" in row and "passed" in row)
             continue
         i = row["case"]
-        require(type(i) is int and i in seen and i not in records and
-                type(row["job"]) is int and row["job"] == seen[i][0])
+        require(
+            type(i) is int
+            and i in seen
+            and i not in records
+            and type(row["job"]) is int
+            and row["job"] == seen[i][0]
+        )
         records[i] = row
     require(records.keys() == seen.keys())
     cases = []
     for i in sorted(records):
-        row, case = records[i], suite.CASES[i-1]
+        row, case = records[i], suite.CASES[i - 1]
         jid, used = seen[i]
         match = db.execute(
             "SELECT j.state,t.trace FROM jobs j JOIN agent_turns t ON t.job=j.id AND t.sid=j.sid "
             "JOIN events e ON e.id=t.user_event AND e.sid=t.sid "
             "WHERE j.sid=? AND j.id=? AND j.kind='chat' AND j.text=? AND t.request_id=? "
             "AND e.kind='user' AND e.text=? AND t.photo='' AND t.retry_of IS NULL",
-            (sid, jid, "agent-goal "+case.prompt, d.request_key(batch, i), case.prompt)).fetchall()
+            (sid, jid, "agent-goal " + case.prompt, d.request_key(batch, i), case.prompt),
+        ).fetchall()
         require(len(match) == 1)
         state, trace = match[0]
-        require(state in STATES and row.get("state", state) == state and row.get("posts", used) == used)
+        require(
+            state in STATES and row.get("state", state) == state and row.get("posts", used) == used
+        )
         answers = db.execute(
             "SELECT a.request_id,e.kind='user' AND e.text=? FROM turn_answers a "
             "LEFT JOIN events e ON e.id=a.event_id AND e.sid=a.sid WHERE a.sid=? AND a.job=?",
-            (case.reply, sid, jid)).fetchall()
+            (case.reply, sid, jid),
+        ).fetchall()
         reply_key = d.request_key(batch, i, True)
         if answers or (case.reply and state == "done"):
             require(case.reply and answers == [(reply_key, 1)])
@@ -156,24 +187,46 @@ def inspect(suite, grader, batch, db, marker, lines):
         if executed:
             require(state == "done" and used > 0 and opened and len(opened) == windows)
             require(d.binding(db, sid, jid, case, reply_key)[1] == trace)
-            require(all((tool in grader.TOOLS and status == "done") or
-                        (case.question and (tool, status) == ("go_ask", "review")) for tool, status in steps))
-        cases.append(dict(case=i, apps=opened, windows=windows, state=state,
-                          executed=executed, outcome=outcome, posts=used, tools=len(steps)))
-    return dict(batch=batch, cases=cases, attempted=len(cases), held=len(suite.CASES)-len(cases),
-                posts=posts, passed=sum(c["outcome"] == "ok" for c in cases),
-                executed=sum(c["executed"] for c in cases),
-                apps=sorted({app for c in cases for app in c["apps"]}))
+            require(
+                all(
+                    (tool in grader.TOOLS and status == "done")
+                    or (case.question and (tool, status) == ("go_ask", "review"))
+                    for tool, status in steps
+                )
+            )
+        cases.append(
+            dict(
+                case=i,
+                apps=opened,
+                windows=windows,
+                state=state,
+                executed=executed,
+                outcome=outcome,
+                posts=used,
+                tools=len(steps),
+            )
+        )
+    return dict(
+        batch=batch,
+        cases=cases,
+        attempted=len(cases),
+        held=len(suite.CASES) - len(cases),
+        posts=posts,
+        passed=sum(c["outcome"] == "ok" for c in cases),
+        executed=sum(c["executed"] for c in cases),
+        apps=sorted({app for c in cases for app in c["apps"]}),
+    )
 
 
 def audit(suffix):
     import fcntl
+
     suite, grader, batch, folder = load(suffix)
     private(folder, True)
-    with private(folder/"lock").open("rb") as lock:
+    with private(folder / "lock").open("rb") as lock:
         fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        marker = suite.d.read_json(private(folder/(batch+".json")).read_text("utf-8"))
-        lines = private(folder/(batch+".jsonl")).read_text("utf-8").splitlines()
+        marker = suite.d.read_json(private(folder / (batch + ".json")).read_text("utf-8"))
+        lines = private(folder / (batch + ".jsonl")).read_text("utf-8").splitlines()
         with closing(sqlite3.connect(DB, uri=True)) as db:
             db.execute("PRAGMA query_only=ON")
             db.execute("BEGIN")
@@ -186,18 +239,24 @@ def self_test():
         suite, grader, batch, folder = load(suffix)
         require(suite.d.CASES is suite.CASES and suite.d.evaluate is grader.evaluate)
         require(len(suite.CASES) == (8 if suffix in REPLAY else 6))
-        require(folder.name+"-"+suffix == batch)
-        for i in range(1, len(suite.CASES)+1):
+        require(folder.name + "-" + suffix == batch)
+        for i in range(1, len(suite.CASES) + 1):
             for reply in (False, True):
                 key = suite.d.request_key(batch, i, reply)
                 require(key not in keys)
                 keys.add(key)
     suite, _, _, _ = load("b")
-    require(keys.isdisjoint(suite.d.request_key(k, i, r)
-                            for k in ("apps66-old", "apps66-new") for i in range(1, 9) for r in (False, True)))
+    require(
+        keys.isdisjoint(
+            suite.d.request_key(k, i, r)
+            for k in ("apps66-old", "apps66-new")
+            for i in range(1, 9)
+            for r in (False, True)
+        )
+    )
     suite.self_test()
     load("A")[0].self_test()
-    print("PASS",len(REPLAY+TRANSFER),"isolated batches", len(keys), "distinct request keys")
+    print("PASS", len(REPLAY + TRANSFER), "isolated batches", len(keys), "distinct request keys")
 
 
 def main():
@@ -206,15 +265,21 @@ def main():
     mode.add_argument("--paid", action="store_true")
     mode.add_argument("--audit", action="store_true")
     mode.add_argument("--self-test", action="store_true")
-    parser.add_argument("--batch", choices=REPLAY+TRANSFER)
+    parser.add_argument("--batch", choices=REPLAY + TRANSFER)
     parser.add_argument("--count", type=int)
     parser.add_argument("--max-posts", type=int)
     args = parser.parse_args()
     if args.self_test:
         self_test()
         return 0
-    require(__debug__ and sys.flags.isolated and sys.flags.dont_write_bytecode and
-            sys.platform == "linux" and os.getuid() == 0 and args.batch)
+    require(
+        __debug__
+        and sys.flags.isolated
+        and sys.flags.dont_write_bytecode
+        and sys.platform == "linux"
+        and os.getuid() == 0
+        and args.batch
+    )
     if args.paid:
         return replay(args)
     require(args.count is None and args.max_posts is None)

@@ -1,4 +1,5 @@
 """Synthetic RGB only. Run with --bench for paired timing and allocations."""
+
 from pathlib import Path
 from types import SimpleNamespace
 import random
@@ -18,8 +19,17 @@ import buddy_ui as ui
 
 SIZE = 192 * 144 * 3
 SCREEN = 640 * 480 * 3
-DEFAULTS = dict(status="on", cloud=True, opened=True, message="", source="local",
-                pose="idle", frame=0, skin=0, quota=5)
+DEFAULTS = dict(
+    status="on",
+    cloud=True,
+    opened=True,
+    message="",
+    source="local",
+    pose="idle",
+    frame=0,
+    skin=0,
+    quota=5,
+)
 
 
 def panel(rgb, packed, **opts):
@@ -36,8 +46,14 @@ class PanelRasterTest(unittest.TestCase):
         for skin in range(4):
             for hand in (*ui._GUIDE, *ui._HANDS):
                 rgb = rng.randbytes(SIZE)
-                opts = dict(skin=skin, cloud=bool(skin % 2), quota=skin,
-                            hand=hand, waves=13, skin_error=skin==3)
+                opts = dict(
+                    skin=skin,
+                    cloud=bool(skin % 2),
+                    quota=skin,
+                    hand=hand,
+                    waves=13,
+                    skin_error=skin == 3,
+                )
                 with self.subTest(skin=skin, hand=hand):
                     self.assertEqual(panel(rgb, True, **opts), panel(rgb, False, **opts))
 
@@ -64,19 +80,20 @@ class PanelRasterTest(unittest.TestCase):
                 continue
             self.assertEqual(panel(rgb, True, status=state), panel(None, False, status=state))
         blank = panel(None, False)
-        for invalid in (bytearray(rgb), rgb[1:], rgb+b"!", b""):
+        for invalid in (bytearray(rgb), rgb[1:], rgb + b"!", b""):
             self.assertEqual(panel(invalid, True), blank)
         for h in (122, 480):
             base = Image.new("RGB", (640, h))
             opts = dict(DEFAULTS, opened=False)
-            self.assertEqual(ui.render(base, **opts, preview=rgb, packed=True),
-                             ui.render(base, **opts).tobytes())
+            self.assertEqual(
+                ui.render(base, **opts, preview=rgb, packed=True), ui.render(base, **opts).tobytes()
+            )
             self.assertEqual(ui._panel_surface.cache_info().currsize, 0)
 
     def test_dispatch_coalesces_frames_and_expires_stale_thumbnail(self):
-        t = [10.]
+        t = [10.0]
         with tempfile.TemporaryDirectory() as tmp:
-            b = Buddy(Path(tmp), clock=lambda:t[0])
+            b = Buddy(Path(tmp), clock=lambda: t[0])
             b.opened = b.previewing = True
             b.mode = "local"
             b.status = "on"
@@ -117,10 +134,21 @@ def bench():
             peak = tracemalloc.get_traced_memory()[1]
         finally:
             tracemalloc.stop()
-        print("packed", packed, "frames", len(samples), "median_ms",
-              round(statistics.median(samples), 3), "p95_ms",
-              round(sorted(samples)[60], 3), "mean_cpu_ms", round(cpu_ms, 3),
-              "python_peak_bytes", peak, flush=True)
+        print(
+            "packed",
+            packed,
+            "frames",
+            len(samples),
+            "median_ms",
+            round(statistics.median(samples), 3),
+            "p95_ms",
+            round(sorted(samples)[60], 3),
+            "mean_cpu_ms",
+            round(cpu_ms, 3),
+            "python_peak_bytes",
+            peak,
+            flush=True,
+        )
     ui._panel_surface.cache_clear()
 
 
