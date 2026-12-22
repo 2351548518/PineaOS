@@ -123,7 +123,7 @@ class Layout(unittest.TestCase):
             for f in ("inference_adapter.py","worker_adapter.py"):
                 (tmp/f).write_bytes((source/f).read_bytes())
             assemble.check_model_drivers(source,tmp)
-            with (tmp/"worker_adapter.py").open("ab") as f:f.write(b"\\n# stale")
+            with (tmp/"worker_adapter.py").open("ab") as f:f.write(b"\n# stale")
             with self.assertRaisesRegex(ValueError,"do not match"):
                 assemble.check_model_drivers(source,tmp)
             (tmp/"worker_adapter.py").write_bytes(b"pass")

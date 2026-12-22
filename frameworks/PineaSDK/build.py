@@ -7,6 +7,7 @@ LIBS=Path(os.environ.get("PINEA_SYSROOT") or BASE/"build"/"sysroot").resolve()
 TOOLCHAIN=Path(os.environ.get("PINEA_TOOLCHAIN") or BASE/"build"/"toolchain").resolve()
 TARGET="aarch64-unknown-linux-gnu"
 import argparse, concurrent.futures
+from functools import lru_cache
 APPS=["settings","photos","imu_ahrs","benchmark","mono_depth_estimation","human_pose","human_pose_classifier","yolo11_seg","yolo_obb","ocr","hand_landmarks","face_landmarks","face_emotion","gesture_classifier","scan_qrcode","tracker_counter","yoloworld","self_learn_tracker","self_learn_classifier","camera","classifier","detector","find_blobs","line_tracking","app_store","desktop_monitor","face_recognizer","face_tracking","http_file_browser","image_generation","local_chat","local_vlm","maixhub","map_ocr_cam2","map_omni_cam2","map_vision_cam2","map_voxcpm_cam2","modelbest_update","mouse","picoclaw","rtmp_live","rtsp_stream","speech","thermal_camera","thermal160_camera","thermal256_camera","thermal256_night_vision","tof_camera","usb_hand_ctrl","usb_pose_mario","webrtc_stream"]
 
 # Build dependencies before their consumers. Cargo and direct rustc must
@@ -67,6 +68,12 @@ def compile_apps(name,test=False,release=False,*,output=None):
     if not test:assert all(n+b"\0" in raw for n in (b'pd_abi',b'pd_start',b'pd_event',b'pd_frame',b'pd_close'))
     print(name,dst.name,len(raw),flush=True)
 
+@lru_cache(maxsize=1)
+def _staging():
+    import runpy
+    return runpy.run_path(str(BASE/"tools/assemble.py"))
+
+
 def bundle(name,*,output=None):
     """Package one page and its private bridge, without staging files or an SDK copy."""
     root=ROOT/project_path(name)
@@ -81,8 +88,7 @@ def bundle(name,*,output=None):
           "files":{k:hashlib.sha256(v).hexdigest() for k,v in members.items()}}
     # ABI 16 keeps adapters in one application directory. Dependent bundles
     # record the required installed sibling bytes, not another mutable copy.
-    import runpy
-    staging=runpy.run_path(str(BASE/"tools/assemble.py"))
+    staging=_staging()
     if name in staging["MODEL_APPS"]:
         if "model_adapter.py" not in members:
             raise ValueError("Missing model adapter for "+name)
