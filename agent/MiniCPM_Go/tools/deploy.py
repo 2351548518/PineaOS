@@ -228,6 +228,7 @@ def release_inputs(*, offline=False):
             "native/agent/verification/list_condition.hpp",
             "native/agent/verification/predicate.hpp",
             "native/agent/verification/receipts.hpp",
+            "native/agent/verification/command.hpp",
             "native/agent/verification/window_report.hpp",
             "native/agent/verification/windows.hpp",
         )

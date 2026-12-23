@@ -116,6 +116,42 @@ void rows() {
     }
 }
 
+// A clarification or a failed command can occur in the middle of a long
+// run. Position alone is not evidence of importance.
+void longRun() {
+    for (int offset : {9, 19, 27}) {
+        Sample s;
+        for (int i = 0; i < 40; ++i) {
+            if (i == offset) {
+                s.addStep("go_ask", "{}", "", R"({"answer":"请使用第二组数据"})");
+                s.addStep("bash", "{}", "", R"({"exit_code":2,"state":"nonzero","stdout":"BAD"})");
+                s.addStep(
+                    "bash", "{}", "",
+                    R"({"exit_code":0,"state":"done","timed_out":false,"truncated":false,"stdout":"结果为 297"})");
+            }
+            s.addStep("go_info", "{}", string(230, 'x'));
+        }
+        auto summary = conciseRecap(s.recapText(), 2400);
+        assert(summary.size() <= 2400 && summary.find("省略") != string::npos);
+        assert(summary.find("请使用第二组数据") != string::npos);
+        assert(summary.find("nonzero") != string::npos);
+        assert(summary.find("结果为 297") != string::npos);
+        assert(summary.find("BAD") == string::npos);
+        int previous = 0;
+        for (size_t at = 0; at < summary.size();) {
+            auto end = summary.find('\n', at);
+            assert(end != string::npos);
+            if (summary[at] == '{') {
+                auto entry = parse(summary.substr(at, end - at));
+                auto step = num(entry.get(), "step");
+                assert(step > previous);
+                previous = step;
+            }
+            at = end + 1;
+        }
+        assert(previous == 43);
+    }
+}
 void fresh() {
     Sample s;
     s.addStep("open_app", app, open);
@@ -132,6 +168,10 @@ void fresh() {
 }
 
 void reject() {
+    Sample invalid;
+    invalid.addStep("go_info", "{}", "private", R"({"ok":false})");
+    invalid.addStep("go_log", "{}", "{private}");
+    assert(invalid.recapText().find("无法核对结构化回执") != string::npos);
     for (auto bad : {R"({"truncated":true})", R"({"dispatched":false})", R"({"ok":false})",
                      R"({"state":"failed","error":"invalid"})"}) {
         Sample s;
@@ -158,6 +198,7 @@ void reject() {
 } // namespace
 int main() {
     rows();
+    longRun();
     fresh();
     reject();
 }

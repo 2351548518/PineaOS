@@ -4,6 +4,7 @@
 // authorized by the original request, never names inferred from the output of
 // a command, a tool, an attachment, or the model's "outputs" field.
 #include "admission.hpp"
+#include "command.hpp"
 #include <cjson/cJSON.h>
 #include <map>
 #include <set>
@@ -81,9 +82,7 @@ inline bool readCommand(const string &command, const string &name) {
 }
 inline bool readMatches(const cJSON *result, const cJSON *file) {
     auto get = [&](const char *k) { return cJSON_GetObjectItemCaseSensitive(result, k); };
-    return cJSON_IsString(file) && cJSON_IsString(get("stdout")) && cJSON_IsNumber(get("exit_code")) &&
-           get("exit_code")->valuedouble == 0 && cJSON_IsFalse(get("truncated")) &&
-           cJSON_IsFalse(get("timed_out")) && !get("error") &&
+    return cJSON_IsString(file) && cJSON_IsString(get("stdout")) && confirmedCommand(result) &&
            string(file->valuestring) == get("stdout")->valuestring;
 }
 

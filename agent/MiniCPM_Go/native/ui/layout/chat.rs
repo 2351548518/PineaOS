@@ -26,6 +26,59 @@ fn queued_note(e: &Item) -> bool {
             || rest.contains("结果见任务页")
             || matches!(rest, " 已取消" | " 已恢复" | " 已暂停"))
 }
+// Indexes point into the current snapshot. A newly submitted task must not
+// steal the running task's stop button, even when jobs arrive newest first.
+fn foreground_job(data: &Snapshot) -> Option<(usize, &Item)> {
+    data.jobs
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, item)| {
+            let order = match item.state.as_str() {
+                "running" if item.agent => 0,
+                "running" => 1,
+                "paused"
+                    if item.waiting()
+                        && !data.events.iter().any(|e| {
+                            !e.text.is_empty()
+                                && e.job_id == item.id
+                                && matches!(
+                                    e.kind.as_str(),
+                                    "user" | "assistant" | "result" | "error"
+                                )
+                        }) =>
+                {
+                    2
+                }
+                "review" => 3,
+                "pc_wait" => 4,
+                "queued" => 5,
+                _ => return None,
+            };
+            Some((order, idx, item))
+        })
+        .min_by_key(|p| p.0)
+        .map(|(_, idx, item)| (idx, item))
+}
+
+fn progress_parts(value: &str) -> Option<(&str, &str)> {
+    let (count, phase) = value.split_once(" · ")?;
+    let valid = |s: &str| !s.is_empty() && s.len() <= 3 && s.bytes().all(|b| b.is_ascii_digit());
+    if phase.is_empty() {
+        return None;
+    }
+    if let Some(step) = count
+        .strip_prefix("第 ")
+        .and_then(|s| s.strip_suffix(" 步"))
+    {
+        return (valid(step) && step.parse::<usize>().ok()? > 0).then_some((count, phase));
+    }
+    let (done, total) = count.strip_prefix("核实 ")?.split_once('/')?;
+    (valid(done)
+        && valid(total)
+        && total.parse::<usize>().ok()? > 0
+        && done.parse::<usize>().ok()? <= total.parse().ok()?)
+    .then_some((count, phase))
+}
 fn rows(data: &Snapshot) -> Vec<Row> {
     let mut out = Vec::new();
     let mut seen = Vec::new();
@@ -187,21 +240,19 @@ impl Ui {
             );
             return base - 108;
         }
-        let Some((idx, item)) = self.data.jobs.iter().enumerate().find(|(_, j)| {
-            j.active()
-                || j.state == "review"
-                || j.waiting()
-                    && !self
-                        .data
-                        .events
-                        .iter()
-                        .any(|e| !queued_note(e) && e.job_id == j.id)
-        }) else {
+        let Some((idx, item)) = foreground_job(&self.data) else {
             return base;
         };
         let active = item.active() && item.agent;
-        let label = if !item.progress.is_empty() {
-            mono(&item.progress, 20)
+        // Legacy rows may have only a text hint. Resolve those through
+        // the detail view instead of turning prose into an action.
+        let waiting = item.waiting() && item.action == "reply";
+        let label = if waiting && !item.question.trim().is_empty() {
+            mono(&item.question, 24)
+        } else if waiting {
+            "请补充信息后继续".into()
+        } else if !item.progress.is_empty() {
+            mono(&item.progress, 32)
         } else if item.state == "queued" {
             "正在等待执行…".into()
         } else if item.state == "running" {
@@ -211,12 +262,33 @@ impl Ui {
         };
         let y = base - 60;
         c.rect(18, y, 604, 58, 18, DEEP);
-        spinner(c, 36, y + 29, "#84EED4");
-        c.text(84, y + 29, &label, 18, CARD, 361);
-        c.center(477, y + 29, "展开", 17, "#B8F9E2", 65);
+        if waiting {
+            c.rect(28, y + 9, 88, 40, 13, TINT);
+            c.center(72, y + 29, "待回答", 17, TEAL, 82);
+            c.text(127, y + 29, &mono(&label, 21), 18, CARD, 388);
+        } else if let Some((count, phase)) = progress_parts(&label) {
+            c.rect(28, y + 9, 123, 40, 13, TINT);
+            c.center(89, y + 29, count, 17, TEAL, 114);
+            c.text(164, y + 29, &mono(phase, 14), 18, CARD, 265);
+        } else {
+            spinner(c, 36, y + 29, "#84EED4");
+            c.text(84, y + 29, &mono(&label, 19), 18, CARD, 345);
+        }
+        c.center(
+            if waiting { 557 } else { 477 },
+            y + 29,
+            if waiting { "回答" } else { "展开" },
+            17,
+            "#B8F9E2",
+            65,
+        );
         self.keys.push((
             (18, y, if active { 500 } else { 604 }, 58),
-            Key::Detail(idx),
+            if waiting {
+                Key::Answer(idx)
+            } else {
+                Key::Detail(idx)
+            },
         ));
         if active {
             self.button(
@@ -271,8 +343,6 @@ impl Ui {
                 .any(|w| text.contains(w))
         {
             "暂时连不上模型"
-        } else if text.contains("快门") || text.contains("拍照") {
-            "没有拍到照片"
         } else {
             "未完成"
         };
@@ -517,7 +587,9 @@ impl Ui {
             .filter(|v| !v.trim().is_empty())
             .map(str::to_owned)
             .collect::<Vec<_>>();
-        let summary = if job.active() && !job.progress.is_empty() {
+        let summary = if job.waiting() && !job.question.is_empty() {
+            &job.question
+        } else if job.active() && !job.progress.is_empty() {
             &job.progress
         } else {
             &job.output
@@ -528,8 +600,15 @@ impl Ui {
         if steps.is_empty() {
             steps.push(job.label().into())
         }
+        // Follow newly committed steps until the user scrolls back. A poll
+        // must never pull someone reading earlier evidence to the end.
+        let follow = (job.active() || self.max > 0) && self.scroll == self.max;
         self.max = steps.len().saturating_sub(5);
-        self.scroll = self.scroll.min(self.max);
+        self.scroll = if follow {
+            self.max
+        } else {
+            self.scroll.min(self.max)
+        };
         if self.max > 0 {
             c.text(
                 351,
@@ -546,7 +625,11 @@ impl Ui {
                 38,
                 y,
                 5,
-                if job.state == "failed" && n + self.scroll + 1 == steps.len() {
+                if (job.state == "failed" && n + self.scroll + 1 == steps.len())
+                    || line.ends_with(" · 未完成")
+                    || line.ends_with(" · 待核实")
+                    || line.ends_with(" · 待回答")
+                {
                     GOLD
                 } else {
                     MINT
@@ -579,5 +662,32 @@ impl Ui {
             (Key::Back, "回到对话")
         };
         self.button(c, (389, 404, 233, 53), action, label, MINT, CARD, 19)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::progress_parts;
+
+    #[test]
+    fn progress_requires_valid_counts_and_an_activity() {
+        assert_eq!(
+            progress_parts("核实 2/7 · 正在判断下一步"),
+            Some(("核实 2/7", "正在判断下一步"))
+        );
+        assert_eq!(
+            progress_parts("第 4 步 · 正在读取界面"),
+            Some(("第 4 步", "正在读取界面"))
+        );
+        for label in [
+            "核实 2/1 · 继续",
+            "核实 0/0 · 继续",
+            "第 0 步 · 查验",
+            "第 1 步 · ",
+            "核实 1/5",
+            "核实 1/a · 继续",
+        ] {
+            assert_eq!(progress_parts(label), None);
+        }
     }
 }

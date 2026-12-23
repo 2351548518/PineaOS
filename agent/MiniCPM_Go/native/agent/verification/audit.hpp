@@ -15,6 +15,15 @@ struct Audit {
     void add(const string &key, bool confirmed, const string &fact) {
         rows.push_back({key, confirmed ? fact : string()});
     }
+    // Counts describe the current checks, not a predicted step total. On a
+    // rewrite a prior check may become invalid, or a branch may add new ones.
+    string progress(const string &phase) const {
+        if (rows.size() < 2)
+            return phase;
+        const auto confirmed =
+            count_if(rows.begin(), rows.end(), [](auto &row) { return !row.proof.empty(); });
+        return "核实 " + to_string(confirmed) + "/" + to_string(rows.size()) + " · " + phase;
+    }
     string text() const {
         string out;
         for (auto &r : rows) {
@@ -23,6 +32,27 @@ struct Audit {
             out += r.requirement + (r.proof.empty() ? "待核实" : "已核实(" + r.proof + ")");
         }
         return out;
+    }
+    // Never cut a requirement in half. If the full checklist is too long,
+    // keep outstanding items first and retain their original relative order.
+    string forModel(size_t limit = 1350) const {
+        auto full = text();
+        if (full.size() <= limit)
+            return full;
+        const string suffix = "（部分项目已省略，以核验结果为准）";
+        if (limit < suffix.size())
+            return {};
+        string result;
+        for (bool pending : {true, false})
+            for (const auto &r : rows) {
+                if (r.proof.empty() != pending)
+                    continue;
+                auto item =
+                    (result.empty() ? "" : "，") + r.requirement + (pending ? "待核实" : "已核实");
+                if (result.size() + item.size() + suffix.size() <= limit)
+                    result += item;
+            }
+        return result + suffix;
     }
     template <class T> static Audit collect(const T &t) {
         Audit a;

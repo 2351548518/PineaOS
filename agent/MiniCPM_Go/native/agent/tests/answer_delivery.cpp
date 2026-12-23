@@ -65,6 +65,14 @@ static void selection() {
         assert(d::contents(scratch, tree, out).empty() && out.empty());
         auto r = cJSON_Parse(R"({"stdout":"{}","exit_code":0,"timed_out":false,"truncated":false})");
         assert(d::readMatches(r, file));
+        for (auto flag : {"ok", "dispatched"}) {
+            cJSON_AddBoolToObject(r, flag, false);
+            assert(!d::readMatches(r, file));
+            cJSON_DeleteItemFromObjectCaseSensitive(r, flag);
+        }
+        cJSON_AddStringToObject(r, "state", "failed");
+        assert(!d::readMatches(r, file));
+        cJSON_DeleteItemFromObjectCaseSensitive(r, "state");
         cJSON_ReplaceItemInObjectCaseSensitive(r, "truncated", cJSON_CreateTrue());
         assert(!d::readMatches(r, file));
         cJSON_Delete(r);

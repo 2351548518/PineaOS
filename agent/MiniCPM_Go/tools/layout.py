@@ -19,7 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 FRONTEND_PINS = {
     "app/main.py": ("GO53_ENTRY",),
-    "build/ui53/go-ui53": ("GO53_ELF", "GO53_PORTABLE_ELF", "GO53_MODULAR_ELF", "GO_FRONTEND_ELF"),
+    "build/ui53/go-ui53": (
+        "GO53_ELF",
+        "GO53_PORTABLE_ELF",
+        "GO53_MODULAR_ELF",
+        "GO_FRONTEND_ELF",
+        "GO_PROGRESS_ELF",
+    ),
 }
 
 

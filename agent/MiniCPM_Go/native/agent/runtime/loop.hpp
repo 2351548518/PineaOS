@@ -103,6 +103,22 @@ inline bool model_error(const cJSON *root) {
     const auto *error = field(root, "error");
     return error && !cJSON_IsNull(error);
 }
+// Session adapters may repair only a complete assistant decision. Truncated,
+// filtered, error or legacy responses belong to the normal loop error path.
+inline cJSON *completedChoice(const cJSON *root) {
+    auto choices = field(root, "choices");
+    if (model_error(root) || !cJSON_IsArray(choices) || !choices->child)
+        return nullptr;
+    auto choice = choices->child, msg = field(choice, "message");
+    auto legacy = field(msg, "function_call"), calls = field(msg, "tool_calls");
+    const auto reason = str(choice, "finish_reason");
+    if (!cJSON_IsObject(msg) || (field(msg, "role") && str(msg, "role") != "assistant") ||
+        (legacy && !cJSON_IsNull(legacy)) || (calls && !cJSON_IsNull(calls) && !cJSON_IsArray(calls)) ||
+        (!reason.empty() && reason != "stop" && reason != "tool_calls") ||
+        (reason == "tool_calls" && !cJSON_GetArraySize(calls)))
+        return nullptr;
+    return choice;
+}
 // Normalize only assistant text. Never stringify other modalities, expose
 // reasoning, or interpret a string as an executable tool call.
 inline string reply_text(const cJSON *msg) {
@@ -714,11 +730,8 @@ class Turn {
             stop("failed", "模型回复被过滤，未执行新操作");
             return;
         }
-        require(reason.empty() || reason == "stop" || reason == "tool_calls");
-        const auto *legacy = field(msg, "function_call");
-        require(!legacy || cJSON_IsNull(legacy));
+        require(completedChoice(root.get()));
         const auto *calls = field(msg, "tool_calls");
-        require(!calls || cJSON_IsNull(calls) || cJSON_IsArray(calls));
         const string content = reply_text(msg);
         if (calls && calls->child) {
             if (allowed.empty()) {
