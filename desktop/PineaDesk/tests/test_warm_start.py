@@ -58,9 +58,9 @@ class Warm(unittest.TestCase):
 
     def test_scope(self):
         with patch.object(session, "sdk_ready", return_value=True):
-            for item in ("human_pose", "map_ocr_cam2", "usb_pose_mario", "rtmp_live", "speech"):
+            for item in session.SDK_PAGES - {"settings", "photos"}:
                 self.assertTrue(session.warmable(item))
-            for item in ("scan_qrcode", "settings", "photos", "yoloworld", "../other"):
+            for item in ("settings", "photos", "minicpm_go", "../other"):
                 self.assertFalse(session.warmable(item))
         with patch.object(session, "sdk_ready", return_value=False):
             for item in session.SDK_PAGES - set(session.ALLOWED):
