@@ -67,15 +67,29 @@ class StatusHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def reject(self, code, message):
+        # A client may still be writing the body when the header is rejected.
+        # Send the error immediately, then discard at most one small read.
+        # Closing a socket with unread data can reset the connection on Windows.
+        self.close_connection = True
+        self.reply(code, {"error": message})
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if size > 0 and not self.headers.get("Transfer-Encoding"):
+                self.connection.settimeout(0.1)
+                self.rfile.read1(min(size, 4096))
+        except (OSError, ValueError):
+            pass
+
     def do_POST(self):
         if self.path != ENDPOINT:
-            return self.reply(404, {"error": "Unknown path"})
+            return self.reject(404, "Unknown path")
         if self.headers.get("Transfer-Encoding"):
             return self.reply(400, {"error": "Use Content-Length"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 <= size <= 1024:
-                return self.reply(413, {"error": "Invalid body size"})
+                return self.reject(413, "Invalid body size")
             if size and json.loads(self.rfile.read(size)) != {}:
                 raise ValueError
         except (ValueError, RecursionError):

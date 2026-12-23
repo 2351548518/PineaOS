@@ -32,9 +32,13 @@ OLD = {
     "app": "069dc55a5f05521484dbf75a7866da544ca2eb4a4f038cfd8577d757694c3766",
     "unit": "b9d1d2e89791eb0695933fc1b41d20cadcb3fd7af03c62ef35fd34d79601e55e",
 }
-NEW = {
+PREVIOUS = {
     "app": "f93f9f0d29d81798b8df7044a99731535181360d258bc89f7cc9eace3d66cbe7",
     "unit": "a2879b0aebd7a015aaaf45b27a5903e53685cbca319013e835d6511753400811",
+}
+NEW = {
+    "app": "1b05f7cc13609def271b7c9a3ce53092f35eeea98cd2b959ce02c99b01bfc7b8",
+    "unit": PREVIOUS["unit"],
 }
 
 
@@ -146,7 +150,16 @@ def read_set(paths, hashes):
     }
 
 
-def swap(paths, before, after, isolated):
+def previous_set(paths):
+    # Check entire version pairs. Never combine a newer daemon with an
+    # unverified unit, or drop isolation checks when restoring the last build.
+    try:
+        return read_set(paths, PREVIOUS), PREVIOUS
+    except AssertionError:
+        return read_set(paths, OLD), OLD
+
+
+def swap(paths, before, after, isolated, *, previous_isolated=None):
     changed = []
     modes = {key: stat.S_IMODE(secure(path).st_mode) for key, path in paths.items()}
     try:
@@ -161,7 +174,7 @@ def swap(paths, before, after, isolated):
             if path.read_bytes() == after[key]:
                 write(path, before[key], modes[key])
         if changed:
-            restart(not isolated)
+            restart(not isolated if previous_isolated is None else previous_isolated)
         raise
 
 
@@ -179,10 +192,15 @@ def main(args):
         assert re.fullmatch(r"status26-[a-z0-9_]{8}", args[1])
         saved = BACKUPS / args[1]
         assert not (secure(saved).st_mode | secure(BACKUPS).st_mode) & 0o077
-        old = read_set({key: saved / key for key in paths}, OLD)
-        new = read_set(paths, NEW)
+        old, baseline = previous_set({key: saved / key for key in paths})
+        try:
+            new = read_set(paths, NEW)
+        except AssertionError:
+            if baseline is not OLD:
+                raise
+            new = read_set(paths, PREVIOUS)
         if args[0] == "--restore":
-            swap(paths, new, old, False)
+            swap(paths, new, old, baseline is PREVIOUS, previous_isolated=True)
             print("Original service restored")
         else:
             running(True)
@@ -194,10 +212,10 @@ def main(args):
     assert "+SECCOMP" in system("--version").split()
     for path in (Path("/etc/passwd"), Path("/etc/group")):
         assert not any(x.startswith("pinea-status:") for x in path.read_text().splitlines())
-    old = read_set(paths, OLD)
+    old, baseline = previous_set(paths)
     new = read_set({key: STAGE / path.name for key, path in paths.items()}, NEW)
     subprocess.run(["systemd-analyze", "verify", str(STAGE / UNIT)], check=True, timeout=30)
-    pid = running(False)
+    pid = running(baseline is PREVIOUS)
     print("Preflight OK", sorted(paths), flush=True)
     if args == ["--check"]:
         return
@@ -206,10 +224,10 @@ def main(args):
     saved = Path(tempfile.mkdtemp(prefix="status26-", dir=BACKUPS))
     for key, data in old.items():
         write(saved / key, data, 0o600)
-    assert read_set({key: saved / key for key in paths}, OLD) == old
+    assert read_set({key: saved / key for key in paths}, baseline) == old
     print("Snapshot", saved.name, flush=True)
-    assert running(False) == pid
-    swap(paths, old, new, True)
+    assert running(baseline is PREVIOUS) == pid
+    swap(paths, old, new, True, previous_isolated=baseline is PREVIOUS)
     print("Status service healthy, rollback snapshot", saved.name)
 
 

@@ -5,7 +5,7 @@ import threading
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 
 import board_status as status
@@ -86,6 +86,18 @@ class StatusTests(unittest.TestCase):
             read.assert_called_once()
             read.side_effect = OSError
             self.assertEqual(post(url.path, "{}")[0], 503)
+
+    def test_rejection_sends_error_first_and_bounds_discard(self):
+        for size in (1025, 10**10):
+            http = Mock()
+            http.headers = {"Content-Length": str(size)}
+            http.rfile.read1.side_effect = TimeoutError
+            status.StatusHandler.reject(http, 413, "Invalid body size")
+            self.assertTrue(http.close_connection)
+            self.assertEqual(http.mock_calls[0][0], "reply")
+            http.connection.settimeout.assert_called_once_with(0.1)
+            http.rfile.read1.assert_called_once_with(min(size, 4096))
+            http.rfile.read.assert_not_called()
 
     def test_no_dns_or_external_binding(self):
         with patch("socket.getfqdn", side_effect=AssertionError("unexpected DNS lookup")):
