@@ -153,6 +153,8 @@ GO53_PORTABLE_ELF = "6400c74d6d79db374b90447e137abc06fa91d20b9d89ff8ae8965cec807
 GO53_MODULAR_ELF = "2b43807881ab61cf10cba58c4801bc26abbc5b5ae967f75530599e9dc84923db"
 # Rebuilt from the normalized source tree. Keep older, verified board packages runnable.
 GO_FRONTEND_ELF = "965dbe1809091ab5cc20d48919b91e85bec574659db0e5acf7bc851df8cb4aeb"
+# Receipt-aware status strip and scoped follow-up actions.
+GO_PROGRESS_ELF = "03a0840918ed898ab1a4d42f56a747f6922385c7ab60f4b3520ae831d23e40ac"
 GO53_ENTRY = "e642f8da7caab155e3fb0b32a9f4770378ff5640e596feaff95b266d210a7b46"
 
 
@@ -419,6 +421,7 @@ def go_native53(root):
                 GO53_PORTABLE_ELF,
                 GO53_MODULAR_ELF,
                 GO_FRONTEND_ELF,
+                GO_PROGRESS_ELF,
             )
     except (OSError, RuntimeError, ValueError):
         return False

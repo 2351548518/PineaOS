@@ -9,6 +9,14 @@ namespace runtime64 {
 struct Policy {
     bool logs = false, metrics = false, workspace = false, desktop = false;
     bool needMediaFirst = true;
+    // Log names contain execution verbs. Never let them establish script
+    // intent. A remaining verb (including one in a prohibition) still counts.
+    static bool mentionsExecution(string text) {
+        for (const string noun : {"运行日志", "执行日志", "运行记录"})
+            for (auto at = text.find(noun); at != string::npos; at = text.find(noun))
+                text.replace(at, noun.size(), " ");
+        return contains(text, {"终端", "执行", "运行", "命令", "脚本", ".py", ".sh"});
+    }
     void bind(const string &user, bool describe, bool screen) {
         if (describe)
             return;

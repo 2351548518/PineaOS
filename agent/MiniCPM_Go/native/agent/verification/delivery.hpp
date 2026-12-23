@@ -4,6 +4,7 @@
 // authorized by the original request, never names inferred from the output of
 // a command, a tool, an attachment, or the model's "outputs" field.
 #include "admission.hpp"
+#include "command.hpp"
 #include <cjson/cJSON.h>
 #include <map>
 #include <set>
@@ -72,7 +73,7 @@ inline bool temporaryOnly(const string &goal) {
 inline bool readCommand(const string &command, const string &name) {
     for (const string program : {"cat", "/bin/cat", "/usr/bin/cat"})
         for (const string prefix : {" ", " -- "})
-            for (const string path : {name, "./" + name})
+            for (const string &path : {name, "./" + name})
                 if (command == program + prefix + path ||
                     command == program + prefix + "'" + path + "'" ||
                     command == program + prefix + "\"" + path + "\"")
@@ -81,9 +82,7 @@ inline bool readCommand(const string &command, const string &name) {
 }
 inline bool readMatches(const cJSON *result, const cJSON *file) {
     auto get = [&](const char *k) { return cJSON_GetObjectItemCaseSensitive(result, k); };
-    return cJSON_IsString(file) && cJSON_IsString(get("stdout")) && cJSON_IsNumber(get("exit_code")) &&
-           get("exit_code")->valuedouble == 0 && cJSON_IsFalse(get("truncated")) &&
-           cJSON_IsFalse(get("timed_out")) && !get("error") &&
+    return cJSON_IsString(file) && cJSON_IsString(get("stdout")) && confirmedCommand(result) &&
            string(file->valuestring) == get("stdout")->valuestring;
 }
 
@@ -100,17 +99,31 @@ inline string splitClauses(string text) {
     return text;
 }
 inline bool requiresRead(const string &goal, const string &name) {
-    const auto text = splitClauses(goal);
-    const auto command = "cat " + name;
-    const auto at = text.find(command);
-    if (at == string::npos || (at && filenameByte(text[at - 1])) ||
-        (at + command.size() < text.size() && filenameByte(text[at + command.size()])))
+    if (name.empty())
         return false;
-    const auto begin = text.rfind('\n', at) + 1;
-    auto clause = text.substr(begin, text.find('\n', at) - begin);
-    return !admission::any(clause, {"不要", "不必", "不需", "别", "禁止", "不使用", "不用", "示例",
-                                    "无需", "勿", "不要执行", "不执行", "不运行"}) &&
-           admission::any(clause, {"读回", "回读", "读取", "核对", "执行", "运行"});
+    const auto text = splitClauses(goal);
+    // Bind an independent read to an exact, already authorized filename.
+    // This adds a postcondition only, never a workspace or export capability.
+    for (auto at = text.find(name); at != string::npos; at = text.find(name, at + name.size())) {
+        if ((at && filenameByte(text[at - 1])) ||
+            (at + name.size() < text.size() && filenameByte(text[at + name.size()])))
+            continue;
+        const auto begin = text.rfind('\n', at) + 1;
+        const auto clause = text.substr(begin, text.find('\n', at) - begin);
+        if (admission::any(clause,
+                           {"不要", "不必", "不需", "别", "禁止", "不使用", "不用", "示例", "无需",
+                            "勿", "不执行", "不运行", "不读", "不回读", "不再", "假设"}))
+            continue;
+        const auto before = clause.substr(0, at - begin);
+        const auto cat = before.rfind("cat ");
+        const bool literal =
+            cat != string::npos && cat + 4 == before.size() && (!cat || !filenameByte(before[cat - 1]));
+        if ((literal && admission::any(clause, {"读取", "核对", "执行", "运行"})) ||
+            admission::any(before, {"读回", "回读", "单独读取", "重新读取", "再次读取"}) ||
+            admission::any(clause.substr(at - begin + name.size()), {"读回", "回读"}))
+            return true;
+    }
+    return false;
 }
 inline bool fileType(const string &s) {
     auto pos = s.rfind('.');

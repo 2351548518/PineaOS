@@ -103,6 +103,22 @@ inline bool model_error(const cJSON *root) {
     const auto *error = field(root, "error");
     return error && !cJSON_IsNull(error);
 }
+// Session adapters may repair only a complete assistant decision. Truncated,
+// filtered, error or legacy responses belong to the normal loop error path.
+inline cJSON *completedChoice(const cJSON *root) {
+    auto choices = field(root, "choices");
+    if (model_error(root) || !cJSON_IsArray(choices) || !choices->child)
+        return nullptr;
+    auto choice = choices->child, msg = field(choice, "message");
+    auto legacy = field(msg, "function_call"), calls = field(msg, "tool_calls");
+    const auto reason = str(choice, "finish_reason");
+    if (!cJSON_IsObject(msg) || (field(msg, "role") && str(msg, "role") != "assistant") ||
+        (legacy && !cJSON_IsNull(legacy)) || (calls && !cJSON_IsNull(calls) && !cJSON_IsArray(calls)) ||
+        (!reason.empty() && reason != "stop" && reason != "tool_calls") ||
+        (reason == "tool_calls" && !cJSON_GetArraySize(calls)))
+        return nullptr;
+    return choice;
+}
 // Normalize only assistant text. Never stringify other modalities, expose
 // reasoning, or interpret a string as an executable tool call.
 inline string reply_text(const cJSON *msg) {
@@ -357,10 +373,13 @@ inline Receipt receipt(const Call &c, const string &raw, bool restored = false) 
     } else if (c.name == "bash") {
         auto *rc = field(p, "exit_code");
         if (!cJSON_IsNumber(rc) || rc->valuedouble != rc->valueint || pending(state) ||
-            (field(p, "timed_out") && !cJSON_IsBool(field(p, "timed_out"))))
+            (field(p, "timed_out") && !cJSON_IsBool(field(p, "timed_out"))) ||
+            (field(p, "truncated") && !cJSON_IsBool(field(p, "truncated"))))
             state = "unknown";
         else if (rc->valueint != 0 || cJSON_IsTrue(field(p, "timed_out")))
             state = "nonzero";
+        else if (cJSON_IsTrue(field(p, "truncated")))
+            state = "failed"; // Exit status is known, the required observation is incomplete.
         else if (state.empty())
             state = "done";
     } else if (state.empty() && !field(p, "state")) {
@@ -376,6 +395,8 @@ inline Receipt receipt(const Call &c, const string &raw, bool restored = false) 
         return {"unknown", R"({"state":"unknown","error":"无有效回执，未自动重试"})", ""};
     auto output = encode(p);
     if (output.size() > max_feedback) {
+        if (c.name == "bash" && state == "done")
+            state = "failed";
         auto brief = object();
         put(brief.get(), "truncated", hold(cJSON_CreateBool(1)));
         put(brief.get(), "state", state);
@@ -714,11 +735,8 @@ class Turn {
             stop("failed", "模型回复被过滤，未执行新操作");
             return;
         }
-        require(reason.empty() || reason == "stop" || reason == "tool_calls");
-        const auto *legacy = field(msg, "function_call");
-        require(!legacy || cJSON_IsNull(legacy));
+        require(completedChoice(root.get()));
         const auto *calls = field(msg, "tool_calls");
-        require(!calls || cJSON_IsNull(calls) || cJSON_IsArray(calls));
         const string content = reply_text(msg);
         if (calls && calls->child) {
             if (allowed.empty()) {

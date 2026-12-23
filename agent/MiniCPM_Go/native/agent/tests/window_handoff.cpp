@@ -1,4 +1,4 @@
-// Linux, no model or device. Replace only the display transport of this TU.
+// Linux, no model or device. Supply an isolated launcher and display transport.
 #include "../tools/photo.hpp"
 #include <cassert>
 #include <deque>
@@ -36,7 +36,23 @@ inline Reply fakeExchange(const string &op, const string &tag, const string &lea
 #undef exchange63
 using namespace native_agent;
 using namespace native_agent::window63;
-using screen51::Display;
+static board_env::Snapshot installed() {
+    board_env::Snapshot inventory;
+    inventory.available = true;
+    for (const auto &[id, name] : board_env::titles()) {
+        inventory.apps[id] = name;
+        inventory.entries[id] = {name, "", id + "-fixture", false, true};
+    }
+    return inventory;
+}
+struct Display : screen51::Display {
+    void init(const string &goal, bool allowed) {
+        readInventory = installed;
+        auto inventory = readInventory();
+        screen51::Display::init(goal, allowed, &inventory);
+        bindInstalled(inventory);
+    }
+};
 template <class F> void denied(F f) {
     try {
         f();
@@ -72,6 +88,12 @@ int main() {
         string local;
         Display d;
         d.init(goal, true);
+        Display removed;
+        removed.init(goal, true);
+        removed.readInventory = [] { return board_env::Snapshot{}; };
+        const auto previous = sent;
+        denied([&] { removed.call(j, 1, "open_app", a.get(), local); });
+        assert(sent == previous && !removed.opened());
         replies = {{"open", "settings", "done", first},
                    {"home", "settings", "done", "home"},
                    {"open", "benchmark", "done", second}};

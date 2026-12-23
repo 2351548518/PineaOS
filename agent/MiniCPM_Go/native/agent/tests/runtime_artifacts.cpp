@@ -29,6 +29,15 @@ int main() {
     auto records = recap(exec.get(), original);
     assert(records.find("actual") != string::npos && records.find("invented") == string::npos);
     auto response = cJSON_GetArrayItem(exec.get(), 1);
+    const auto before = str(response, "content");
+    for (const string wrong : {R"("ok":false)", R"("dispatched":false)", R"("state":"failed")"}) {
+        const auto contradictory = "{" + wrong + "," + before.substr(1);
+        cJSON_ReplaceItemInObjectCaseSensitive(response, "content",
+                                               cJSON_CreateString(contradictory.c_str()));
+        assert(commandOutput(exec.get()).empty());
+        assert(recap(exec.get(), original).find("actual") == string::npos);
+    }
+    cJSON_ReplaceItemInObjectCaseSensitive(response, "content", cJSON_CreateString(before.c_str()));
     cJSON_ReplaceItemInObjectCaseSensitive(response, "tool_call_id", cJSON_CreateString("z"));
     assert(commandOutput(exec.get()).empty());
     assert(rejects([&] { recap(exec.get(), original); }));
@@ -94,11 +103,16 @@ int main() {
     choice.name = "go_ask";
     assert(!dispatch.deny(choice).empty());
     choice.name = "begin_task";
-    for (auto bad : {R"({"checks":["invent"]})", R"({"checks":"shell"})",
-                     R"({"checks":["program"],"cmd":"ls"})", R"({})"}) {
+    for (auto [bad, reason] :
+         vector<pair<string, string>>{{R"({"checks":["invent"]})", "checks 只能"},
+                                      {R"({"checks":"shell"})", "checks 需要 array"},
+                                      {R"({"checks":["program"],"extra_private":"ls"})", "未声明"},
+                                      {R"({})", "checks 为必填项"}}) {
         auto raw = from(bad);
         choice.args = raw.get();
-        assert(!dispatch.deny(choice).empty());
+        auto why = dispatch.deny(choice);
+        assert(why.find(reason) != string::npos);
+        assert(why.find("invent") == string::npos && why.find("extra_private") == string::npos);
     }
     Objective o;
     assert(rejects([&] { o.accept(data.get(), "no such file"); }));

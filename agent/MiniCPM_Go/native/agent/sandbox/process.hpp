@@ -1,5 +1,7 @@
 #pragma once
 #include "../runtime/run.hpp"
+#include "../runtime/loop.hpp"
+#include "../verification/command.hpp"
 #include <sys/socket.h>
 #include <sys/un.h>
 
@@ -70,13 +72,7 @@ struct Workspace {
             throw runtime_error("terminal unavailable");
         return parse(out);
     }
-    string run(const string &command) {
-        check(!trim(command).empty() && command.size() <= 8192, "命令不能为空或超过 8 KiB");
-        auto request = obj();
-        add(request, "command", command);
-        validate(files.get());
-        add(request, "files", own(cJSON_Duplicate(files.get(), 1)));
-        auto response = rpc(pack(request) + "\n");
+    string accept(Json response) {
         auto error = get(response, "error");
         check(error.empty(), "终端拒绝执行 " + clip(error, 120));
         auto actual = own(cJSON_DetachItemFromObjectCaseSensitive(response.get(), "files"));
@@ -88,19 +84,36 @@ struct Workspace {
                   cJSON_IsString(field("stderr")) && cJSON_IsBool(field("timed_out")) &&
                   cJSON_IsBool(field("truncated")),
               "终端回执不完整");
-        pending = field("exit_code")->valueint != 0 || cJSON_IsTrue(field("timed_out"));
-        files = move(actual);
+        check(field("exit_code")->valuedouble == field("exit_code")->valueint, "终端退出码不完整");
         for (const char *stream : {"stdout", "stderr"}) {
             auto text = get(response, stream);
             if (text.size() > 3200) {
+                cJSON_ReplaceItemInObjectCaseSensitive(response.get(), "truncated", cJSON_CreateTrue());
                 string part = clip(text, 3200) + "\n[输出过长，可用 head 或 tail 分段读取]";
                 cJSON_ReplaceItemInObjectCaseSensitive(response.get(), stream,
                                                        cJSON_CreateString(part.c_str()));
             }
         }
-        return pack(response);
+        // The model and the verifier must agree even when JSON escaping
+        // alone would exhaust the outer tool-message budget.
+        auto out = pack(response);
+        if (out.size() > goagent::loop_detail::max_feedback) {
+            cJSON_ReplaceItemInObjectCaseSensitive(response.get(), "truncated", cJSON_CreateTrue());
+            out = pack(response);
+        }
+        pending = !runtime64::confirmedCommand(response.get());
+        files = move(actual);
+        return out;
     }
-    string write(const string &name, const string &body) {
+    template <auto Transport = rpc> string run(const string &command) {
+        check(!trim(command).empty() && command.size() <= 8192, "命令不能为空或超过 8 KiB");
+        auto request = obj();
+        add(request, "command", command);
+        validate(files.get());
+        add(request, "files", own(cJSON_Duplicate(files.get(), 1)));
+        return accept(Transport(pack(request) + "\n"));
+    }
+    template <auto Transport = rpc> string write(const string &name, const string &body) {
         check(sandbox::detail::validName(name, true) &&
                   name.find_first_not_of(
                       "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") ==
@@ -108,12 +121,21 @@ struct Workspace {
               "文件名受保护或格式无效，请使用带扩展名的普通文件名，不要替换用户指定的文件名");
         check(!body.empty() && body.size() <= 48000 && sandbox::detail::utf8(body),
               "文件内容应为 1 到 48000 字节的 UTF-8 正文");
-        cJSON_DeleteItemFromObjectCaseSensitive(files.get(), name.c_str());
-        add(files, name.c_str(), body);
-        auto result = run("wc -c < " + name);
-        check(!pending && trim(get(parse(result), "stdout")) == to_string(body.size()) &&
-                  str(files.get(), name.c_str()) == body,
-              "文件回读不一致");
+        auto prior = own(cJSON_Duplicate(files.get(), 1));
+        if (!prior)
+            throw bad_alloc();
+        try {
+            cJSON_DeleteItemFromObjectCaseSensitive(files.get(), name.c_str());
+            add(files, name.c_str(), body);
+            auto result = run<Transport>("wc -c < " + name);
+            check(!pending && trim(get(parse(result), "stdout")) == to_string(body.size()) &&
+                      str(files.get(), name.c_str()) == body,
+                  "文件回读不一致");
+        } catch (...) {
+            files = move(prior);
+            pending = true;
+            throw;
+        }
         return name + " 写入并核对 " + to_string(body.size()) + " 字节";
     }
 };

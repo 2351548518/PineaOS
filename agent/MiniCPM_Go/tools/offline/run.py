@@ -1,12 +1,13 @@
 """Run the synthetic ARM64 tests in a networkless, diskless VM on Windows."""
 
-import argparse, sys, subprocess, re, os, hashlib, tempfile, json
+import argparse, sys, subprocess, re, os, hashlib, tempfile, json, tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cross import SUITE, ROOT, LIBS, SERVICE
 
 RUST = ("rust_dispatch", "rust_runtime")
+UI = "rust_ui"
 SERVICES = ROOT.parents[1] / "services/target"
 HARDWARE = {
     name: SERVICES / "aarch64-unknown-linux-gnu/release" / ("pinea-" + name)
@@ -39,7 +40,19 @@ def add_inputs(fs, tmp, names):
             else:
                 (tmp / 'linux').write_bytes(body)
     fs.add('bin/sh', b'busybox', 0o120777)
-    for path in arm():
+    libraries = arm()
+    if UI in names:
+        # Exercise the real FreeType path with a redistributable CJK test
+        # font. No board files or personal fonts enter the VM.
+        arm_index = index('main', 'arm64')
+        libraries.extend(
+            package(arm_index, 'arm64', name)
+            for name in ('libfreetype6', 'libbz2-1.0', 'libpng16-16')
+        )
+        with data_tar(package(arm_index, 'arm64', 'fonts-arphic-uming')) as tf:
+            font = tf.extractfile('./usr/share/fonts/truetype/arphic/uming.ttc').read()
+            fs.add('maixapp/share/font/SourceHanSansCN-Regular.otf', font, 0o100444)
+    for path in libraries:
         with data_tar(path) as tf:
             for e in tf:
                 name = e.name.split('/')[-1]
@@ -56,7 +69,9 @@ def add_inputs(fs, tmp, names):
         fs.add('lib/' + lib, data, 0o100755)
     hashes = {}
     for name in names:
-        src = HARDWARE.get(name, here.parent / name)
+        src = (
+            ROOT / 'build/ui53/ui53-tests' if name == UI else HARDWARE.get(name, here.parent / name)
+        )
         if src.resolve() != src:
             raise ValueError('unexpected input alias')
         data = src.read_bytes()
@@ -80,14 +95,28 @@ def archive(tmp, names):
         fs.add('etc/group', b'root:x:0:\nnobody:x:65534:\n')
         fs.add('etc/shadow', b'root:*:1:0:99999:7:::\nnobody:*:1:0:99999:7:::\n', 0o100600)
         if os.getenv('APPS70') == '1':
-            src = ROOT / 'native/agent/context/environment.hpp'
-            table = src.read_text('utf8').split('targets[]={', 1)[1].split('};', 1)[0]
-            ids = re.findall(r'\{"([a-z0-9_]+)",', table) + ['minicpm_go']
-            if len(ids) != 52 or len(set(ids)) != 52:
+            # Exercise the compiled catalog against independent project IDs.
+            # C++ formatting and the order of the catalog must not affect this fixture.
+            apps = ROOT.parents[1] / 'apps'
+            ids = []
+            for project in sorted(apps.glob('*/project.toml')):
+                app_id = tomllib.loads(project.read_text(encoding='utf-8'))['project']['id']
+                if app_id != project.parent.name:
+                    raise ValueError('mismatched app directory')
+                ids.append(app_id)
+            ids.append('minicpm_go')
+            if (
+                len(ids) != 52
+                or len(set(ids)) != 52
+                or not all(re.fullmatch(r'[a-z0-9_]+', k) for k in ids)
+            ):
                 raise ValueError('invalid test catalog')
             fs.add('maixapp/apps/app.info', ''.join(f'[{k}]\nexec={k}\n' for k in ids).encode())
+            fs.add('opt/pineacam/apps16', b'test-release', 0o120777)
             for k in ids:
                 fs.add('maixapp/apps/' + k + '/' + k, b'', 0o100444)
+                if k != 'minicpm_go':
+                    fs.add('opt/pineacam/test-release/' + k + '/libapp.so', b'fixture', 0o100444)
             print('APPS70 simulated metadata', len(ids), flush=True)
         executables = [*names, "worker53"]
         if "rust_runtime" in names:
@@ -103,6 +132,8 @@ B=/bin/busybox
 $B mount -t proc proc /proc
 $B mount -t sysfs sysfs /sys
 $B mount -t devtmpfs devtmpfs /dev
+$B mkdir -p /dev/pts
+$B mount -t devpts devpts /dev/pts || exit 95
 $B chmod 1777 /tmp
 ulimit -c 0
 echo 'START70'
@@ -178,6 +209,9 @@ def main(args):
         action="store_true",
         help="Also exercise the Rust runtime, scheduler and C++ service",
     )
+    parser.add_argument(
+        '--ui', action='store_true', help='Exercise the Rust frontend without hardware'
+    )
     parser.add_argument("tests", nargs="*", help="Explicit C++ test names (default: all)")
     options = parser.parse_args(args)
     names = options.tests or list(SUITE)
@@ -185,6 +219,8 @@ def main(args):
         raise ValueError('not an offline test')
     if options.rust:
         names.extend(RUST)
+    if options.ui:
+        names.append(UI)
     if options.hardware:
         names.append("lease_tests")
     if not here.is_dir() or not (BASE / 'InRelease').is_file():
@@ -194,7 +230,7 @@ def main(args):
     for t in names:
         if not re.fullmatch(r'[A-Za-z_][a-zA-Z0-9_]{1,70}', t):
             raise ValueError('bad name')
-        if t in RUST or t in HARDWARE:
+        if t in RUST or t in HARDWARE or t == UI:
             continue
         if not any(
             (ROOT / folder / (t + '.cpp')).is_file() for folder in ['native/agent/tests', 'tests']

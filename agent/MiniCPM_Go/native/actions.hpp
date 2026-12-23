@@ -1,32 +1,11 @@
 #pragma once
 #include "agent/models/registry.hpp"
+#include "agent/context/environment.hpp"
 #include "store.hpp"
 #include <dirent.h>
 #include <sys/wait.h>
 #include <signal.h>
 
-static const map<string, string> apps = {{"benchmark", "跑分测试"},
-                                         {"imu_ahrs", "姿态解算"},
-                                         {"classifier", "图像分类"},
-                                         {"find_blobs", "色块检测"},
-                                         {"line_tracking", "巡线"},
-                                         {"ocr", "本地文字识别"},
-                                         {"human_pose", "人体姿态"},
-                                         {"face_landmarks", "人脸关键点"},
-                                         {"mono_depth_estimation", "单目深度"},
-                                         {"yolo11_seg", "图像分割"},
-                                         {"camera", "相机"},
-                                         {"photos", "相册"},
-                                         {"settings", "设置"},
-                                         {"detector", "目标检测"},
-                                         {"scan_qrcode", "扫码"},
-                                         {"face_tracking", "人脸追踪"},
-                                         {"hand_landmarks", "手势识别"},
-                                         {"face_emotion", "表情识别"},
-                                         {"gesture_classifier", "手势分类"},
-                                         {"human_pose_classifier", "姿态分类"},
-                                         {"tracker_counter", "跟踪计数"},
-                                         {"yolo_obb", "旋转框检测"}};
 static const Args models = {pinea_models::reason,   pinea_models::text, "MiniCPM-V-4.7-1B",
                             pinea_models::vision,   pinea_models::ocr,  "MiniCPM-OCR-Jev",
                             pinea_models::synthesis};
@@ -353,8 +332,9 @@ static Json action(Store &db, const string &path, const Json &j, bool admin, boo
             return fileAction(db, j, sid, admin);
     } else if (path == "apps") {
         Rows a;
-        for (auto &[k, v] : apps)
-            if (fs::exists("/maixapp/apps/" + k + "/app.yaml"))
+        const auto inventory = board_env::current();
+        for (const auto &[k, v] : inventory.apps)
+            if (inventory.canRequest(k))
                 a.push_back({{"id", k}, {"name", v}});
         add(out, "apps", arrayJson(a));
         if (op == "gesture") {
@@ -364,9 +344,19 @@ static Json action(Store &db, const string &path, const Json &j, bool admin, boo
             add(out, "message", "等待板端审核目标和每一步坐标，未执行");
         } else if (op == "open") {
             string target = need(j, "app");
-            check(apps.count(target) && fs::exists("/maixapp/apps/" + target + "/app.yaml"),
-                  "应用不可用");
-            add(out, "id", enqueue(db, sid, "app", target, "", 0, 0, "review"));
+            check(inventory.canRequest(target), "应用不可用");
+            const auto &entry = inventory.entries.at(target);
+            db.query("BEGIN IMMEDIATE");
+            try {
+                auto pending = enqueue(db, sid, "app", target, "", 0, 0, "review");
+                db.query("INSERT INTO app_review(job,target,stamp,label) VALUES(?,?,?,?)",
+                         {pending, target, entry.identity, entry.name});
+                add(out, "id", pending);
+                db.query("COMMIT");
+            } catch (...) {
+                db.query("ROLLBACK");
+                throw;
+            }
             add(out, "message", "等待用户在当前对话确认打开");
         } else
             check(op == "list", "未知应用操作");
@@ -444,9 +434,17 @@ static Json action(Store &db, const string &path, const Json &j, bool admin, boo
                     {id});
                 add(out, "preset", r["text"]);
             } else if (r["kind"] == "app") {
-                check(get(j, "app") == r["text"] && apps.count(r["text"]), "请在板上确认目标");
+                const auto inventory = board_env::current();
+                check(
+                    get(j, "app") == r["text"] && inventory.canRequest(r["text"]) &&
+                        !db.query(
+                               "SELECT 1 FROM app_review WHERE job=? AND target=? AND stamp=? AND label=?",
+                               {id, r["text"], inventory.entries.at(r["text"]).identity,
+                                inventory.apps.at(r["text"])})
+                             .empty(),
+                    "应用已变更或不可用，请重新选择目标");
                 db.query("UPDATE jobs SET state='done',output='已确认切换请求' WHERE id=?", {id});
-                db.log(sid, "tool", "已确认打开 " + apps.at(r["text"]));
+                db.log(sid, "tool", "已确认切换请求 " + inventory.apps.at(r["text"]));
                 add(out, "launch", r["text"]);
             } else {
                 db.query("UPDATE jobs SET state='queued',due=max(due,?) WHERE id=?", {now(), id});

@@ -27,11 +27,16 @@ SUITE = (
     "board_catalog",
     "summary",
     "native_integration",
+    "session_repair",
+    "adaptive_runtime",
+    "native_map",
+    "o5_native",
     "receipts",
     "window_receipts",
     "predicate",
     "native_safety",
     "runtime_artifacts",
+    "answer_delivery",
     "loop",
     "native_binding",
     "native_scratch",
@@ -47,12 +52,13 @@ SUITE = (
     "context_layers",
 )
 WORKER = "worker53"
+WINDOW_QA = "window_qa"
 SERVICE = "native_service"
 
 
 def compile_one(name):
     source = Path("native/agent/tests") / (name + ".cpp")
-    if name == WORKER:
+    if name in (WORKER, WINDOW_QA):
         source = Path("native/agent/main.cpp")
     elif name == SERVICE:
         source = Path("native/main.cpp")
@@ -97,7 +103,12 @@ def compile_one(name):
     ]
     if name == SERVICE:
         flags += [ROOT / "build/libruntime.a", "-ldl"]
-    elif name != WORKER:
+    elif name == WINDOW_QA:
+        # Same test-only switch as build_worker.py. This binary talks to a
+        # live desktop from a disposable DB. Never include it in SUITE or a release.
+        flags += ["-DPINEA_TEST_ONLY", "-DPINEA_QA53"]
+    # The inventory test also measures projection time on the target.
+    elif name not in (WORKER, "environment"):
         flags += ["-O0", "-U_FORTIFY_SOURCE"]
     log = CACHE / (name + ".compile")
     with tempfile.TemporaryDirectory(dir=CACHE) as folder:
@@ -117,9 +128,9 @@ def compile_one(name):
 
 def main(names):
     names = names or (WORKER, *SUITE)
-    if len(names) != len(set(names)) or not set(names) <= {*SUITE, WORKER, SERVICE}:
+    if len(names) != len(set(names)) or not set(names) <= {*SUITE, WORKER, SERVICE, WINDOW_QA}:
         raise SystemExit(
-            "Use distinct offline test names, native_service, worker53, or no arguments for all."
+            "Use distinct test names, native_service, worker53, window_qa or none for the offline suite."
         )
     if not ZIG.is_file() or not all((LIB / file).is_file() for file in (*LIBS, "sqlite3.h")):
         raise SystemExit("Missing Zig or local C++ SDK. See tools/offline/README.md.")

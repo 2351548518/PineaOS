@@ -179,7 +179,17 @@ fn process_sheet_is_explicit_and_supports_stop_without_focusing_logs() {
     assert_eq!(ui.hit(97, 429), Some(Key::Log));
     assert_eq!(ui.hit(593, 110), Some(Key::Back));
     assert_eq!(ui.log, "");
-    ui.press(Key::Older, false);
+    assert_eq!(ui.scroll, 1);
+    let mut newer = ui.data.jobs[0].clone();
+    newer.steps.push_str("\n已核对结果");
+    ui.receive(Ok(Response::Detail("7".into(), newer.clone())));
+    draw(&mut ui);
+    assert_eq!(ui.scroll, 2);
+    ui.press(Key::Newer, false);
+    assert_eq!(ui.scroll, 1);
+    newer.steps.push_str("\n收尾");
+    ui.receive(Ok(Response::Detail("7".into(), newer)));
+    draw(&mut ui);
     assert_eq!(ui.scroll, 1);
     ui.press(Key::Back, false);
     ui.receive(Ok(Response::Log("83".into(), "stale reply".into())));
@@ -206,6 +216,25 @@ fn inline_question_checks_the_full_job_before_editing() {
         panic!()
     };
     assert!(g.wire(true).unwrap().contains(r#""op":"reply","id":"83""#))
+}
+#[test]
+fn new_queue_entry_does_not_redirect_stop_or_hide_unanswered_question() {
+    let mut ui = turn("running", "", "");
+    ui.data.jobs[0].progress = "核实 3/6 · 正在判断下一步".into();
+    let mut queued = ui.data.jobs[0].clone();
+    queued.id = "90".into();
+    queued.state = "queued".into();
+    ui.data.jobs.insert(0, queued);
+    draw(&mut ui);
+    assert_eq!(ui.hit(150, 348), Some(Key::Detail(1)));
+    assert_eq!(ui.hit(568, 348), Some(Key::Stop(1)));
+    assert!(matches!(ui.press(Key::Stop(1), false),
+        Effect::Request(Request::Cancel(sid, id)) if sid=="7" && id=="83"));
+    let mut ui = turn("paused", "reply", "选择分组");
+    ui.data.events[0].kind = "note".into();
+    draw(&mut ui);
+    assert_eq!(ui.hit(150, 348), Some(Key::Answer(0)));
+    assert_eq!(ui.hit(568, 348), Some(Key::Answer(0)));
 }
 #[test]
 fn host_parking_discards_an_old_poll_and_preserves_drafts_per_session() {

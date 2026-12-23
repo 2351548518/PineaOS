@@ -1,5 +1,7 @@
 # MiniCPM Go · 目标、执行与核验
 
+聊天页交互、执行回执与离线故障对照见[会话纠错与执行进度](session_reliability.md)。
+
 ## 实现依据
 
 本地参考版本为 dsh-Go `b3922cc8a`、DeepSeek Harness `9e7a095561`。这次针对 MiniCPM Go 的执行器和语音入口做了移植适配，没有替换系统桌面或 Android 化底层系统。

@@ -1,5 +1,6 @@
 #pragma once
 #include "../registry.hpp"
+#include "../map_network.hpp"
 // Ordinary O5 duplex, with the same wire format as ambient_voice.py.
 // Inputs are bytes in memory. No camera, sound device, auth file, shell,
 // application tools or conversation history are accessed by this adapter.
@@ -111,6 +112,20 @@ inline string unit(const string &pcm, size_t offset, const string &image64) {
     return data + "}}";
 }
 
+// Only used by CONNECT_ONLY, before any WebSocket headers or media.
+// Keep a single time budget for both attempts and reserve time for input.
+template <class Dial, class Left> inline CURLcode connectOnly(Dial dial, Left left) {
+    long budget = left();
+    if (budget <= 0)
+        return CURLE_OPERATION_TIMEDOUT;
+    auto rc = dial(std::min(4500L, budget));
+    if (rc != CURLE_COULDNT_RESOLVE_HOST && rc != CURLE_COULDNT_CONNECT &&
+        rc != CURLE_OPERATION_TIMEDOUT && rc != CURLE_SSL_CONNECT_ERROR)
+        return rc;
+    budget = left();
+    return budget >= 1500 ? dial(budget) : rc;
+}
+
 // libcurl handles DNS, TLS, certificate and SNI verification only. Using
 // HTTPS CONNECT_ONLY also works with older builds that lack curl_ws_recv.
 class Transport {
@@ -148,10 +163,18 @@ class Transport {
         set(CURLOPT_SSL_VERIFYPEER, 1L);
         set(CURLOPT_SSL_VERIFYHOST, 2L);
         set(CURLOPT_CONNECT_ONLY, 1L);
-        set(CURLOPT_CONNECTTIMEOUT_MS, std::min(7000L, long(ms)));
-        set(CURLOPT_TIMEOUT_MS, long(ms));
-        require(curl_easy_perform(h) == CURLE_OK &&
-                    curl_easy_getinfo(h, CURLINFO_ACTIVESOCKET, &fd) == CURLE_OK &&
+        std::ifstream routes("/proc/net/ipv6_route");
+        set(CURLOPT_IPRESOLVE,
+            map_network::routed6(routes) ? long(CURL_IPRESOLVE_WHATEVER) : long(CURL_IPRESOLVE_V4));
+        const auto until = std::min(end, Clock::now() + Ms(8500));
+        auto code = connectOnly(
+            [&](long timeout) {
+                set(CURLOPT_CONNECTTIMEOUT_MS, timeout);
+                set(CURLOPT_TIMEOUT_MS, timeout);
+                return curl_easy_perform(h);
+            },
+            [&] { return long(std::chrono::duration_cast<Ms>(until - Clock::now()).count()); });
+        require(code == CURLE_OK && curl_easy_getinfo(h, CURLINFO_ACTIVESOCKET, &fd) == CURLE_OK &&
                     fd != CURL_SOCKET_BAD,
                 "O5 HTTPS connection");
     }

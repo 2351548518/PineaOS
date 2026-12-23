@@ -124,6 +124,66 @@ struct Frame {
 };
 
 using Visit = vector<Frame>;
+// Project a small, typed delta into the tool message, so it survives a
+// handoff without treating the old viewport as a set of current actions.
+// A page switch is a new baseline, never a change in a shared setting.
+inline Json delta(const string &op, const string &before, const string &after) {
+    if (!windowTool(op) || before.empty() || after.empty())
+        return own(nullptr);
+    try {
+        Frame a, b;
+        a.read(before);
+        b.read(after);
+        auto out = obj();
+        add(out, "from", a.app);
+        add(out, "to", b.app);
+        if (op == "open_app") {
+            add(out, "kind", "new_visit");
+            add(out, "previous_page", a.title);
+            add(out, "current_page", b.title);
+        } else {
+            if (a.app != b.app || b.revision <= a.revision)
+                return own(nullptr);
+            add(out, "kind", a.title == b.title ? "refresh" : "page");
+            if (a.title != b.title) {
+                add(out, "previous_page", a.title);
+                add(out, "current_page", b.title);
+            }
+            for (const auto &kv : a.values) {
+                auto current = b.values.find(kv.first);
+                if (current == b.values.end() || current->second == kv.second)
+                    continue;
+                auto change = obj();
+                add(change, "before", kv.second);
+                add(change, "after", current->second);
+                add(out, kv.first.c_str(), move(change));
+            }
+            auto difference = [&](const char *key, const auto &x, const auto &y) {
+                auto list = own(cJSON_CreateArray());
+                for (const auto &s : x) {
+                    if (find(y.begin(), y.end(), s) != y.end())
+                        continue;
+                    if (cJSON_GetArraySize(list.get()) >= 4) {
+                        if (!cJSON_GetObjectItemCaseSensitive(out.get(), "partial"))
+                            cJSON_AddBoolToObject(out.get(), "partial", true);
+                        break;
+                    }
+                    cJSON_AddItemToArray(list.get(), cJSON_CreateString(s.c_str()));
+                }
+                if (list->child)
+                    add(out, key, move(list));
+            };
+            difference("appeared", b.visible, a.visible);
+            difference("disappeared", a.visible, b.visible);
+        }
+        if (pack(out).size() <= 900)
+            return out;
+    } catch (const invalid_argument &) {
+        // An optional projection can be absent. It must never cause a
+        // post-dispatch exception which a caller could mistake for a retry.
+    }
+    return own(nullptr);
+}
 struct Journal {
     vector<Visit> visits;
     bool closed = true, exact = true;
@@ -190,6 +250,52 @@ struct Journal {
         visits.back().push_back(move(frame));
     }
 };
+
+// A read-only reduction over comparable visits, never an answer template.
+// Include disabled selected rows. A refresh, missing list, pagination or
+// second distinct list makes a visit-level statistic ambiguous.
+inline string listSummary(const Journal &history) {
+    const auto &visits = history.visits;
+    if (!history.exact || visits.size() < 2 || visits.size() > 12)
+        return {};
+    vector<size_t> sizes;
+    size_t total = 0;
+    for (const auto &visit : visits) {
+        if (visit.empty() || visit.front().title.empty())
+            return {};
+        const Frame *list = nullptr;
+        for (const auto &frame : visit) {
+            if (!frame.optionGroup)
+                continue;
+            if (list || frame.visible.empty() || !frame.value("page").empty() ||
+                !frame.value("position").empty())
+                return {};
+            list = &frame;
+        }
+        if (!list)
+            return {};
+        sizes.push_back(list->visible.size());
+        total += sizes.back();
+    }
+    auto data = obj();
+    auto entries = cJSON_AddArrayToObject(data.get(), "visits");
+    const auto bounds = minmax_element(sizes.begin(), sizes.end());
+    for (size_t i = 0; i < sizes.size(); ++i) {
+        auto item = obj();
+        cJSON_AddNumberToObject(item.get(), "visit", i + 1);
+        add(item, "title", visits[i].front().title);
+        cJSON_AddNumberToObject(item.get(), "count", sizes[i]);
+        if (sizes[i] == *bounds.first)
+            cJSON_AddBoolToObject(item.get(), "min", true);
+        if (sizes[i] == *bounds.second)
+            cJSON_AddBoolToObject(item.get(), "max", true);
+        cJSON_AddItemToArray(entries, item.release());
+    }
+    cJSON_AddNumberToObject(data.get(), "sum", total);
+    cJSON_AddNumberToObject(data.get(), "range", *bounds.second - *bounds.first);
+    auto summary = pack(data);
+    return summary.size() <= 1200 ? summary : string{};
+}
 
 inline string join(const vector<string> &values) {
     string out;

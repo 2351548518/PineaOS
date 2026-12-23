@@ -538,6 +538,13 @@ static void invalid_proposal() {
 }
 static void repair() {
     const auto run = actions({invoke("r", "bash", R"({"command":"python3 a.py"})")});
+    Mock cut;
+    push(field(cut.body.get(), "tools"), parse(R"({"type":"function","function":{"name":"bash"}})"));
+    cut.responses = {run, answer()};
+    cut.h.tool = [](const Call &) {
+        return R"({"exit_code":0,"timed_out":false,"truncated":true,"stdout":"partial"})";
+    };
+    assert(cut.run_once().state == "failed");
     const auto edit = actions({invoke("w", "write_file", R"({"name":"a.py","content":"x=1"})")});
     Mock m;
     for (string name : {"bash", "write_file"})

@@ -100,6 +100,37 @@ class Release(unittest.TestCase):
             self.apply(self.calls.append)
         self.assertEqual(self.read(), dict(self.old, unit=b"other"))
 
+    def test_isolated_upgrade_fallback_keeps_isolation(self):
+        def restart(isolated):
+            self.calls.append(isolated)
+            if len(self.calls) == 1:
+                raise RuntimeError("candidate refused")
+
+        with patch.object(release, "restart", restart):
+            with self.assertRaisesRegex(RuntimeError, "candidate refused"):
+                release.swap(self.paths, self.old, self.new, True, previous_isolated=True)
+        self.assertEqual(self.calls, [True, True])
+        self.assertEqual(self.read(), self.old)
+
+    def test_previous_set_requires_matching_service_and_daemon(self):
+        def hashes(pair):
+            return {k: hashlib.sha256(pair[k]).hexdigest() for k in ("unit", "app")}
+
+        self.paths["copy"].write_bytes(self.old["unit"])
+        with (
+            patch.object(release, "OLD", hashes(self.old)),
+            patch.object(release, "PREVIOUS", hashes(self.new)),
+        ):
+            self.assertIs(release.previous_set(self.paths)[1], release.OLD)
+            self.paths["app"].write_bytes(self.new["app"])
+            with self.assertRaises(AssertionError):
+                release.previous_set(self.paths)
+            self.paths["unit"].write_bytes(self.new["unit"])
+            with self.assertRaises(AssertionError):
+                release.previous_set(self.paths)
+            self.paths["copy"].write_bytes(self.new["unit"])
+            self.assertIs(release.previous_set(self.paths)[1], release.PREVIOUS)
+
     def test_install_and_restore(self):
         self.apply(self.calls.append)
         self.assertEqual(self.read(), self.new)

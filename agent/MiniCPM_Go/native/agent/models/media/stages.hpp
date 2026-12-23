@@ -19,9 +19,23 @@ inline bool asset(const string &name, const string &ext) {
                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") == string::npos &&
            name.compare(name.size() - ext.size(), ext.size(), ext) == 0;
 }
-inline string read_asset(Job &j, const string &name, const string &ext, size_t cap) {
+inline bool validAsset(const struct stat &s, size_t cap, uid_t owner) {
+    return S_ISREG(s.st_mode) && s.st_nlink == 1 && s.st_size > 0 && size_t(s.st_size) <= cap &&
+           s.st_uid == owner && !(s.st_mode & 0022);
+}
+// This metadata check is a planning hint only. Recheck the opened descriptor
+// before reading bytes, even when a file was present during planning.
+inline bool attached(const Job &j, const string &name, const string &ext, size_t cap) {
+    struct stat s{};
+    return asset(name, ext) && fstatat(j.fd, name.c_str(), &s, AT_SYMLINK_NOFOLLOW) == 0 &&
+           validAsset(s, cap, geteuid());
+}
+enum class Source { Session, LegacyDemo };
+inline string read_asset(Job &j, const string &name, const string &ext, size_t cap,
+                         Source origin = Source::Session) {
     check(asset(name, ext), "附件名或格式有误");
-    const bool sample = name == "red7.jpg" || name == "blue2.jpg" || name == "digit.pcm";
+    const bool sample = origin == Source::LegacyDemo &&
+                        (name == "red7.jpg" || name == "blue2.jpg" || name == "digit.pcm");
     string src = sample ? "/opt/pineacam/minicpm-go/samples49/" + name : name;
     int fd = openat(j.fd, src.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     check(fd >= 0, "找不到指定的附件 " + name);
@@ -32,9 +46,7 @@ inline string read_asset(Job &j, const string &name, const string &ext, size_t c
         }
     } close_on_exit{fd};
     struct stat s{};
-    check(!fstat(fd, &s) && S_ISREG(s.st_mode) && s.st_nlink == 1 && s.st_size > 0 &&
-              size_t(s.st_size) <= cap && s.st_uid == (sample ? 0 : geteuid()) && !(s.st_mode & 0022),
-          "附件过大或不可读");
+    check(!fstat(fd, &s) && validAsset(s, cap, sample ? 0 : geteuid()), "附件过大或不可读");
     string data(s.st_size, '\0');
     size_t pos = 0;
     while (pos < data.size()) {
@@ -122,15 +134,16 @@ struct Evidence {
         }
         auto k = key();
         if (op == "vision") {
-            auto image = read_asset(j, param, ".jpg", 2 * 1024 * 1024);
+            auto image = read_asset(j, param, ".jpg", 2 * 1024 * 1024, Source::LegacyDemo);
             agreed.clear();
             return visual = clip(goflow::vision(k, image, value), 2400);
         }
         if (op == "duplex") {
             auto p = param.find(' ');
-            auto audio = read_asset(j, param.substr(0, p), ".pcm", 32000 * 12);
+            auto audio = read_asset(j, param.substr(0, p), ".pcm", 32000 * 12, Source::LegacyDemo);
             auto frame = param.substr(p + 1);
-            auto image = frame == "-" ? string() : read_asset(j, frame, ".jpg", 128 * 1024);
+            auto image =
+                frame == "-" ? string() : read_asset(j, frame, ".jpg", 128 * 1024, Source::LegacyDemo);
             agreed.clear();
             return duplex = clip(goflow::listen(k, audio, image, value), 2400);
         }

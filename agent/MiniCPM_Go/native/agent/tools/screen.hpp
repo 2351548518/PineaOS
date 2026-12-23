@@ -175,6 +175,41 @@ struct Display {
     }
     bool askedPicture = false, awaitingReceipt = false, refreshRequired = false;
     map<string, string> names;
+    // Scoped to this turn. Keep installation identities local, never in the
+    // model's tool arguments. The launcher still verifies the binary itself.
+    board_env::Names bindings;
+    board_env::Snapshot (*readInventory)() = board_env::current;
+    string bindingError;
+    void bindInstalled(const board_env::Snapshot &inventory) {
+        if (!intent.denied.empty())
+            return;
+        if (!bindingError.empty()) {
+            intent.denied = bindingError;
+            return;
+        }
+        for (const auto &[id, _] : names) {
+            if (!inventory.available) {
+                intent.denied = "暂时无法核实桌面应用清单，未启动应用。";
+                return;
+            }
+            if (!inventory.apps.count(id)) {
+                intent.denied = "目标应用已移除或入口不可用，未打开其他应用。";
+                return;
+            }
+            if (!inventory.canRequest(id)) {
+                intent.denied = "已在桌面登记，但未检测到可用的受控窗口。请从桌面手动打开。";
+                return;
+            }
+            bindings.emplace(id, inventory.binding(id));
+        }
+    }
+    bool stillInstalled(const string &id, const board_env::Snapshot &now) const {
+        auto pinned = bindings.find(id);
+        return pinned != bindings.end() && !pinned->second.empty() && now.binding(id) == pinned->second;
+    }
+    void verifyInstalled(const string &id, const board_env::Snapshot &now) const {
+        check(stillInstalled(id, now), "目标已移除、更新或改名，未执行启动。请重新指定应用。");
+    }
     set<string> visited, clicked;
     // The model chooses the next action. Veto contradictions with a
     // directly observed option, or switching to a mutually exclusive side.
@@ -214,7 +249,7 @@ struct Display {
                                        : runtime68::compareCount(numericPredicate,
                                                                  static_cast<int>(f.visible.size()));
     }
-    void exclusive(const string &goal) {
+    void exclusive(const string &goal, const board_env::Snapshot *inventory = nullptr) {
         size_t cut = goal.find("否则");
         if (cut == string::npos || goal.find("否则", cut + string("否则").size()) != string::npos)
             return;
@@ -250,12 +285,12 @@ struct Display {
             }
         }
         Display common;
-        common.init(goal.substr(0, begin), true);
+        common.init(goal.substr(0, begin), true, inventory);
         for (int side : {0, 1}) {
             const string part =
                 side ? goal.substr(cut + string("否则").size()) : goal.substr(begin, cut - begin);
             Display scope;
-            scope.init(part, true);
+            scope.init(part, true, inventory);
             for (const auto &kv : scope.names)
                 alternatives[side].insert(kv.first);
             for (const auto &kv : common.names)
@@ -289,7 +324,7 @@ struct Display {
         if (action == string::npos)
             return;
         Display prior;
-        prior.identify(prefix.substr(action));
+        prior.identify(prefix.substr(action), inventory);
         for (const auto &entry : prior.names) {
             const auto &key = entry.first;
             if (!names.count(key) || alternatives[0].count(key) || alternatives[1].count(key))
@@ -355,7 +390,7 @@ struct Display {
                name == "open_photo";
     }
     string numericPredicate;
-    void init(const string &goal, bool allow) {
+    void init(const string &goal, bool allow, const board_env::Snapshot *inventory = nullptr) {
         if (!allow)
             return;
         intent.init(goal, true);
@@ -368,7 +403,7 @@ struct Display {
             restoreState.requested = true;
         returnToRoot =
             contains(goal, {"返回首页", "退回", "返回上一级", "返回主页", "回到首页", "退到首页"});
-        identify(goal);
+        identify(goal, inventory);
         if (intent.photo)
             names["camera"] = "相机";
         if (intent.view)
@@ -385,7 +420,7 @@ struct Display {
                      !intent.readOnly && !intent.photo && !intent.readLevel && !intent.writeLevel &&
                          !intent.pet);
     }
-    void identify(const string &raw) {
+    void identify(const string &raw, const board_env::Snapshot *inventory = nullptr) {
         // Only bind explicitly addressed SDK programs. The desk
         // independently verifies the actual owner, executable and UI controls.
         const auto goal = runtime70::appOperands(raw);
@@ -480,6 +515,8 @@ struct Display {
             if (!contains(rest, {"设置"}))
                 names.erase("settings");
         }
+        if (inventory)
+            identifyInstalled(goal, *inventory);
         // Scope accepts a quoted operand only if the complete literal
         // matches its id or label. Preserve official package/page labels
         // here even when a shorter alias also matched the same occurrence.
@@ -489,7 +526,82 @@ struct Display {
                 item.second = raw;
         }
     }
+    // Additional labels are data, never substring triggers. A new title may
+    // contain a built-in title (or a filename). Require a whole, explicitly
+    // addressed operand and do not resolve ties by registry order.
+    void identifyInstalled(const string &text, const board_env::Snapshot &inventory) {
+        using SV = std::string_view;
+        const auto directed = [&](const string &label, bool requireEnd = true) {
+            if (label.empty() || label.size() > 96)
+                return false;
+            if (text == label)
+                return true; // Literal probe by Scope.
+            for (auto at = text.find(label); at != string::npos;
+                 at = text.find(label, at + label.size())) {
+                auto prefix = trim(text.substr(0, at)), tail = trim(text.substr(at + label.size()));
+                bool verb = false;
+                for (SV v : {"打开", "进入", "启动", "点开", "前往", "访问", "切换到", "切到", "调出"})
+                    if (prefix.size() >= v.size() &&
+                        !prefix.compare(prefix.size() - v.size(), v.size(), v))
+                        verb = true;
+                if (!verb)
+                    continue;
+                if (!requireEnd || tail.empty())
+                    return true;
+                for (SV stop : {"，", "。", "、", "！", "；", ",", "!", ";", "然后", "再打开", "再进入",
+                                "并查看", "的首页", "并返回", "否则", "如果", "若"})
+                    if (tail.rfind(stop, 0) == 0)
+                        return true;
+            }
+            return false;
+        };
+        board_env::Names matches;
+        for (const auto &[id, name] : inventory.apps) {
+            if (id == "minicpm_go" || name == board_env::packageName(id))
+                continue;
+            const auto byId = directed(id), byName = directed(name);
+            if (!byId && !byName) {
+                // An unrecognised qualifier does not turn a longer installed
+                // name into permission to open a shorter built-in alias.
+                if (!names.empty() && directed(name, false))
+                    for (const auto &[other, title] : names)
+                        if (other != id && name.size() > title.size() &&
+                            name.find(title) != string::npos)
+                            bindingError = "应用名称可能有歧义，未启动。请使用准确的应用 ID。";
+                continue;
+            }
+            const auto &word = byId ? id : name;
+            if (byName && !byId &&
+                std::count_if(inventory.apps.begin(), inventory.apps.end(),
+                              [&word](const auto &p) { return p.second == word; }) > 1)
+                bindingError = "有多个同名应用，未启动。请使用准确的应用 ID。";
+            for (auto it = names.begin(); it != names.end();) {
+                if (it->first != id && (it->second == word || it->first == word))
+                    bindingError = "应用名称与其他目标冲突，未启动。请使用准确的应用 ID。";
+                if (it->first != id && word.find(it->second) != string::npos) {
+                    string outside = text;
+                    for (auto pos = outside.find(word); pos != string::npos; pos = outside.find(word))
+                        outside.erase(pos, word.size());
+                    if (outside.find(it->second) == string::npos &&
+                        outside.find(it->first) == string::npos) {
+                        it = names.erase(it);
+                        continue;
+                    }
+                }
+                ++it;
+            }
+            matches[id] = word;
+        }
+        for (const auto &[id, word] : matches)
+            names[id] = word;
+    }
     void save(cJSON *dest) const {
+        if (!bindings.empty()) {
+            auto pins = cJSON_AddObjectToObject(dest, "windowBindings");
+            for (const auto &[id, pin] : bindings)
+                if (names.count(id))
+                    cJSON_AddStringToObject(pins, id.c_str(), pin.c_str());
+        }
         if (!windows.log.empty() || windows.answered)
             windows.save(dest);
         if (selectorGrant)
@@ -530,6 +642,18 @@ struct Display {
         }
     }
     void restore(const cJSON *frame) {
+        if (auto pins = cJSON_GetObjectItemCaseSensitive(frame, "windowBindings")) {
+            check(cJSON_IsObject(pins), "应用绑定无效");
+            // A description-based candidate set can shrink on resume. An
+            // explicit destination must never disappear from the same job.
+            if (!browseGrant)
+                for (auto item = pins->child; item; item = item->next)
+                    check(item->string && names.count(item->string) && bindings.count(item->string),
+                          "目标应用已变化，未恢复旧的启动授权");
+            for (const auto &[id, pin] : bindings)
+                if (names.count(id))
+                    check(str(pins, id.c_str()) == pin, "应用已变化，未恢复旧的启动授权");
+        }
         runId = str(frame, "windowRun");
         check(runId.empty() || evidence63::key(runId), "窗口断点无效");
         acquired = evidence63::yes(frame, "parked");
@@ -576,7 +700,8 @@ struct Display {
             if (!ids.empty())
                 ids += ",";
             ids += "\"" + kv.first + "\"";
-            desc += kv.first + "=" + kv.second + " ";
+            const auto trusted = board_env::packageName(kv.first);
+            desc += kv.first + (trusted.empty() ? "" : "=" + trusted) + " ";
         }
         expose(tools, "open_app",
                ("打开一个目标并读取实际页面。只读浏览可直接切换到其他目标。" + desc).c_str(),
@@ -935,6 +1060,7 @@ struct Display {
         check(!opening || target != "photos" || !intent.view, "查看本轮照片请使用 open_photo");
         if (opening) {
             check(destination(target), "目标不可用或不符合授权顺序，请核对访问记录");
+            verifyInstalled(target, readInventory());
             if (opened()) {
                 string closedEvidence;
                 check(call(j, seq, "return_home", nullptr, closedEvidence) == "home" && !opened() &&
@@ -942,6 +1068,7 @@ struct Display {
                       "当前应用未确认退出，已停止切换");
                 j.verify();
                 check(!userTookOver && destination(target), "切换目标已失效");
+                verifyInstalled(target, readInventory());
             }
         }
         const auto expect =

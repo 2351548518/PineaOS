@@ -98,7 +98,8 @@ inline Status inspect(Database &db, const cJSON *frame, const string &id, const 
             if (tool == "bash") {
                 auto *rc = field(result.get(), "exit_code");
                 if (!cJSON_IsNumber(rc) || rc->valuedouble != 0 ||
-                    cJSON_IsTrue(field(result.get(), "timed_out")))
+                    cJSON_IsTrue(field(result.get(), "timed_out")) ||
+                    cJSON_IsTrue(field(result.get(), "truncated")))
                     return bad;
             }
         } else if (tail || (state != "failed" && state != "nonzero"))

@@ -14,6 +14,47 @@ int main() {
             "INSERT INTO jobs(id,sid,kind,text,model,state,due,period,ts,verify) VALUES (1,1,'chat','agent-goal qa','','running',0,0,1,4)");
         db.query("INSERT INTO agent_resume(job,sid,cursor,context) VALUES(1,1,0,'')");
         Job j("1");
+        for (const string text :
+             {"只说明如何读取运行日志，查看系统状态。", "不要检查执行日志，查看系统状态。",
+              "“查看运行记录”，只说明意思。", "查看运行日志，然后不要执行程序。",
+              "查看系统状态并运行脚本，只说明结果。"}) {
+            j.input = "agent-goal " + text;
+            session::Turn limited(j);
+            assert(!limited.diagnosticsOnly && !limited.requestedRun);
+        }
+        {
+            runtime68::Audit audit;
+            for (int i = 0; i < 50; ++i)
+                audit.add("已检查的项目" + to_string(i), true, "回执");
+            audit.add("末尾依赖", false, "");
+            const auto compact = audit.forModel(140);
+            assert(compact.size() <= 140 && compact.find("末尾依赖待核实") == 0 &&
+                   compact.find("省略") != string::npos);
+            assert(audit.forModel(5).empty() && audit.forModel(8000) == audit.text());
+        }
+        {
+            // The program dependency comes before the window. Evidence can
+            // be revoked by edits even when a prior attempt succeeded.
+            j.input = "agent-goal 打开设置并查看显示";
+            session::Turn turn(j);
+            assert(turn.display.enabled());
+            turn.requestedRun = true;
+            turn.fileReads = {"receipt.txt"};
+            assert(!turn.ready() && turn.missing().find("运行") != string::npos);
+            turn.runOK = true;
+            assert(!turn.ready() && turn.missing().find("receipt.txt") != string::npos);
+            turn.used.insert("readback65:receipt.txt");
+            assert(turn.ready() && !turn.missing().empty());
+            auto status = runtime68::Audit::collect(turn).progress("已读取");
+            assert(status.find("核实 2/") == 0 && status.find("receipt.txt") == string::npos);
+            turn.terminal.pending = true;
+            assert(!turn.ready() && turn.missing().find("错误") != string::npos);
+            assert(runtime68::Audit::collect(turn).progress("修正").find("核实 1/") == 0);
+            turn.setPhase("正在整理结果");
+            turn.note("private test trace");
+            auto info = db.query("SELECT progress FROM agent_turns WHERE job=1");
+            assert(info.at(0).at("progress") == "正在整理结果");
+        }
         assert(session::asksFirst("先核实两地。开始前必须先问我地址，等我回复再继续。"));
         assert(session::asksFirst("到哪站请先问我，答复后再开始。"));
         assert(!session::asksFirst("不必先问我，等我回来再开始。"));
