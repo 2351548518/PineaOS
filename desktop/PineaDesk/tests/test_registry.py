@@ -1,6 +1,7 @@
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
@@ -25,6 +26,26 @@ class RegistryTest(unittest.TestCase):
     def read(self, body):
         self.info.write_text(body, encoding="utf-8-sig")
         return list_apps(self.root)
+
+    def test_omni_shortcut_requires_both_clients_and_no_collision(self):
+        icon = self.install("map_omni_cam2") / "icon.png"
+        icon.touch()
+        info = "[map_omni_cam2]\nname=Omni\nexec=main.py\nicon=icon.png\n"
+        self.assertEqual(len(self.read(info)), 1)
+        with patch("registry._has_both_clients", return_value=True):
+            official, live = self.read(info)
+            self.assertEqual(official["id"], "o5_harness")
+            self.assertEqual(official["firmware_id"], live["id"])
+            self.assertEqual(official["icon"], str(icon))
+            self.assertFalse(official["managed"])
+            self.assertEqual(live["name"], "实时对话")
+            self.assertNotIn("firmware_id", live)
+            self.assertFalse(live["icon"])
+            self.install("o5_harness")
+            collision = self.read(info + "[o5_harness]\nfirmware_id=camera\n")
+            self.assertEqual(len(collision), 2)
+            self.assertFalse(any("firmware_id" in item for item in collision))
+            self.assertEqual(self.read(info.replace("main.py", "main.sh")), [])
 
     def test_real_layout_order_and_managed_flag(self):
         for key in ("zeta", "minicpm_go", "alpha", "benchmark", "camera", "settings"):

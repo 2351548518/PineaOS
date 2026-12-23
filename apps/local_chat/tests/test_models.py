@@ -209,6 +209,8 @@ class FakeConnection:
         yield self
 
     def parse_tool(self, event):
+        if event.get("error"):
+            raise ValueError("Invalid tool frame")
         return event["name"], {"text": "模拟音频"}
 
     def tool_result(self, cid, result):
@@ -216,10 +218,12 @@ class FakeConnection:
 
 
 class Realtime(unittest.IsolatedAsyncioTestCase):
-    async def simulate(self, mode, tool):
+    async def simulate(self, mode, tool, prefix=()):
         conn = FakeConnection(tool)
+        conn.received[:0] = prefix
         media = FakeMedia()
         live = Mock()
+        live.initial_socket.side_effect = lambda connect, seconds: connect()
         live.DeviceMedia.return_value = media
         a, b = socket.socketpair()
         a.setblocking(False)
@@ -248,6 +252,16 @@ class Realtime(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(camera, mode == "video")
             self.assertIsNone(result)
             self.assertEqual(conn.sent[0]["output"], "ok" if mode == "o5" else "不可用")
+
+    async def test_unparseable_tool_does_not_close_an_established_call(self):
+        broken = dict(type="response.tool_call.done", name="status", error="parse error")
+        conn, _, _, accessed = await self.simulate(
+            "o5", "unknown", [broken, dict(broken, tool_call_id="bad")]
+        )
+        self.assertFalse(accessed)
+        self.assertEqual(conn.sent[-1], {"type": "session.close"})
+        self.assertEqual([packet["id"] for packet in conn.sent[:-1]], ["bad", "one"])
+        self.assertTrue(all(packet["output"] == "不可用" for packet in conn.sent[:-1]))
 
     async def test_cloud_dictation_does_not_open_live_media(self):
         for mode in ("heard", "transcribe"):

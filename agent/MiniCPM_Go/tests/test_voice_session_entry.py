@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-_PATH = Path(__file__).resolve().parents[1] / "app/voice/headless54.py"
+_PATH = Path(__file__).resolve().parents[1] / "app/voice/voice_session.py"
 _SPEC = importlib.util.spec_from_file_location("voice54", _PATH)
 voice = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(voice)

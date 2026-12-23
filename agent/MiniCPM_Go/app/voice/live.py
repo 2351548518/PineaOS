@@ -4,6 +4,7 @@ import asyncio
 import base64
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager, suppress
 import errno
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -371,6 +372,7 @@ class Live:
         self.status = self.draft = self.error = ""
         self.stopping = False
         self.media = None
+        self._flush = None
         self._handoff = None
         self.agent_status = ""
         self._voice_at = -100.0
@@ -407,6 +409,7 @@ class Live:
         self.status = "连接 MAP"
         self.draft = self.error = ""
         self.muted = self.drop = self.stopping = False
+        self._flush = None
         self._handoff = None
         self.agent_status = ""
         self._voice_at = -100.0
@@ -425,11 +428,19 @@ class Live:
             self.thread.join(5)
 
     def interrupt(self):
-        if self.active and self.loop and self.media:
+        if self.active and self.loop and self.media and not self.drop:
+            media, loop = self.media, self.loop
+            # Remember the asynchronous device flush. Queued WebSocket frames
+            # can otherwise yield the next reply before ALSA has been cleared.
+            silence = media.silence()
+            try:
+                self._flush = asyncio.run_coroutine_threadsafe(silence, loop)
+            except RuntimeError:
+                silence.close()
+                return
             self.drop = True
+            self.draft = ""
             self.status = "请说话"
-            with suppress(RuntimeError):
-                self.loop.call_soon_threadsafe(lambda: asyncio.create_task(self.media.silence()))
 
     def _thread(self):
         self.phase = "local"
@@ -504,6 +515,51 @@ class Live:
         agent = (
             VoiceAgent(h.sid) if h.foreground and not self.casual and not self.background else None
         )
+        poll = asyncio.Event()
+
+        async def observe():
+            # A single coalescing reader. A slow HTTP probe must not stall the
+            # one-second microphone cadence. Only the loop applies receipts.
+            sequence = 0
+            while True:
+                await poll.wait()
+                poll.clear()
+                reports = []
+                if agent and agent.job:
+                    watch = agent.watch()
+                    try:
+                        row = await asyncio.to_thread(agent._get, watch)
+                        if self.stopping or h.switched:
+                            return
+                        if watch == agent.watch():
+                            report = agent.observation(watch, row)
+                            self.agent_status = agent.status
+                            if report:
+                                reports.append(report)
+                    except (ValueError, OSError, KeyError):
+                        self.agent_status = "任务状态待核实"
+                for jid, previous in list(h.jobs.items()):
+                    try:
+                        row = await asyncio.to_thread(h.read_job, jid)
+                        report = h.job_update(jid, previous, row)
+                        if report:
+                            reports.append(report)
+                    except (ValueError, OSError, KeyError):
+                        self.agent_status = "任务状态待核实"
+                for report in reports:
+                    if self.stopping or h.switched:
+                        return
+                    sequence += 1
+                    await ws.send(
+                        json.dumps(
+                            dict(
+                                type="input.standalone_event",
+                                content=report,
+                                event_id=f"job_{sequence}",
+                            ),
+                            ensure_ascii=False,
+                        )
+                    )
 
         async def monitor():
             # A slow local read must not block mic samples or speaker playback.
@@ -537,44 +593,16 @@ class Live:
                     spoken_id = packet["input"].get("input_id")
                 delivered = edge
                 n += 1
-                if n % 2 == 0:
-                    for i, report in enumerate(h.updates()):
-                        await ws.send(
-                            json.dumps(
-                                {
-                                    "type": "input.standalone_event",
-                                    "content": report,
-                                    "event_id": f"job_{n}_{i}",
-                                },
-                                ensure_ascii=False,
-                            )
-                        )
-                    if agent and agent.job:
-                        try:
-                            report = agent.observation()
-                        except (ValueError, OSError, KeyError):
-                            self.agent_status = "任务状态待核实"
-                            continue
-                        if report:
-                            self.agent_status = (
-                                "等待你的回答" if agent.waiting else "请查看任务记录"
-                            )
-                            await ws.send(
-                                json.dumps(
-                                    {
-                                        "type": "input.standalone_event",
-                                        "content": report,
-                                        "event_id": f"agent_{n}",
-                                    },
-                                    ensure_ascii=False,
-                                )
-                            )
+                if n % 2 == 0 and (h.jobs or (agent and agent.job)):
+                    poll.set()
                 if time.monotonic() - last > 1800:
                     raise RuntimeError("通话已满 30 分钟，请按需重新开始")
 
         async def receive():
             transcript = None
             transcript_at = -100.0
+            speaking_since = None
+            calls = {}
             while True:
                 e = json.loads(await asyncio.wait_for(ws.recv(), 35))
                 t = e.get("type")
@@ -608,8 +636,25 @@ class Live:
                         h.end_turn(self.draft)
                     return
                 if t == "response.tool_call.done" and not self.casual:
+                    cid = e.get("tool_call_id")
+                    if not isinstance(cid, str) or not cid or len(cid) > 256:
+                        continue
+                    fingerprint = hashlib.sha256(
+                        json.dumps([e.get("call"), e.get("error")], sort_keys=True).encode()
+                    ).digest()
+                    if cid in calls or self.drop or len(calls) >= 256:
+                        previous = calls.get(cid)
+                        if previous and previous[0] == fingerprint:
+                            packet = previous[1]
+                        else:
+                            packet = wire.tool_result(
+                                cid, {"error": "调用已中断、冲突或超限，未执行"}
+                            )
+                            if not previous and len(calls) < 256:
+                                calls[cid] = (fingerprint, packet)
+                        await ws.send(json.dumps(packet, ensure_ascii=False))
+                        continue
                     self.notify("处理工具请求")
-                    cid = e["tool_call_id"]
                     name = ""
                     try:
                         name, args = wire.parse_tool(e)
@@ -754,7 +799,9 @@ class Live:
                         reply = {
                             "error": "参数无效，未执行。工具必须有 utterance 字段，请按用户完整原话填写。"
                         }
-                    await ws.send(json.dumps(wire.tool_result(cid, reply), ensure_ascii=False))
+                    packet = wire.tool_result(cid, reply)
+                    calls[cid] = (fingerprint, packet)
+                    await ws.send(json.dumps(packet, ensure_ascii=False))
                     if h.switched:
                         raise RuntimeError("已切换会话，请重新开始语音")
                     self.notify("请说话")
@@ -765,6 +812,10 @@ class Live:
                     "response.output_audio.delta",
                     "response.output_text.delta",
                 ):
+                    if self.drop:
+                        continue
+                    if speaking_since is None:
+                        speaking_since = time.monotonic()
                     self.draft += (
                         wire.spoken(e) if t == "response.spoken.delta" else e.get("text", "") or ""
                     )
@@ -777,19 +828,33 @@ class Live:
                             await media.play(decode_audio(audio))
                         except TimeoutError:
                             raise RuntimeError("语音播放超时，请检查音频设备") from None
-                if t == "response.done" or (
-                    t == "response.spoken.end" and e.get("reason") == "turn_eos"
+                # O5 slot boundaries and non_spoken.end are not turn ends.
+                # Flush queued audio only for a real return to listening with
+                # near-end speech, never at the normal gaps between chunks.
+                listening = t == "response.listen" or (
+                    t == "response.spoken.end" and e.get("reason") == "listen"
+                )
+                cut = listening and speaking_since is not None and self._voice_at > speaking_since
+                if cut and not self.drop:
+                    await media.silence()
+                if (
+                    t == "response.done"
+                    or (t == "response.spoken.end" and e.get("reason") == "turn_eos")
+                    or (listening and (self.drop or cut or self.casual))
                 ):
-                    h.end_turn(e.get("full_text") or self.draft)
+                    if self.drop and self._flush is not None:
+                        await asyncio.wrap_future(self._flush)
+                        self._flush = None
+                    if self.drop or cut or self.draft or e.get("full_text") or not listening:
+                        h.end_turn("" if self.drop or cut else e.get("full_text") or self.draft)
                     self.draft = ""
+                    speaking_since = None
                     transcript = None
                     transcript_at = -100.0
                     self.drop = False
                     self.notify("请说话")
-                if t in ("response.listen", "response.non_spoken.end") and self.drop:
-                    self.drop = False
 
-        tasks = [asyncio.create_task(t()) for t in (send, receive, monitor)]
+        tasks = [asyncio.create_task(t()) for t in (send, receive, monitor, observe)]
         try:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in done:

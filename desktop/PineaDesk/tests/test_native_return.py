@@ -133,6 +133,34 @@ class FastVisit(unittest.TestCase):
         h.warning.assert_not_called()
         h.app.switch_app.assert_not_called()
 
+    def test_official_shortcut_revalidates_target_and_skips_overlay(self):
+        import main
+
+        h = main.Host.__new__(main.Host)
+        h.app = Mock()
+        h.follow_once = Mock()
+        h.standby = Mock()
+        h.switch_card = None
+        item = dict(id="o5_harness", name="O5 Harness", firmware_id="map_omni_cam2", compat=True)
+        h.index = {item["id"]: item}
+        marker = self.tmp / "next"
+        h.app.switch_app.side_effect = lambda name: marker.touch()
+        with (
+            patch.object(main, "NEXT", marker),
+            patch.object(main, "list_apps", return_value=[item]),
+            patch.object(main, "update_status"),
+            patch("overview.record") as record,
+            patch("retained.try_visit") as retained,
+        ):
+            with self.assertRaises(RuntimeError):
+                h.handoff(dict(item, firmware_id="camera"))
+            h.app.switch_app.assert_not_called()
+            h.handoff(item)
+            h.app.switch_app.assert_called_once_with("map_omni_cam2")
+            record.assert_called_once_with(main.STATE, "o5_harness")
+            h.follow_once.assert_not_called()
+            retained.assert_not_called()
+
     def test_legacy_settings_short_tap_only_and_fallback(self):
         import main
 

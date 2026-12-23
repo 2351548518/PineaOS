@@ -497,7 +497,9 @@ async def realtime(mode, task_socket):
             protocol.PROMPT = (
                 "你是松果相机的中文视频伙伴。请根据提供的画面和声音简洁回答。不要尝试操作设备。"
             )
-    async with protocol.connect(casual, camera) as ws:
+    # Only connection setup can retry. Never replay session.init, a recording
+    # or a tool call after a successful WebSocket upgrade.
+    async with live.initial_socket(lambda: protocol.connect(casual, camera), 14) as ws:
         await protocol.handshake(ws, tools, "", say, casual)
         media = live.DeviceMedia()
         control = SimpleNamespace(muted=False)
@@ -538,9 +540,10 @@ async def realtime(mode, task_socket):
                     n += 1
 
             drop = False
+            buf = ""
 
             async def commands():
-                nonlocal drop
+                nonlocal drop, buf
                 loop = asyncio.get_running_loop()
                 while True:
                     msg = await loop.sock_recv(task_socket, 50)
@@ -548,6 +551,8 @@ async def realtime(mode, task_socket):
                         return
                     if msg == b"interrupt":
                         drop = True
+                        buf = ""
+                        emit("draft", "")
                         await media.silence()
                         say("已停止播放，请说话")
                     elif msg in (b"mute", b"unmute"):
@@ -555,8 +560,7 @@ async def realtime(mode, task_socket):
                         say("麦克风已静音" if control.muted else "收音中")
 
             async def receive():
-                nonlocal drop
-                buf = ""
+                nonlocal drop, buf
                 while True:
                     event = json.loads(await asyncio.wait_for(ws.recv(), 35))
                     t = event["type"]
@@ -565,15 +569,22 @@ async def realtime(mode, task_socket):
                     if t == "session.closed":
                         return None
                     if t == "response.tool_call.done":
-                        key, args = protocol.parse_tool(event)
+                        # O5 also emits a done event when it couldn't parse
+                        # the proposed call. An invalid call is not a hangup.
+                        cid = event.get("tool_call_id")
+                        if not isinstance(cid, str) or not cid or len(cid) > 256:
+                            continue
+                        try:
+                            key, args = protocol.parse_tool(event)
+                        except (ValueError, KeyError, TypeError, AttributeError):
+                            key, args = None, {}
                         if transcribe and key == "transcribe" and isinstance(args.get("text"), str):
                             return args["text"].strip()
                         result = "不可用"
-                        if mode == "o5" and key in ("clock", "status"):
+                        if not drop and mode == "o5" and key in ("clock", "status"):
                             result = clock() if key == "clock" else board("状态")
-                        await ws.send(
-                            json.dumps(protocol.tool_result(event["tool_call_id"], result))
-                        )
+                        await ws.send(json.dumps(protocol.tool_result(cid, result)))
+                        continue
                     if casual and t == "response.output.delta":
                         t = {
                             "listen": "response.listen",
@@ -585,6 +596,8 @@ async def realtime(mode, task_socket):
                         "response.output_audio.delta",
                         "response.output_text.delta",
                     ):
+                        if drop:
+                            continue
                         piece = (
                             protocol.spoken(event)
                             if t == "response.spoken.delta"
@@ -599,12 +612,12 @@ async def realtime(mode, task_socket):
                             if t == "response.output_audio.delta"
                             else None
                         )
-                        if not transcribe and chunk and not drop:
+                        if not transcribe and chunk:
                             await media.play(live.decode_audio(chunk))
                     if (
                         t in ("response.done", "response.listen")
                         or t == "response.spoken.end"
-                        and event.get("reason") == "turn_eos"
+                        and event.get("reason") in ("turn_eos", "listen")
                     ):
                         drop = False
                         if t != "response.listen":
