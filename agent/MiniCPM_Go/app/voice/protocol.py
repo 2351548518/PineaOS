@@ -125,6 +125,8 @@ PROMPT = """你是松果 CAM 上的 MiniCPM Go 中文语音助手。听清用户
 严格按真实回执区分等待核对、已提交、执行中和已完成。交接和工具调用成功均不代表目标已实现。没有可核实的结果不能声称完成。"""
 AGENT_PROMPT = """
 实际操作不论一步或多步都只提交一次 go_agent，目标和执行由本机处理，不提供计划或代选步骤。
+提交后可继续对话，等同一任务编号的本机通知再简短播报。打断口播不取消任务，只有用户明确要求取消时才可取消。
+官方 O5 Harness 是桌面独立入口，可在设备上扫码绑定。自研实时对话和 MiniCPM Go 使用个人 MAP Key。不要索取凭证。
 只有用户明确要求单项工作区操作时，才使用对应的笔记、团队协作、会话管理、计划、定时提醒或后台任务工具。未指定必要信息时先询问。不能用它们替代或拆分 Agent 目标。
 普通对话需要记录时使用 go_heard。仅在收到本机追问后，询问用户并等待下一句真实回答，用 go_reply 继续原任务。
 若工具提示仍在说话，请等用户说完。核对和执行权限由本机决定，不要通过换工具或重复提交绕过。"""
@@ -247,6 +249,8 @@ async def handshake(
 
 def parse_tool(event):
     c = event.get("call") or {}
+    if not isinstance(c, dict) or not isinstance(c.get("name"), str) or not c["name"]:
+        raise ValueError("工具名称无效")
     args = c.get("arguments", {})
     if isinstance(args, str):
         args = json.loads(args)
@@ -258,10 +262,20 @@ def parse_tool(event):
 
 
 def tool_result(call_id, value):
+    content = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    if len(content.encode("utf8")) > 3000:
+        # Never split JSON or ask the model to repeat a possible side effect.
+        small = {"message": "回执过长，请在本机核对。不要重复执行。"}
+        if isinstance(value, dict):
+            for key in ("id", "state"):
+                field = value.get(key)
+                if isinstance(field, (str, int)) and len(str(field)) <= 64:
+                    small[key] = field
+        content = json.dumps(small, ensure_ascii=False)
     return {
         "type": "input.tool_result",
         "tool_call_id": call_id,
-        "content": json.dumps(value, ensure_ascii=False)[:3000],
+        "content": content,
     }
 
 

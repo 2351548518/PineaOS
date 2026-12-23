@@ -1,5 +1,7 @@
 # MiniCPM Go 的会话与工具执行
 
+当前实时语音入口、设备绑定和回执处理见[语音协作说明](voice_dispatch.md)。
+
 ## 参考和实现
 
 本项目独立实现了 [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) 的部分会话交互和执行流程。参考目录在 ../../../reference\dsh-Go。没有打包 Android 应用、原引擎、原图标或官方预装程序。

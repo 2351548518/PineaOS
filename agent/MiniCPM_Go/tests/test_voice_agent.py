@@ -486,6 +486,7 @@ class TestRealtime(unittest.IsolatedAsyncioTestCase):
         packets = []
         reports = []
         initial = self.fc()
+        answer_ready = asyncio.Event()
 
         class Media:
             async def sample(self, controller):
@@ -505,7 +506,8 @@ class TestRealtime(unittest.IsolatedAsyncioTestCase):
                             )
                         )
                         inbox.put_nowait(initial)
-                    elif len(packets) == 2:
+                    elif answer_ready.is_set():
+                        answer_ready.clear()
                         inbox.put_nowait(
                             dict(
                                 type="input_audio_transcription.completed",
@@ -534,8 +536,13 @@ class TestRealtime(unittest.IsolatedAsyncioTestCase):
                 elif msg["type"] == "input.standalone_event":
                     reports.append(msg["content"])
                     if len(reports) == 1:
-                        await asyncio.sleep(0.04)
+                        # A slow question event must not stall input. Only
+                        # the next real speech after that question can reply.
+                        before = len(packets)
+                        await asyncio.sleep(0.08)
+                        assert len(packets) > before
                         owner._voice_at = time.monotonic()
+                        answer_ready.set()
                     else:
                         inbox.put_nowait({"type": "session.closed"})
 

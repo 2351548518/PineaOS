@@ -1,11 +1,16 @@
 """Read the MaixCAM app registry without importing or starting any apps."""
 
+import hashlib
 import os
 import stat
+from pathlib import Path
 
 
 _PRIORITY = {"minicpm_go": 0, "benchmark": 1, "settings": 2, "camera": 3}
 _SKIP = {"basic", "launcher", "pinea_desk"}
+_OMNI = "map_omni_cam2"
+_HARNESS = "o5_harness"
+_O5_BINARY = Path("/maixapp/modelbest/current/apps/map_omni_cam2/o5-harness-rs")
 
 
 def _valid_id(value):
@@ -81,6 +86,26 @@ def _icon(directory, value):
     return ""
 
 
+def _has_both_clients(root):
+    # A managed replacement alone is not an original firmware entry. Only
+    # expose the shortcut while the pinned ModelBest wrapper is still installed.
+    if root != "/maixapp/apps":
+        return False
+    try:
+        from session import SDK_SERVICES, sdk_ready, verified
+
+        wrapper = Path(root, _OMNI, "main.py")
+        return (
+            _O5_BINARY.is_file()
+            and os.access(_O5_BINARY, os.X_OK)
+            and sdk_ready(_OMNI)
+            and verified(_OMNI)
+            and hashlib.sha256(wrapper.read_bytes()).hexdigest() == SDK_SERVICES[_OMNI]
+        )
+    except (ImportError, KeyError, OSError):
+        return False
+
+
 def list_apps(root="/maixapp/apps"):
     """Return launchable installed apps in stable desktop order."""
     apps = []
@@ -89,6 +114,7 @@ def list_apps(root="/maixapp/apps"):
     info = os.path.join(root, "app.info")
     if not _regular(info):
         return []
+    original = None
     try:
         with open(info, encoding="utf-8-sig", errors="replace") as stream:
             for app_id, fields in _sections(stream):
@@ -114,7 +140,17 @@ def list_apps(root="/maixapp/apps"):
                         "managed": app_id in ("minicpm_go", "benchmark", "imu_ahrs"),
                     }
                 )
+                if app_id == _OMNI and fields.get("exec") == "main.py":
+                    original = apps[-1]
     except OSError:
         return []
     apps.sort(key=lambda item: _PRIORITY.get(item["id"], len(_PRIORITY)))
+    if original and _HARNESS not in seen and _has_both_clients(root):
+        # Keep the physical registry and OTA ownership unchanged. The only
+        # virtual target is constructed here, never parsed from app.info.
+        official = dict(original, id=_HARNESS, name="O5 Harness", firmware_id=_OMNI)
+        original.update(name="实时对话", icon="")
+        apps.remove(original)
+        start = sum(item["id"] in _PRIORITY for item in apps)
+        apps[start:start] = [official, original]
     return apps

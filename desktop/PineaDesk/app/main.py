@@ -22,6 +22,7 @@ PRIVATE = set(
         "maixhub",
         "map_ocr_cam2",
         "map_omni_cam2",
+        "o5_harness",
         "map_vision_cam2",
         "map_voxcpm_cam2",
         "modelbest_update",
@@ -1322,8 +1323,14 @@ class Host:
     def handoff(self, item):
         if item["id"] not in self.index:
             raise RuntimeError("Unknown target")
-        if not any(x["id"] == item["id"] and x["name"] == item["name"] for x in list_apps()):
+        current = next((x for x in list_apps() if x["id"] == item["id"]), None)
+        if (
+            not current
+            or current["name"] != item["name"]
+            or current.get("firmware_id") != item.get("firmware_id")
+        ):
             raise RuntimeError("Registry changed")
+        firmware = current.get("firmware_id")
         if NEXT.exists():
             raise RuntimeError("Another app is switching")
         if self.switch_card is not None:
@@ -1342,18 +1349,19 @@ class Host:
                 if eligible():
                     visit(self, update_status)
                     return
-        if item.get("compat") and not SAFE:
+        if not firmware and item.get("compat") and not SAFE:
             from retained import try_visit
 
             if try_visit(self, update_status, item):
                 return
-        self.app.switch_app(item["id"])
+        self.app.switch_app(firmware or item["id"])
         if not NEXT.is_file():
             raise RuntimeError("No switch request")
         from overview import record
 
         record(STATE, item["id"])
-        self.follow_once(item["id"])
+        if not firmware:
+            self.follow_once(item["id"])
         self.standby.close()
         self.ending = True
         update_status("handoff")
