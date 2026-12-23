@@ -222,7 +222,9 @@ inline Json route(const cJSON *view, const string &capabilities, const set<strin
         instruction += "\n音频已绑定，本轮可获取独立语音回执，不需要再次索取文件。";
     check(sys && str(sys, "role") == "system", "缺少系统消息");
     // This first routing call may be the only generation for this turn.
-    instruction += board_env::current().facts(true);
+    const auto environment = board_env::current();
+    instruction += environment.facts(true);
+    environment.project(messages, true);
     instruction +=
         "\n回答应用用途、推荐和板载能力时直接引用上述目录。不能用终端探测宿主或用应用的存在推断实时测量结果。"
         "只有当前授权工具能提供的新事实才需实际调用。不得凭目录声称做过操作。";

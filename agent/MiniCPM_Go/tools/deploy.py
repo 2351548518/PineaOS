@@ -174,6 +174,8 @@ def release_inputs(*, offline=False):
     # Explicit release inventory. tests/test_agent_modules.py checks include closure.
     files.extend(
         (
+            "native/agent/context/app_profiles.hpp",
+            "native/agent/context/app_registry.hpp",
             "native/agent/context/board_catalog.hpp",
             "native/agent/context/context.hpp",
             "native/agent/context/turn_context.hpp",

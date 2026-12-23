@@ -112,8 +112,11 @@ def archive(tmp, names):
             ):
                 raise ValueError('invalid test catalog')
             fs.add('maixapp/apps/app.info', ''.join(f'[{k}]\nexec={k}\n' for k in ids).encode())
+            fs.add('opt/pineacam/apps16', b'test-release', 0o120777)
             for k in ids:
                 fs.add('maixapp/apps/' + k + '/' + k, b'', 0o100444)
+                if k != 'minicpm_go':
+                    fs.add('opt/pineacam/test-release/' + k + '/libapp.so', b'fixture', 0o100444)
             print('APPS70 simulated metadata', len(ids), flush=True)
         executables = [*names, "worker53"]
         if "rust_runtime" in names:

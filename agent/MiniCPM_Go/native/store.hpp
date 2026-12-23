@@ -261,6 +261,14 @@ class Store {
         query(
             "CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY,sid INT,kind TEXT,text TEXT,model TEXT,state TEXT,due INT,period INT,output TEXT DEFAULT '',ts INT)");
         query("CREATE INDEX IF NOT EXISTS job_due ON jobs(state,due)");
+        query(
+            "CREATE TABLE IF NOT EXISTS app_review(job INTEGER PRIMARY KEY, target TEXT NOT NULL, stamp TEXT NOT NULL, label TEXT NOT NULL)");
+        query("CREATE TRIGGER IF NOT EXISTS app_review_closed AFTER UPDATE OF state ON jobs "
+              "WHEN OLD.kind='app' AND OLD.state='review' AND NEW.state!='review' "
+              "BEGIN DELETE FROM app_review WHERE job=OLD.id; END");
+        query(
+            "CREATE TRIGGER IF NOT EXISTS app_review_removed AFTER DELETE ON jobs WHEN OLD.kind='app' "
+            "BEGIN DELETE FROM app_review WHERE job=OLD.id; END");
         indexJobs();
         turns();
         if (query("SELECT 1 FROM pragma_table_info('jobs') WHERE name='verify'").empty())

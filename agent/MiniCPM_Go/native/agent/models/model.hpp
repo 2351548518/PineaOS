@@ -204,7 +204,9 @@ inline void model(Job &j) {
         auto outbound = own(cJSON_Duplicate(req, 1));
         auto sys = cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(outbound.get(), "messages"), 0);
         check(str(sys, "role") == "system", "缺少系统上下文");
-        auto context = str(sys, "content") + board_env::current().facts(true);
+        const auto env = board_env::current();
+        auto context = str(sys, "content") + env.facts(true);
+        env.project(cJSON_GetObjectItemCaseSensitive(outbound.get(), "messages"), true);
         cJSON_ReplaceItemInObjectCaseSensitive(sys, "content", cJSON_CreateString(context.c_str()));
         return send(outbound.get(), timeout);
     };

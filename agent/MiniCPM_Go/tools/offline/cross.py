@@ -107,7 +107,8 @@ def compile_one(name):
         # Same test-only switch as build_worker.py. This binary talks to a
         # live desktop from a disposable DB. Never include it in SUITE or a release.
         flags += ["-DPINEA_TEST_ONLY", "-DPINEA_QA53"]
-    elif name != WORKER:
+    # The inventory test also measures projection time on the target.
+    elif name not in (WORKER, "environment"):
         flags += ["-O0", "-U_FORTIFY_SOURCE"]
     log = CACHE / (name + ".compile")
     with tempfile.TemporaryDirectory(dir=CACHE) as folder:

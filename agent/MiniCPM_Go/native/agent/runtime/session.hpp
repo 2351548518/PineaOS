@@ -737,9 +737,10 @@ struct Turn {
                         trim(submittedSource.substr(start + 1, submittedSource.size() - start - 4));
             }
         }
-        auto labels = [](const string &text) {
+        const auto inventory = board_env::current();
+        auto labels = [&inventory](const string &text) {
             screen51::Display index;
-            index.identify(text);
+            index.identify(text, &inventory);
             return index.names;
         };
         runtime66::Scope original(instruction, labels);
@@ -799,7 +800,7 @@ struct Turn {
             screen = true;
         if (browseOnly)
             screen = true;
-        display.init(deviceGoal, screen);
+        display.init(deviceGoal, screen, &inventory);
         // A constrained clause may have been removed from the positive
         // grant. Reapply its restriction, never its targets or capabilities.
         if (screen && browseOnly && !scope.ambiguous && !scope.explain && display.intent.change) {
@@ -810,7 +811,7 @@ struct Turn {
                 display.intent.menuOnly = display.keepMode = display.restoreState.requested = true;
         }
         if (screen)
-            display.exclusive(deviceGoal);
+            display.exclusive(deviceGoal, &inventory);
         // Grants belong to the local checkpoint, never to the set of
         // successful tools. Older turns can only lose, never gain scope.
         auto granted = [&](const char *grant) {
@@ -867,7 +868,7 @@ struct Turn {
             scope.excluded.empty() && runtime70::Discovery::requested(scope.text, limits)) {
             // Old suspended turns were never granted a search scope.
             if (granted("browseGrant70")) {
-                discovery.start(display);
+                discovery.start(display, inventory);
                 if (discovery.choosing) {
                     display.browseGrant = true;
                     if (!job.context.empty()) {
@@ -1026,6 +1027,8 @@ struct Turn {
                 answerOnly = false;
             }
         }
+        if (screen && display.enabled())
+            display.bindInstalled(inventory);
     }
     // Only a dispatched tool gets an activity label. Rejected proposals
     // still have a journal entry, but must not look like executed actions.
@@ -1540,6 +1543,7 @@ struct Turn {
             auto decl = cJSON_GetObjectItemCaseSensitive(view.get(), "tools");
             auto msgs = cJSON_GetObjectItemCaseSensitive(view.get(), "messages");
             const bool chatOnly = info;
+            const auto environment = board_env::current();
             const bool pureWindow =
                 !policy.requiresRead() && !goalState.terminal() && !goalState.has("system") &&
                 !goalState.has("workspace") && !goalState.has("context") && display.enabled() &&
@@ -1613,7 +1617,8 @@ struct Turn {
                         cJSON_GetObjectItemCaseSensitive(props, "app"), "enum");
                     for (int k = cJSON_GetArraySize(ids) - 1; k >= 0; --k) {
                         const string id = cJSON_GetArrayItem(ids, k)->valuestring;
-                        if (!display.permits(id, used) || !display.destination(id))
+                        if (!display.permits(id, used) || !display.destination(id) ||
+                            !display.stillInstalled(id, environment))
                             cJSON_DeleteItemFromArray(ids, k);
                     }
                     if (!cJSON_GetArraySize(ids)) {
@@ -1628,7 +1633,8 @@ struct Turn {
                             : "打开一个当前可达的应用并读取页面。";
                     for (auto item = ids->child; item; item = item->next) {
                         string id = item->valuestring;
-                        available += id + "=" + display.names.at(id) + " ";
+                        const auto trusted = board_env::packageName(id);
+                        available += id + (trusted.empty() ? "" : "=" + trusted) + " ";
                     }
                     cJSON_ReplaceItemInObjectCaseSensitive(fn, "description",
                                                            cJSON_CreateString(available.c_str()));
@@ -1887,8 +1893,14 @@ struct Turn {
             const auto begin = Clock::now();
             // Project last, even for standalone summaries and blank-response
             // repair. Never attach the directory to persisted loop messages.
-            const auto facts =
-                board_env::current().facts(chatOnly || discovery.choosing, display.names);
+            const bool fullInventory = chatOnly || discovery.choosing;
+            const auto facts = environment.facts(fullInventory, display.names,
+                                                 display.awaitingReceipt || display.refreshRequired ||
+                                                         display.userTookOver
+                                                     ? string{}
+                                                     : display.app,
+                                                 display.rev);
+            environment.project(msgs, fullInventory, display.names);
             auto completion = [&](int remaining) {
                 auto role = str(sys, "content");
                 auto projected = role + facts + "\n规格与用途仅供解释，操作结果须以本轮实际回执为准。";

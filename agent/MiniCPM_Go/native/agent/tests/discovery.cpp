@@ -2,8 +2,146 @@
 #include <cassert>
 #include <filesystem>
 using namespace native_agent;
+static void liveBinding() {
+    auto inventory = board_env::Snapshot{};
+    auto addApp = [&](string id, string label, bool ready) {
+        inventory.available = true;
+        inventory.apps[id] = label;
+        inventory.entries[id] = {label, "", id + "-revision", false, ready};
+    };
+    auto identify = [&](string text) {
+        screen51::Display result;
+        result.identify(text, &inventory);
+        result.bindInstalled(inventory);
+        return result;
+    };
+    addApp("cloud_dial", "日晷时钟", true);
+    addApp("paper", "纸上相机", false);
+    addApp("camera", "相机", true);
+    auto target = identify("请打开日晷时钟");
+    assert(target.names.size() == 1 && target.names.count("cloud_dial") &&
+           target.intent.denied.empty());
+    target.verifyInstalled("cloud_dial", inventory);
+    {
+        auto branchApps = inventory;
+        for (string id : {"west_dial", "east_dial"}) {
+            const string label = id == "west_dial" ? "西边时钟" : "东边时钟";
+            branchApps.apps[id] = label;
+            branchApps.entries[id] = {label, "", id + "-revision", false, true};
+        }
+        const string goal = "先打开日晷时钟，如果有两个选项就打开东边时钟否则打开西边时钟";
+        screen51::Display choice;
+        choice.init(goal, true, &branchApps);
+        choice.exclusive(goal, &branchApps);
+        assert(choice.names.size() == 3);
+        assert(choice.alternatives[0] == set<string>{"east_dial"});
+        assert(choice.alternatives[1] == set<string>{"west_dial"});
+        for (string id : {"west_dial", "east_dial"})
+            assert(choice.windows.predecessors.at(id) == set<string>{"cloud_dial"});
+    }
+    assert(!identify("打开纸上相机").names.count("camera"));
+    assert(!identify("打开纸上相机").intent.denied.empty());
+    assert(!identify("打开纸上相机的参数页面").intent.denied.empty());
+    assert(identify("打开日晷时钟.txt").names.empty());
+    assert(identify("打开 /tmp/cloud_dial").names.empty());
+    auto literal = [&](const string &text) { return identify(text).names; };
+    runtime66::Scope quoted("请打开「日晷时钟」", literal);
+    assert(!quoted.ambiguous && literal(quoted.text).count("cloud_dial"));
+    runtime66::Scope sample("复述“打开日晷时钟”", literal);
+    assert(literal(sample.text).empty());
+    auto frame = obj();
+    target.save(frame.get());
+    auto before = inventory;
+    addApp("cloud_dial", "远方时钟", true);
+    auto removed = identify("打开日晷时钟");
+    assert(!removed.enabled());
+    try {
+        removed.restore(frame.get());
+        assert(false);
+    } catch (const invalid_argument &) {
+    }
+    auto renamed = identify("打开远方时钟");
+    assert(renamed.names.count("cloud_dial"));
+    bool stopped = false;
+    try {
+        renamed.restore(frame.get());
+    } catch (const invalid_argument &) {
+        stopped = true;
+    }
+    assert(stopped);
+    for (int i = 0; i < 4; ++i) {
+        auto changed = before;
+        switch (i) {
+            case 0:
+                changed = inventory;
+                break;
+            case 1:
+                changed.entries.at("cloud_dial").identity = "new-file";
+                break;
+            case 2:
+                changed.entries.at("cloud_dial").sdk = false;
+                break;
+            case 3:
+                changed.entries.erase("cloud_dial");
+                break;
+        }
+        stopped = false;
+        try {
+            target.verifyInstalled("cloud_dial", changed);
+        } catch (const invalid_argument &) {
+            stopped = true;
+        }
+        assert(stopped);
+    }
+    addApp("another_clock", "远方时钟", true);
+    assert(!identify("打开远方时钟").intent.denied.empty());
+    assert(identify("打开 cloud_dial").intent.denied.empty());
+    assert(identify("打开 cloud_dial").names.size() == 1);
+    assert(inventory.browseCandidates().empty());
+    assert(inventory.facts(false, {}, "cloud_dial", 7).find("cloud_dial") != string::npos);
+    assert(inventory.facts(false, {}, "cloud_dial", 0).find("cloud_dial") == string::npos);
+}
+// Exercise the same native API as the foreground and voice callers, with an
+// isolated store. A positive result is a handoff request, never an actual launch.
+static void serviceBinding(Store &db, const board_env::Snapshot &inventory) {
+    const auto rows = action(db, "apps", parse(R"({"op":"list"})"), false, false);
+    auto apps = cJSON_GetObjectItemCaseSensitive(rows.get(), "apps");
+    assert(cJSON_IsArray(apps));
+    for (auto row = apps->child; row; row = row->next) {
+        const auto id = str(row, "id");
+        assert(inventory.canRequest(id) && str(row, "name") == inventory.apps.at(id));
+    }
+    if (!inventory.canRequest("settings"))
+        return;
+    auto ticket = [&] {
+        auto job = action(db, "apps", parse(R"({"op":"open","app":"settings"})"), false, false);
+        return get(job, "id");
+    };
+    auto approve = [&](const string &id) {
+        auto req = parse(R"({"op":"approve","app":"settings"})");
+        add(req, "id", id);
+        return action(db, "tasks", req, true, false);
+    };
+    auto denied = [&](const string &id) {
+        try {
+            approve(id);
+            assert(false);
+        } catch (const invalid_argument &) {
+        }
+    };
+    auto id = ticket();
+    db.query("UPDATE app_review SET stamp='old' WHERE job=?", {id});
+    denied(id);
+    db.query("DELETE FROM jobs WHERE id=?", {id});
+    assert(db.query("SELECT 1 FROM app_review").empty());
+    id = ticket();
+    assert(get(approve(id), "launch") == "settings");
+    denied(id);
+    assert(db.query("SELECT 1 FROM app_review").empty());
+}
 int main() {
     assert(geteuid() != 0);
+    liveBinding();
     char root[] = "/tmp/discovery70.XXXXXX";
     assert(mkdtemp(root) && !chdir(root));
     {
@@ -13,6 +151,7 @@ int main() {
         db.query("INSERT INTO agent_resume(job,sid,cursor,context) VALUES(1,1,0,'')");
         Job j("1");
         const auto &snapshot = board_env::current();
+        serviceBinding(db, snapshot);
         for (const auto &t : board_env::targets) {
             screen51::Display exact;
             exact.identify(board_env::packageName(t.first));

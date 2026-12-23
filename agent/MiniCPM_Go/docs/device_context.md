@@ -1,5 +1,19 @@
 # MiniCPM Go 设备上下文和任务验收
 
+## 当前实现怎样发现应用
+
+MiniCPM Go 以桌面登记表 `/maixapp/apps/app.info` 和实际入口为准。启动任务、恢复任务、生成模型请求、打开应用前都会重新读取。服务的 `apps` 列表和前台确认也使用相同的读取器。首次提问就能取得当前目录，空闲时不扫描，没有常驻监听线程。
+
+- [注册表读取器](../native/agent/context/app_registry.hpp) 按桌面的规则选择 `name[zh]`、`name[zh-cn]`、`name` 和 ID。入口须为本目录的普通文件，遵循登记的 `exec`。应用自己的符号链接不会被跟随。系统 SDK 的版本切换只接受受保护目录下由 root 管理的同级链接。
+- [内置别名](../native/agent/context/app_profiles.hpp) 兼容包名与页名不同的应用。[板型资料](../native/agent/context/board_catalog.hpp) 提供这个型号的硬件规格和已核对的应用用途。它们不决定安装数量。会话中会重新检查可见的驱动节点。当前窗口来自本次任务的窗口回执，不读取其他应用的屏幕。
+- [环境投影](../native/agent/context/environment.hpp) 将新增或改名应用的 ID、经过筛选的公开名称以及新应用的简短简介作为不可信数据放在临时模型请求中。补充条目总预算为 4 KiB，优先展开用户明确点名的应用。不会附加安装路径、作者、图标、密钥和执行命令。发到 MAP 的环境信息不写回对话历史。设备登记表无法读取时不沿用旧清单。
+- [窗口绑定](../native/agent/tools/screen.hpp) 对同名目标要求使用唯一 ID。解析前置操作和条件分支时共用同一份清单。开窗前复核入口文件、SDK 库和当前名称。窗口断点和应用确认记录绑定原目标，安装变更会使相应的旧授权失效。受控窗口候选要求支持的协议 ID 和未禁用的 SDK 库。最终能否启动由 PineaDesk 校验应用身份和窗口授权。仅登记的应用可被介绍，不能凭程序自报的能力自动操作。对于符合条件的自装应用，也可在「AI 操作」中单独审阅目标和上传范围。
+- 参考 dsh-Go 的 `phone/SystemActions.kt` 中的 `apps()` 以及 `phone_operator_bridge.dart` 和 `phone_operator_prelaunch.dart`。Android 从 Launcher 查询可启动项并短时缓存。板端在实际请求边界读取，交接前再查一次，避免安装变更后继续使用旧目标。
+
+### 离线复测
+
+在本模块按 [ARM64 测试环境](../tools/offline/README.md) 配置工具链，设置 `APPS70=1` 后编译和运行 `environment discovery window_handoff`。模拟目录含 SDK 版本链接，覆盖安装变更、异常入口、同名歧义、确认失效、断点恢复和窗口交接。独立的 `environment --live` 仅输出汇总，`environment --timing` 测量 40 次完整读取与模型上下文拼接，不发送请求。
+
 ## 两个版本的边界
 
 - 70 已在松果 CAM 上运行。更新范围是按任务启动的原生 go-agent，安装时用旧二进制备份、哈希和空闲检查保护，未更新桌面、数据库结构或开机配置。发布前后由实际恢复代码校验等待回答的断点，并逐项比对任务与历史步骤摘要。没有替用户回复或取消任务。
@@ -13,7 +27,7 @@
 
 - [dsh-Go 应用预选](../../../../reference/dsh-Go/app/lib/phone/operator/phone_operator_prelaunch.dart) 使用完整的应用清单，再判定用户是否授权启动。[操作循环](../../../../reference/dsh-Go/app/lib/phone/operator/phone_operator_loop.dart) 区分执行回执和未确认的操作。这里抽出 [应用与硬件资料](../native/agent/context/board_catalog.hpp)、[环境读取](../native/agent/context/environment.hpp)、[功能描述选择](../native/agent/context/discovery.hpp) 和 [目标识别](../native/agent/planning/operands.hpp)。
 - [DeepSeek Harness 环境装配](../../../../reference/deepseek-harness/packages/context/working-directory-context/src/index.ts) 在其他监听器之后校验必要上下文。[Codex 上下文管理](https://github.com/openai/codex/blob/main/codex-rs/core/src/context_manager/history.rs) 也将模型输入和留存记录分开处理。这里在 [规划](../native/agent/planning/objective.hpp)、[直接对话](../native/agent/models/model.hpp)、[任务循环](../native/agent/runtime/session.hpp) 的临时请求中加入本机信息。70b 将最后一次投影放在角色替换之后，覆盖结果核验和空回答重试。操作时只携带设备规格和目标应用，避免重复发送整份目录。
-- 每个工作进程读取一次桌面注册表和入口。52 个已知应用含 MiniCPM Go 本身，51 个外部应用有显示名、窗口名和用途。真机有 2 个应用目录无法以服务账号核实入口，标注为仅登记，启动时复核。未知条目只计数，第三方描述、任意路径及传感器内容不进入环境。产品规格按本机 1 GiB 型号编写，其他型号需匹配独立资料。70b 还可报告可见的驱动节点类型，不报告设备标识、私人内容、传感器读数或连接状态。
+- 历史版本 70 和 70b 每个工作进程读取一次桌面注册表和入口。测试机当时有 52 个已知应用，含 MiniCPM Go 本身。旧版对未知条目只计数。当前行为见本文开头。
 - 只有描述用途的明确单应用浏览请求，才由模型从当次实际可用的 10 个低风险首页中选择。首次选择后缩到一个目标。相机、相册、串流、USB 等不靠推断启动。点名访问仍受应用权限和前台协议约束。70b 记录原授权范围，恢复与当前可用目录求交集。旧任务不自动获得新增的浏览或菜单权限。
 - [工具回执](../native/agent/verification/receipts.hpp) 和 [窗口记录](../native/agent/verification/window_report.hpp) 分开记录访问次序、点击前后、实际按下的标签、出现的控件和正倒序选项。缺失回执不能靠措辞填补。70b 的 [条件判断](../native/agent/verification/list_condition.hpp) 对单一前置菜单的顺序、名称、否定和数量进行核验。只有后继版本的完整、无重复且单选状态明确的列表才能用于判断。存在复合条件、指代歧义、标签缺失或序数越界时保留未核实状态，不擅自走另一条路径。没有为应用或测试题指定下一步动作。
 
