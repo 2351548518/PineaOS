@@ -10,9 +10,9 @@ tc, libs = conf["TOOLCHAIN"], conf["LIBS"]
 DEFAULT = SDK / "build" / "host59"
 
 
-def compile_host(test=False, *, out=DEFAULT):
+def compile_host(test=False, *, studio=False, out=DEFAULT):
     out.mkdir(parents=True, exist_ok=True)
-    dest = out / ("host_tests" if test else "libpinea_host59.so")
+    dest = out / ("pinea-studio" if studio else "host_tests" if test else "libpinea_host59.so")
     args = [
         tc / "bin/rustc.exe",
         "--remap-path-prefix",
@@ -40,8 +40,9 @@ def compile_host(test=False, *, out=DEFAULT):
     ]
     for arg in ("-z", "noexecstack", "-z", "now", "-z", "relro", "-z", "defs"):
         args.extend(("-C", "link-arg=" + arg))
-    if test:
-        args.extend(("--test", "-C", "link-arg=--dynamic-linker=/lib/ld-linux-aarch64.so.1"))
+    if test or studio:
+        args.extend(("--test",) if test else ("--cfg", "studio_client", "--crate-type=bin"))
+        args.extend(("-C", "link-arg=--dynamic-linker=/lib/ld-linux-aarch64.so.1"))
         for obj in ("Scrt1.o", "crti.o", "crtn.o"):
             args.extend(("-C", "link-arg=" + str(libs / obj)))
     else:
@@ -49,17 +50,17 @@ def compile_host(test=False, *, out=DEFAULT):
     subprocess.run([*args, HERE / "lib.rs", "-o", dest], check=True)
     raw = dest.read_bytes()
     assert raw[:6] == b"\x7fELF\x02\x01" and raw[18:20] == b"\xb7\x00"
-    if not test:
+    if not test and not studio:
         assert all(
             b'ph_' + s + b'\0' in raw
-            for s in (b'abi', b'open', b'close', b'event', b'frame', b'contact', b'wait')
+            for s in (b'abi', b'open', b'load', b'close', b'event', b'frame', b'contact', b'wait')
         )
     print(dest.name, len(raw))
     return dest
 
 
 def build_host(test, *, out=DEFAULT):
-    result = [compile_host(out=out)]
+    result = [compile_host(out=out), compile_host(studio=True, out=out)]
     if test:
         result.append(compile_host(True, out=out))
     return result

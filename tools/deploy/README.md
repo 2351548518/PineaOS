@@ -26,3 +26,16 @@ python -IB -X utf8 tools/deploy/stage.py build/stage-arm64 --hardware --verify
 本选项在旧目录布局外增加 9 个文件。三组服务和套接字放入 `rootfs/etc/systemd/system/`，三个可执行文件按单元的 `ExecStart` 位置放入 `rootfs/usr/local/libexec/pinea/`。导出不创建 `.wants` 链接。Windows 文件系统无法保留 Linux 权限，后续制作 Linux 镜像时应将二进制和安装脚本设为 `0755`，单元与配置设为 `0644`。
 
 每次导出都会回读完整暂存树。`--verify` 单独运行时只读检查，请带上导出时相同的选项和本地输入。它会重新生成预期清单，拒绝缺失、额外或已修改的文件，并在 Linux 上核对文件权限。
+
+## 完整系统镜像的启动缓存
+
+复制根文件系统时可以继续排除 `__pycache__`，防止混入私有代码或旧缓存。使用 `-B` 启动的应用会读取已有字节码，但不会把缺少的缓存写回磁盘。请在镜像源文件复制完成后、卸载和计算镜像摘要之前执行以下两步。需要使用与镜像中 `/usr/local/bin/pythonX.Y` 字节一致的 CPython，在自有、可信、独占的 Linux 暂存树上运行。只导出单元与服务的 `stage.py` 目录不含完整运行库，无需执行这一步。
+
+```sh
+python3 -IB tools/deploy/runtime_cache.py ./mount --fill &&
+python3 -IB tools/deploy/runtime_cache.py ./mount
+```
+
+第一步只补齐标准库、PIL 和 websockets 缺少的缓存，不导入镜像模块。新文件中的路径以目标系统根目录为准。第二步只读检查缓存头中的解释器标识、时间戳和源码长度。镜像完整性仍由制卡流程的全量摘要及回读负责。遇到路径异常、版本不匹配、缓存过期或源文件编译失败时，中止封装，检查并重建暂存树。请勿把运行系统的根目录作为参数。
+
+在仓库根目录运行 `python -IB -X utf8 tests/regression/test_runtime_cache.py -v` 可用临时目录验证此流程。

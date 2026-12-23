@@ -133,6 +133,9 @@ def native_host():
         ):
             fn = getattr(lib, name)
             fn.argtypes, fn.restype = args, ret
+        if hasattr(lib, "ph_load"):
+            lib.ph_load.argtypes = [C.c_char_p, C.c_char_p, Z, C.POINTER(P)]
+            lib.ph_load.restype = P
         return lib
     except (AttributeError, OSError):
         return None
@@ -297,22 +300,39 @@ class Application:
         if name not in DRIVERS and name not in VISION:
             raise ValueError("Unknown application")
         self.name, self.screen = name, screen
-        self.lib = _lib(ROOT / name / "libapp.so")
-        self.host = native_host() if isinstance(self.lib, C.CDLL) else None
+        path = ROOT / name / "libapp.so"
+        self.host = native_host()
         self.window = None
         self.native_stats = (C.c_uint64 * 4)()
         self._reply = _Reply()
         self._point = (I * 4)()
         self._settings_network = None
         self._hardware = False
-        if self.host:
-            raw = P()
-            self.window = self.host.ph_open(
-                _methods(self.lib), name.encode("ascii"), len(name), C.byref(raw)
+        if self.host and hasattr(self.host, "ph_load"):
+            # One Rust owner pins the ABI, app and font callbacks until ph_close.
+            # ctypes borrows the module for settings and Agent extensions only.
+            handles = (P * 2)()
+            self.window = self.host.ph_load(
+                str(ROOT).encode(), name.encode("ascii"), len(name), handles
             )
-            self.handle = raw.value
+            if not self.window:
+                raise RuntimeError("Cannot load ABI 16 application")
+            self.handle = handles[0]
+            try:
+                self.lib = C.CDLL(str(path), handle=handles[1])
+            except BaseException:
+                self._dispose()
+                raise
         else:
-            self.handle = self.lib.pd_start(name.encode("ascii"), len(name))
+            self.lib = _lib(path)
+            if self.host and isinstance(self.lib, C.CDLL):
+                raw = P()
+                self.window = self.host.ph_open(
+                    _methods(self.lib), name.encode("ascii"), len(name), C.byref(raw)
+                )
+                self.handle = raw.value
+            else:
+                self.handle = self.lib.pd_start(name.encode("ascii"), len(name))
         if not self.handle:
             raise RuntimeError("Wrong application library")
         self._settings_idle = None

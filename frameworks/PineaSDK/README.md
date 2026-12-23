@@ -60,7 +60,7 @@ python -B frameworks/PineaSDK/tests/test_layout.py
 
 三个构建示例依次处理一个应用、两个应用和全部 Rust 项目。默认使用优化级别 3，`--release` 额外启用 ThinLTO。`--test` 生成在板端执行的测试程序。电脑上的 `test_layout.py` 验证各项目入口、库、压缩包与目录索引。
 
-每个 `build/<应用ID>.zip` 只包含本应用的 `libapp.so`、专用适配器和哈希清单，供现有 ABI 16 宿主使用。它不含系统安装器、模型、媒体或密钥。全量构建会另行生成 `frameworks/PineaSDK/build/host59/libpinea_host59.so`。单独构建宿主请执行 `python -IB frameworks/PineaSDK/native_host/build.py --test`。构建与打包都不会连接板子。MiniCPM Go 保留原有工程和构建流程。
+每个 `build/<应用ID>.zip` 只包含本应用的 `libapp.so`、专用适配器和哈希清单，供现有 ABI 16 宿主使用。它不含系统安装器、模型、媒体或密钥。全量构建会另行生成 `frameworks/PineaSDK/build/host59/libpinea_host59.so` 和同目录的 `pinea-studio`。请配套部署[新版宿主及桌面](native_host/README.md)。单独构建宿主请执行 `python -IB frameworks/PineaSDK/native_host/build.py --test`。构建与打包都不会连接板子。MiniCPM Go 保留原有工程和构建流程。
 
 ### 本地模型适配器
 

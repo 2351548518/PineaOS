@@ -160,10 +160,11 @@ def warmable(name):
     # Never spend a spare interpreter on a native window.
     if name == "minicpm_go":
         return False
+    # Only the two in-process pages lack a managed SDK client. A warm
+    # interpreter owns no device. wake() verifies the application again and
+    # the scanner asks the desktop for the UART only on actual serial use.
     return name in ALLOWED or (
-        name in SDK_PAGES
-        and name not in ("settings", "photos", "scan_qrcode", "yoloworld")
-        and sdk_ready(name)
+        name in SDK_PAGES and name not in ("settings", "photos") and sdk_ready(name)
     )
 
 
@@ -423,9 +424,60 @@ def go_native53(root):
         return False
 
 
-def start_client(app_id, fd, link):
+# These pages are self contained until the first explicit model/device action.
+# Agent observation still needs the managed controller and its revocation ticket.
+STUDIO_PAGES = frozenset(
+    (
+        "image_generation",
+        "local_chat",
+        "local_vlm",
+        "map_ocr_cam2",
+        "map_omni_cam2",
+        "map_vision_cam2",
+        "map_voxcpm_cam2",
+        "speech",
+    )
+)
+STUDIO_DIGEST = "31de9d0c121c86a72d5c021b959fdf35693d13274f418e4fb5ebc7bf3f9be72e"
+
+
+def studio_client(app_id):
+    if app_id not in STUDIO_PAGES or not sdk_ready(app_id):
+        return None
+    release = SDK_ROOT.resolve(strict=True)
+    path = release / "sdk/pinea-studio"
+    if not os.path.lexists(path):
+        return None  # Older SDK release.
+    if (
+        release.parent != SDK_ROOT.parent
+        or not _pinned(release.parent, path, STUDIO_DIGEST)
+        or path.stat().st_nlink != 1
+        or not os.access(path, os.X_OK)
+    ):
+        raise ValueError("Unverified native model client")
+    return path
+
+
+def start_client(app_id, fd, link, *, native=False):
     if app_id and not verified(app_id):
         raise ValueError("Application version changed")
+    path = studio_client(app_id) if native else None
+    if path:
+        try:
+            from maix import sys as board
+
+            small = int(board.memory_info()["hw_total"]) < (4 << 30)
+        except (ImportError, AttributeError, KeyError, ValueError, TypeError, OSError):
+            small = True
+        return subprocess.Popen(
+            [str(path), app_id, str(fd), str(link), str(int(small))],
+            cwd=str(APPS / app_id),
+            pass_fds=(fd, link),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+        )
     if app_id == "minicpm_go":
         path = APPS / app_id / "go-ui53"
         return subprocess.Popen(
@@ -469,7 +521,8 @@ def start_client(app_id, fd, link):
 
 
 class Session:
-    def __init__(self, app_id):
+    def __init__(self, app_id, *, native=False):
+        self.native = native
         self.app_id = app_id
         self.quick_settings = False
         self.back_supported = False
@@ -513,7 +566,7 @@ class Session:
             self.buffer = mmap.mmap(fd, CAPACITY, access=mmap.ACCESS_READ)
             self.sock, peer = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
             with peer:
-                self.proc = start_client(self.app_id, fd, peer.fileno())
+                self.proc = start_client(self.app_id, fd, peer.fileno(), native=self.native)
             self.sock.settimeout(1)
             return self
         except BaseException:
@@ -906,7 +959,7 @@ class Standby:
             self.close()
             self.after = now + 30
 
-    def take(self, name):
+    def take(self, name, *, managed=False):
         self.after = time.monotonic() + 0.6
         if self.paused and name == "minicpm_go":
             saved, self.paused = self.paused, None
@@ -920,6 +973,10 @@ class Standby:
             keep = self.chat_transition() and name in SDK_PAGES
             if (name not in ALLOWED and not keep) or self.memory() < (72 if keep else 193):
                 self.release_paused()
+        if not managed and name in STUDIO_PAGES:
+            # Keep an existing warm client off the opening path. Defer its
+            # teardown until after the first frame to avoid launch contention.
+            return Session(name, native=True)
         if self.spare and warmable(name):
             spare, self.spare = self.spare, None
             try:

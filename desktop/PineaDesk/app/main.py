@@ -1840,7 +1840,7 @@ class Host:
                         pass
             # A ready client may finish the transition early. Never queue stale loading frames.
             if not gate.enabled and not client.stopping:
-                limit = start + (0.050 if client.resumed else 0.115)
+                limit = start + (0.050 if fast_open else 0.115)
                 while time.monotonic() < limit:
                     tick()
                     pause = min(due, limit) - time.monotonic()
@@ -1959,7 +1959,12 @@ class Host:
             return alive
 
         try:
-            with self.standby.take(item["id"]) as client:
+            session = (
+                self.standby.take(item["id"], managed=True)
+                if getattr(self.flow, "interactive51", False)
+                else self.standby.take(item["id"])
+            )
+            with session as client:
                 self.current = client
                 if item["id"] == "scan_qrcode":
                     client.request_uart = self.release_scanner_uart
@@ -1970,7 +1975,10 @@ class Host:
                     client.flow = self.flow
                 client.activity_page = self.activity_page
                 loading = self.card(item)
-                duration = 0.085 if client.resumed else 0.142
+                # A ready local renderer needs only the short resume transition.
+                # Device-dependent pages keep the usual loading animation.
+                fast_open = client.resumed or getattr(client, "native", False) is True
+                duration = 0.085 if fast_open else 0.142
                 fast = (
                     None
                     if entered
@@ -2111,7 +2119,11 @@ class Host:
                                 gate.controls.prime()
                                 self.prime_at = time.monotonic() + 0.04
                         if self.standby.spare and time.monotonic() >= self.standby.after:
-                            self.standby.maintain(False)
+                            if getattr(client, "native", False) is True:
+                                spare, self.standby.spare = self.standby.spare, None
+                                spare.close()
+                            else:
+                                self.standby.maintain(False)
                     if gate.intercept and self.overlay and self.overlay.busy:
                         timeout = 0.012
                     if gate.edge_active and not client.stopping:

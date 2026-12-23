@@ -243,7 +243,9 @@ def check_apps(names, release=False):
     """Keep original Rust source paths. Changing those affects panic strings."""
     targets = [project_path(name) / "build/tests" for name in FRAMEWORKS]
     if set(names) == set(APPS):
-        targets.extend([HOST_DIR / "libpinea_host59.so", HOST_DIR / "host_tests"])
+        targets.extend(
+            [HOST_DIR / "libpinea_host59.so", HOST_DIR / "pinea-studio", HOST_DIR / "host_tests"]
+        )
     for name in names:
         targets.extend(
             project_path(name) / "build" / file for file in ("libapp.so", "tests", name + ".zip")

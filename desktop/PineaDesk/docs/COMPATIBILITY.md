@@ -44,18 +44,18 @@
 | `yolo11_seg` | Python 托管 | 已核验接口，实际功能依赖设备、模型和可用内存。 |
 | `yolo_obb` | Python 托管 | 已核验接口，实际功能依赖设备、模型和可用内存。 |
 | `yoloworld` | Python 托管 | 已核验接口，实际功能依赖设备、模型和可用内存。 |
-| `image_generation` | 硬件受限 | 本机 1 GiB，原程序要求 4 GiB。Go 只提供提示词编写，不能生成图片。 |
-| `local_chat` | 硬件受限 | 本机 1 GiB，原程序要求 4 GiB。可选用 Go 的云端能力。 |
-| `local_vlm` | 硬件受限 | 本机 1 GiB，原程序要求 4 GiB。可选用 Go 的云端能力。 |
+| `image_generation` | Rust 模型窗口 | 桌面使用原生客户端，Agent 使用托管入口。模型大小仍受可用内存限制。 |
+| `local_chat` | Rust 模型窗口 | 桌面使用原生客户端，Agent 使用托管入口。模型大小仍受可用内存限制。 |
+| `local_vlm` | Rust 模型窗口 | 桌面使用原生客户端，Agent 使用托管入口。模型大小仍受可用内存限制。 |
 | `maixhub` | Python 托管 | 额外校验入口模块，不允许桌面伙伴读屏。 |
-| `map_ocr_cam2` | Python 托管 | 核验官方入口与共享 UI，登录流程不变。 |
-| `map_omni_cam2` | 兼容启动 | O5 使用独立进程组和实时音视频管线。 |
-| `map_vision_cam2` | Python 托管 | 核验官方入口与共享 UI，登录流程不变。 |
-| `map_voxcpm_cam2` | Python 托管 | 核验官方入口与共享 UI，登录流程不变。 |
+| `map_ocr_cam2` | Rust 模型窗口 | 桌面使用原生客户端，Agent 使用托管入口。设备和推理按需启动，保留原有授权。 |
+| `map_omni_cam2` | Rust 模型窗口 | 桌面使用原生客户端，Agent 使用托管入口。设备和推理按需启动，保留原有授权。 |
+| `map_vision_cam2` | Rust 模型窗口 | 桌面使用原生客户端，Agent 使用托管入口。设备和推理按需启动，保留原有授权。 |
+| `map_voxcpm_cam2` | Rust 模型窗口 | 桌面使用原生客户端，Agent 使用托管入口。设备和推理按需启动，保留原有授权。 |
 | `modelbest_update` | 兼容启动 | 系统更新涉及替换文件及重启，保留厂商流程。 |
 | `picoclaw` | 兼容启动 | 直接控制背光，且当前入口权限不符合托管要求。 |
 | `scan_qrcode` | 托管扫码 | 本地扫码保留桌面串口监听。仅在申请串口输出时让出监听，原厂兼容入口在启动前申请。多次实际使用串口可能需要更新绘制进程。 |
-| `speech` | 硬件受限 | 本机 1 GiB，原程序要求 4 GiB。可选用 Go 的云端能力。 |
+| `speech` | Rust 模型窗口 | 桌面使用原生客户端，Agent 使用托管入口。设备和推理按需启动，保留原有授权。 |
 | `thermal160_camera` | Python 托管 | 限定本机签名、root 组和设备翻转参数，需 UART2。 |
 | `usb_hand_ctrl` | Python 托管 | 使用摄像头和 USB 输入。 |
 | `usb_pose_mario` | Python 托管 | 可能向连接电脑发送键盘事件。 |

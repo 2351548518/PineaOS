@@ -4,6 +4,13 @@
 //! Each handle is exclusive. The SDK's control tree may borrow the raw app
 //! handle between calls. No frame, reply or callback may outlive the page.
 mod input;
+mod loader;
+#[cfg(studio_client)]
+mod studio;
+#[cfg(studio_client)]
+fn main() -> std::io::Result<()> {
+    studio::run()
+}
 mod renderer;
 mod font;
 #[path = "../../../desktop/PineaDesk/native/shell_gestures.rs"]
@@ -52,6 +59,7 @@ pub struct Window {
     camera: bool,
     photos: bool,
     imu: bool,
+    library: Option<loader::Module>,
 }
 impl Drop for Window {
     fn drop(&mut self) {
@@ -93,6 +101,7 @@ pub unsafe extern "C" fn ph_open(
         camera: s == "camera",
         photos: s == "photos",
         imu: s == "imu_ahrs",
+        library: None,
         drag: matches!(s, "mouse" | "self_learn_tracker"),
     }))
 }

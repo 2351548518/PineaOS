@@ -6,6 +6,7 @@ import os, shutil, tempfile
 BASE = Path(__file__).resolve().parents[2]
 SDK_MODULES = (
     "pinea_runtime.py",
+    "studio_bridge.py",
     "pinea_tools.py",
     "pinea_vision.py",
     "pinea_hal.py",
@@ -103,11 +104,17 @@ def sdk_sources(folder, *, staged=False):
         or raw[16:20] != b"\x03\x00\xb7\x00"
         or not all(
             b"ph_" + s + b"\0" in raw
-            for s in (b"abi", b"open", b"close", b"contact", b"event", b"frame", b"wait")
+            for s in (b"abi", b"open", b"load", b"close", b"contact", b"event", b"frame", b"wait")
         )
     ):
         raise ValueError("Expected the ARM64 page host")
-    files.append(host)
+    studio = host.with_name("pinea-studio")
+    if studio.is_symlink() or not studio.is_file():
+        raise ValueError("Missing native model client")
+    header = studio.read_bytes()[:20]
+    if header[:6] != b"\x7fELF\x02\x01" or header[18:] != b"\xb7\x00":
+        raise ValueError("Expected an ARM64 model client")
+    files.extend((studio, host))
     return files
 
 
@@ -183,6 +190,8 @@ def assemble():
             if file.suffix == ".py":
                 compile(file.read_bytes(), str(file), "exec")
             shutil.copyfile(file, target / file.name)
+            if file.name == "pinea-studio":
+                (target / file.name).chmod(0o755)
     check_model_drivers(BASE / "local_chat/app", folder / "local_chat")
     link = BASE / ".pending"
     link.symlink_to(folder.name)
