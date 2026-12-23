@@ -84,6 +84,15 @@ class Adapter:
     def _finish(self, kill=False):
         p, self.proc = self.proc, None
         if p is not None:
+            if kill and self.sock is not None and self.job in ("o5", "video", "casual"):
+                # EOF lets the worker cancel its tasks and release the camera's
+                # IVPS group before exit. Stay within the host's 1.5 s grace.
+                try:
+                    self.sock.shutdown(socket.SHUT_WR)
+                    p.wait(timeout=1.1)
+                    kill = False
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
             if kill:
                 # The worker has a private process group, including any ALSA child.
                 try:

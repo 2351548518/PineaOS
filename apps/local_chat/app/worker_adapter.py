@@ -509,6 +509,11 @@ async def realtime(mode, task_socket):
                     pcm = f.readframes(80000)
                 say("正在转写录音")
             else:
+                # The user can leave while DNS, TLS or session.init is pending.
+                # Do not open media after the controller has already gone away.
+                with suppress(BlockingIOError):
+                    if not task_socket.recv(1, socket.MSG_PEEK):
+                        return None
                 if camera:
                     offline()
                 await media.open(camera)
@@ -644,6 +649,24 @@ async def realtime(mode, task_socket):
                 await ws.send('{"type":"session.close"}')
 
 
+async def _video_session(channel):
+    import asyncio
+    from contextlib import suppress
+
+    # The kernel sends SIGTERM if the bridge dies. Let the command reader
+    # observe EOF and run the same media cleanup as an ordinary hangup.
+    def hangup():
+        with suppress(OSError):
+            channel.shutdown(socket.SHUT_RD)
+
+    loop = asyncio.get_running_loop()
+    loop.add_signal_handler(signal.SIGTERM, hangup)
+    try:
+        return await realtime("video", channel)
+    finally:
+        loop.remove_signal_handler(signal.SIGTERM)
+
+
 def run(job, prompt, data, out):
     if job in ("digits", "dictate", "kws", "voice", "sense"):
         with npu.compute("microphone"):
@@ -703,7 +726,7 @@ def _run(job, prompt, data, out):
         import asyncio
 
         wire.setblocking(False)
-        text = asyncio.run(realtime(job, wire))
+        text = asyncio.run(_video_session(wire) if job == "video" else realtime(job, wire))
         if job == "heard":
             return "dictated", text
         if job != "transcribe":
