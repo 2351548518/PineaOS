@@ -83,6 +83,7 @@ inline string save(Turn &t, const goagent::Call &c, const cJSON *messages, const
         add(frame, "objective64", objective);
     t.recall.save(frame.get());
     t.evidence.save(frame);
+    t.repair.save(frame);
     t.display.save(frame.get());
     add(frame, "pending", t.terminal.pending ? "1" : "0");
     add(frame, "ran", t.runOK ? "1" : "0");

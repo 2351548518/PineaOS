@@ -21,6 +21,9 @@ PATHS = {
 
 
 class AgentModules(unittest.TestCase):
+    def test_paired_outcomes(self):
+        runpy.run_path(str(ROOT / "tests/paired_outcomes.py"))["self_test"]()
+
     def test_frontend_pins_ignore_whitespace_but_require_literal_assignments(self):
         read = LAYOUT["frontend_pins"]
         digest = "a" * 64

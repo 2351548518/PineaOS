@@ -5,6 +5,18 @@
 using namespace native_agent;
 int main() {
     assert(geteuid() != 0);
+    auto fn = parse(R"({"parameters":{"properties":{"label":{"type":"string"}}}})");
+    const auto ambiguous = R"({"buttons":["A","A"],"controls":[["A",20,100,1],["A",40,100,1]]})";
+    assert(!nav53::constrain(fn.get(), ambiguous));
+    for (auto label : {"A", "#1", "@20,100"}) {
+        bool denied = false;
+        try {
+            nav53::resolve(ambiguous, label);
+        } catch (const invalid_argument &) {
+            denied = true;
+        }
+        assert(denied);
+    }
     char scratch[] = "/tmp/proof66.XXXXXX";
     assert(mkdtemp(scratch) && !chdir(scratch));
     {
@@ -13,6 +25,59 @@ int main() {
             "INSERT INTO jobs(id,sid,kind,text,model,state,due,period,ts,verify) VALUES (1,1,'chat','agent-goal qa','','running',0,0,1,4)");
         db.query("INSERT INTO agent_resume(job,sid,cursor,context) VALUES(1,1,0,'')");
         Job j("1");
+        for (const string &verb : {"用 python3 编写并运行 calc.py", "生成并执行 test.sh"}) {
+            for (const string &style : {"不要解释", "请不要附加说明", "请勿输出步骤"}) {
+                j.input = "agent-goal " + verb + "，" + style + "。只回复输出。";
+                session::Turn format(j);
+                assert(format.requestedRun && format.sandboxRun && format.scratchOnly);
+                assert(!format.answerOnly && !format.missing().empty());
+                for (const string &deny : {"不要运行", "请勿执行", "不要解释也不要执行", "不要执行命令",
+                                           "如果有权限", "等我同意", "只解释", "假设", "引用"}) {
+                    auto raw = verb + "，" + style + "，" + deny;
+                    assert(!runtime66::formatLimitedRun(raw, program53::scriptName(raw)));
+                }
+            }
+        }
+        {
+            const string request = "请听 query.pcm 中的内容，结合 lake.jpg 的内容回答。";
+            j.input = "agent-goal " + request;
+            assert(!session::Turn(j).suppliedObservations());
+            assert(!session::Turn(j).attachmentGap().empty());
+            for (const auto name : {"query.pcm", "lake.jpg", "red7.jpg"}) {
+                int fd = openat(j.fd, name, O_CREAT | O_EXCL | O_WRONLY, 0600);
+                assert(fd >= 0 && write(fd, "local", 5) == 5 && !close(fd));
+            }
+            // Demo names must never substitute public assets for session data.
+            assert(media::read_asset(j, "red7.jpg", ".jpg", 12) == "local");
+            session::Turn attached(j);
+            assert(attached.suppliedObservations());
+            for (const string &verb : {"分别读取", "对照后提取", "分析", "听取", "转写", "获取"}) {
+                j.input = "agent-goal " + verb +
+                          " query.pcm 里的信息，解析 lake.jpg 中的图案。再核对 lake.jpg。";
+                session::Turn paired(j);
+                assert(paired.image == "lake.jpg" && paired.audio == "query.pcm");
+                assert(paired.waitMedia() && paired.attachmentGap().empty());
+                assert(!paired.ready());
+            }
+            j.input = "agent-goal 看图 red7.jpg 并查看图片 lake.jpg。";
+            assert(!session::Turn(j).attachmentGap().empty());
+            j.input = "agent-goal 看图 lake.jpg，另一个附件 query.pcm 用途待定。";
+            assert(!session::Turn(j).attachmentGap().empty());
+            attached.evidence.duplex = "transcribed";
+            assert(attached.suppliedObservations());
+            attached.evidence.visual = "observed";
+            assert(!attached.suppliedObservations());
+            for (const string &prefix : {"先问我是否继续。", "如果有权限，", "请不要上传，",
+                                         "还要看图 red7.jpg，", "仅在本地处理，"}) {
+                j.input = "agent-goal " + prefix + request;
+                assert(!session::Turn(j).suppliedObservations());
+            }
+            assert(!unlinkat(j.fd, "lake.jpg", 0) && !symlinkat("red7.jpg", j.fd, "lake.jpg"));
+            j.input = "agent-goal " + request;
+            assert(!session::Turn(j).suppliedObservations());
+            for (const auto name : {"query.pcm", "lake.jpg", "red7.jpg"})
+                assert(!unlinkat(j.fd, name, 0));
+        }
         for (const string &s : {"请复述“打开相机”", "仅解释「执行脚本 calc.sh」", "不要打开任何应用。",
                                 "不要实际操作，打开设置会怎样？", "“打开相册”", "请打开「设置"}) {
             j.input = "agent-goal " + s;

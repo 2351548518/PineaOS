@@ -108,6 +108,34 @@ struct ClockedPeer {
 
 int main() {
     try {
+        for (auto first : {CURLE_OPERATION_TIMEDOUT, CURLE_SSL_CONNECT_ERROR, CURLE_COULDNT_CONNECT,
+                           CURLE_COULDNT_RESOLVE_HOST, CURLE_OK, CURLE_PEER_FAILED_VERIFICATION,
+                           CURLE_SSL_CACERT_BADFILE, CURLE_RECV_ERROR}) {
+            const bool transient = first == CURLE_OPERATION_TIMEDOUT ||
+                                   first == CURLE_SSL_CONNECT_ERROR || first == CURLE_COULDNT_CONNECT ||
+                                   first == CURLE_COULDNT_RESOLVE_HOST;
+            for (long remaining : {0L, 1499L, 4000L}) {
+                int dials = 0;
+                auto result = o::connectOnly(
+                    [&](long ms) {
+                        require(ms == (dials ? remaining : 4500L), "time budget");
+                        return ++dials == 1 ? first : CURLE_OK;
+                    },
+                    [&] { return dials ? remaining : 8500L; });
+                bool recovered = transient && remaining >= 1500;
+                require(dials == (recovered ? 2 : 1) && result == (recovered ? CURLE_OK : first),
+                        "pre-upgrade retry policy");
+            }
+        }
+        int attempts = 0;
+        require(o::connectOnly(
+                    [&](long) {
+                        ++attempts;
+                        return CURLE_COULDNT_CONNECT;
+                    },
+                    [] { return 8000L; }) == CURLE_COULDNT_CONNECT &&
+                    attempts == 2,
+                "bounded connect attempts");
         check_wire();
         o::validate("test-test", "00", "\xff\xd8\xff\xd9", "test");
         rejects([] { o::validate("test-test\r\nxx", "00", "", "test"); });

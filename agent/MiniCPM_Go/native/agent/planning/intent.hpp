@@ -2,6 +2,7 @@
 #include "../tools/navigation.hpp"
 #include "../verification/evidence.hpp"
 #include "../tools/program_tools.hpp"
+#include "../verification/delivery.hpp"
 #include <charconv>
 namespace native_agent {
 namespace runtime66 {
@@ -247,6 +248,47 @@ inline string instructionShape(const string &text) {
         return shape;
     }
     return text;
+}
+// Separate a standalone constraint on the *answer* from a prohibition on
+// effects. This may only narrow a positive program request to the temporary
+// sandbox. Keep the original text for permission checks and model context.
+inline bool formatLimitedRun(const string &text, const string &script) {
+    if (script.empty() || !program53::needsCode(text, script) ||
+        contains(text, {"假设",     "如果",     "否则",     "若",     "条件",   "除非", "先问", "确认",
+                        "请问",     "等我",     "吗",       "能否",   "是否",   "可以", "？",   "?",
+                        "假如",     "案例",     "示范",     "翻译",   "转述",   "引用", "复述", "教程",
+                        "讨论",     "说明如何", "解释一下", "文件夹", "工作区", "保存", "导出", "持久",
+                        "系统状态", "日志",     "附件",     "上传",   "触发",   "插件", "技能", "记忆",
+                        ".pcm",     ".jpg",     "\n",       "`",      "“",      "「",   "\""}))
+        return false;
+    const auto clauses = runtime64::delivery::splitClauses(text);
+    bool style = false, run = false;
+    for (size_t start = 0; start < clauses.size();) {
+        auto end = clauses.find('\n', start);
+        auto part = trim(clauses.substr(start, end - start));
+        if (part.compare(0, 3, "请") == 0)
+            part = trim(part.substr(3));
+        bool format = false;
+        for (const string prefix : {"不要", "无需", "不用", "勿", "不必", "别"})
+            if (!part.compare(0, prefix.size(), prefix))
+                for (const string noun : {"解释", "说明", "附加说明", "解释过程", "输出解释",
+                                          "展开说明", "输出步骤", "列出步骤"})
+                    if (part.substr(prefix.size()) == noun)
+                        format = true;
+        if (format)
+            style = true;
+        else {
+            if (nav53::informationOnly(part) ||
+                contains(part, {"不", "勿", "别", "无须", "无需", "未", "禁止", "仅供", "暂缓", "取消",
+                                "拒绝", "解释", "指出", "示例", "举例", "例如", "如何", "能不能"}))
+                return false;
+            run |= contains(part, {"运行", "执行"}) && part.find(script) != string::npos;
+        }
+        if (end == string::npos)
+            break;
+        start = end + 1;
+    }
+    return style && run;
 }
 inline bool claimsRun(const string &text) {
     return contains(text, {"已执行",     "成功执行", "执行成功", "已运行",     "成功运行",

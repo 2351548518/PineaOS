@@ -373,10 +373,13 @@ inline Receipt receipt(const Call &c, const string &raw, bool restored = false) 
     } else if (c.name == "bash") {
         auto *rc = field(p, "exit_code");
         if (!cJSON_IsNumber(rc) || rc->valuedouble != rc->valueint || pending(state) ||
-            (field(p, "timed_out") && !cJSON_IsBool(field(p, "timed_out"))))
+            (field(p, "timed_out") && !cJSON_IsBool(field(p, "timed_out"))) ||
+            (field(p, "truncated") && !cJSON_IsBool(field(p, "truncated"))))
             state = "unknown";
         else if (rc->valueint != 0 || cJSON_IsTrue(field(p, "timed_out")))
             state = "nonzero";
+        else if (cJSON_IsTrue(field(p, "truncated")))
+            state = "failed"; // Exit status is known, the required observation is incomplete.
         else if (state.empty())
             state = "done";
     } else if (state.empty() && !field(p, "state")) {
@@ -392,6 +395,8 @@ inline Receipt receipt(const Call &c, const string &raw, bool restored = false) 
         return {"unknown", R"({"state":"unknown","error":"无有效回执，未自动重试"})", ""};
     auto output = encode(p);
     if (output.size() > max_feedback) {
+        if (c.name == "bash" && state == "done")
+            state = "failed";
         auto brief = object();
         put(brief.get(), "truncated", hold(cJSON_CreateBool(1)));
         put(brief.get(), "state", state);

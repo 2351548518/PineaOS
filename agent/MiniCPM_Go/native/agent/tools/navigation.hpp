@@ -251,6 +251,9 @@ inline string resolve(const string &view, const string &input) {
         }
     }
     check(match, "目标不在当前可操作控件中，请依据新页面选择");
+    check(count_if(targets.begin(), targets.end(),
+                   [&](const Target &t) { return t.label == match->label; }) == 1,
+          "同名控件无法唯一定位，未执行");
     return match->label;
 }
 inline bool constrain(cJSON *fn, const string &view) {
@@ -260,8 +263,15 @@ inline bool constrain(cJSON *fn, const string &view) {
     auto props = cJSON_GetObjectItemCaseSensitive(params, "properties");
     auto label = cJSON_GetObjectItemCaseSensitive(props, "label");
     auto choices = cJSON_AddArrayToObject(label, "enum");
-    for (auto &t : nodes(view))
-        if (t.enabled)
+    // The device ultimately acts on a label. Even a unique coordinate
+    // cannot disambiguate two controls once reduced to that wire format.
+    const auto targets = nodes(view);
+    map<string, size_t> copies;
+    for (const auto &t : targets)
+        ++copies[t.label];
+    for (const auto &t : targets)
+        if (t.enabled && !t.label.empty() && copies[t.label] == 1 && t.label.front() != '#' &&
+            t.label.front() != '@')
             cJSON_AddItemToArray(choices, cJSON_CreateString(t.label.c_str()));
     return cJSON_GetArraySize(choices) > 0;
 }

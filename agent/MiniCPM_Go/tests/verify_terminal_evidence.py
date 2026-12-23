@@ -1,6 +1,7 @@
 """Check the archived synthetic board receipts offline. Never execute generated code."""
 
 from pathlib import Path
+import argparse
 import hashlib
 import json
 import re
@@ -84,4 +85,9 @@ def verify():
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Assertions required")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, default=root, help="Local synthetic QA archive")
+    root = parser.parse_args().archive.resolve()
+    if not root.is_dir():
+        parser.error("Missing local QA archive. Pass its directory with --archive.")
     verify()

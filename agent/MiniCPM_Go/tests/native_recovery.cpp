@@ -21,7 +21,7 @@ struct Turn {
     } display;
     struct Evidence {
         void save(Json &) {}
-    } evidence;
+    } evidence, repair;
     struct Terminal {
         bool pending = false;
         Json files = obj();

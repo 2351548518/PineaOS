@@ -16,7 +16,11 @@ inline string commandOutput(const cJSON *messages, bool acrossWindows = false,
     string pendingCommand;
     if (!cJSON_IsArray(messages))
         return {};
-    for (auto row = messages->child; row; row = row->next) {
+    auto first = messages->child;
+    for (auto row = first; row; row = row->next)
+        if (str(row, "role") == "user")
+            first = row;
+    for (auto row = first; row; row = row->next) {
         const auto role = str(row, "role");
         if (!pending.empty()) {
             if (role != "tool" || str(row, "tool_call_id") != pending)
@@ -41,8 +45,12 @@ inline string commandOutput(const cJSON *messages, bool acrossWindows = false,
         if (!call)
             continue;
         auto name = str(cJSON_GetObjectItemCaseSensitive(call, "function"), "name");
-        if (acrossWindows && (name == "open_app" || name == "read_screen" || name == "return_home" ||
-                              name == "screen_back" || name == "tap_control" || name == "see_screen")) {
+        // Read-only observations cannot modify the scratch directory. Keep
+        // the proven result available to later predicates, never text from
+        // the intervening model, user, or a failed/mismatched observation.
+        const bool observation =
+            name == "go_info" || name == "go_log" || name == "go_vision" || name == "go_duplex";
+        if (observation || (acrossWindows && (report68::windowTool(name) || name == "see_screen"))) {
             auto reply = row->next;
             if (!reply || str(reply, "role") != "tool" || str(call, "id").empty() ||
                 str(reply, "tool_call_id") != str(call, "id"))
@@ -55,6 +63,9 @@ inline string commandOutput(const cJSON *messages, bool acrossWindows = false,
                 cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(receipt.get(), "dispatched")))
                 continue;
             if (str(receipt.get(), "state") != "done" ||
+                cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(receipt.get(), "ok")) ||
+                cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(receipt.get(), "dispatched")) ||
+                cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(receipt.get(), "truncated")) ||
                 cJSON_GetObjectItemCaseSensitive(receipt.get(), "error"))
                 return {};
             continue;
@@ -62,6 +73,8 @@ inline string commandOutput(const cJSON *messages, bool acrossWindows = false,
         result.clear();
         if (name == "bash") {
             pending = str(call, "id");
+            if (pending.empty())
+                return {};
             if (command) {
                 auto raw = str(cJSON_GetObjectItemCaseSensitive(call, "function"), "arguments");
                 if (raw.empty())
@@ -159,11 +172,25 @@ inline string recap(const cJSON *messages, string &target, report68::Journal *pr
                 }
             } else if (!withheld) {
                 // A missing observation cannot anchor the next press.
+                timeline.exact = false;
                 timeline.closed = true;
                 add(item, "evidence", "本步没有可核验的窗口回执");
             }
         } else if (!valid) {
             add(item, "evidence", "本步无可核验的结果");
+        } else if (tool == "go_vision" || tool == "go_duplex") {
+            // A text observation belongs to its model even if the text is
+            // formatted like JSON. Never reinterpret it as a window/command.
+            const auto text = str(r.get(), "text");
+            if (trim(text).empty() || text.size() > 2400)
+                add(item, "evidence", "缺少完整的附件观察");
+            else {
+                add(item, "receipt", text);
+                add(item, "source",
+                    tool == "go_vision"                       ? "image"
+                    : str(r.get(), "source") == "audio+image" ? "audio+image"
+                                                              : "audio");
+            }
         } else {
             auto observation = str(r.get(), "text");
             if (!observation.empty() && observation[0] == '{' && observation.back() == '}') {
@@ -239,7 +266,7 @@ inline string conciseRecap(const string &journal, size_t bound = 10000) {
     // Reserve whole lines for user answers, command evidence and changes
     // across visits. A prefix/suffix cut can lose the only branch input.
     // Reorder selection, never the records shown to the next model.
-    enum Priority { observation, other, transition, evidence, boundary, reply };
+    enum Priority { observation, other, transition, evidence, boundary, attachment, reply };
     struct Line {
         size_t at, bytes;
         int priority;
@@ -258,6 +285,8 @@ inline string conciseRecap(const string &journal, size_t bound = 10000) {
             const auto tool = str(record.get(), "tool");
             if (tool == "go_ask" && has("answer"))
                 priority = reply;
+            else if ((tool == "go_vision" || tool == "go_duplex") && has("receipt"))
+                priority = attachment;
             else if (has("stdout") || has("evidence") || has("error") || has("exit_code"))
                 priority = evidence;
             else if (has("pressed") || tool == "open_app" || tool == "screen_back")
@@ -265,7 +294,7 @@ inline string conciseRecap(const string &journal, size_t bound = 10000) {
             else if (tool != "read_screen" && tool != "return_home")
                 priority = other;
         }
-        if (priority != reply && (at == 0 || end == compact.size()))
+        if (priority < boundary && (at == 0 || end == compact.size()))
             priority = boundary;
         lines.push_back({at, end - at, priority});
         at = end;

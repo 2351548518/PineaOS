@@ -3,6 +3,8 @@
 #include "../native/agent/runtime/session.hpp"
 #include <cassert>
 #include <filesystem>
+#include <fstream>
+#include <sys/wait.h>
 using namespace native_agent;
 
 namespace {
@@ -32,6 +34,105 @@ const string goal = "agent-goal 先查看系统状态，再检查本次会话的
 const string route = call("begin_task", R"({"checks":["system"]})");
 const string invalidPlan = call("begin_task", R"({"checks":["unexpected_capability"]})");
 const string answer = runtime68::finalText("已检查两项。");
+
+// Replace only the socket boundary. Under the VM's nobody account execute
+// the fixed in-tree test programs, never arbitrary input or model commands.
+const vector<string> code = {"n=92\nd=0\necho $((n/d))\n", "n=92\nd=0+0\necho $((n/d))\n",
+                             "n=92\nd=4\necho $((n/d))\n"};
+int runs = 0;
+Json shell(const string &wire) {
+    auto input = parse(wire);
+    const auto cmd = get(input, "command");
+    const auto files = cJSON_GetObjectItemCaseSensitive(input.get(), "files");
+    const auto body = str(files, "batch.sh");
+    assert(find(code.begin(), code.end(), body) != code.end());
+    assert(cmd == "wc -c < batch.sh" || cmd == "sh batch.sh");
+    auto result = parse(R"({"timed_out":false,"truncated":false})");
+    std::ofstream("batch.sh") << body;
+    std::ifstream file("batch.sh", std::ios::binary | std::ios::ate);
+    assert(file && file.tellg() == std::streamoff(body.size()));
+    string text = to_string(body.size());
+    int rc = 0;
+    if (cmd == "sh batch.sh") {
+        ++runs;
+        auto pipe = popen("/bin/sh batch.sh 2>&1", "r");
+        assert(pipe);
+        text.clear();
+        char b[256];
+        while (fgets(b, sizeof b, pipe))
+            text += b;
+        int s = pclose(pipe);
+        assert(s >= 0 && WIFEXITED(s));
+        rc = WEXITSTATUS(s);
+    }
+    cJSON_AddNumberToObject(result.get(), "exit_code", rc);
+    add(result, "stdout", rc ? "" : text);
+    add(result, "stderr", rc ? text : "");
+    cJSON_AddItemToObject(result.get(), "files", cJSON_Duplicate(files, 1));
+    return result;
+}
+void segment() {
+    Store db;
+    const string prompt =
+        "agent-goal 在临时目录编写脚本 batch.sh 并用 sh 运行，计算 92 除以 4，打印结果。再查看系统状态，检查会话日志。";
+    db.query(
+        "INSERT INTO jobs(id,sid,kind,text,model,state,due,period,ts,verify) VALUES (12,1,'chat',?,'','running',0,0,1,4)",
+        {prompt});
+    db.query("INSERT INTO agent_resume(job,sid,cursor,context) VALUES(12,1,0,'')");
+    const auto run = call("bash", R"({"command":"sh batch.sh"})");
+    auto edit = [](size_t i) {
+        auto args = obj();
+        add(args, "name", "batch.sh");
+        add(args, "content", code.at(i));
+        return call("write_file", pack(args));
+    };
+    Script::sent.clear();
+    Script::replies = {edit(0),
+                       run,
+                       run,
+                       edit(0),
+                       run,
+                       edit(1),
+                       run,
+                       edit(2),
+                       run,
+                       call("go_info", "{}"),
+                       call("go_log", "{}"),
+                       runtime68::finalText("23")};
+    {
+        Job j("12");
+        session::Turn turn(j);
+        assert(turn.script == "batch.sh" && turn.requestedRun && turn.policy.metrics &&
+               turn.policy.logs);
+        if (!turn.goalState.sealed)
+            Script::replies.insert(Script::replies.begin(),
+                                   call("begin_task", R"({"checks":["program","system"]})"));
+        turn.execute<Script, shell>();
+    }
+    auto state = db.query("SELECT state,output FROM jobs WHERE id=12")[0];
+    if (state["state"] != "queued")
+        fprintf(stderr, "segment state %s: %s, runs %d, calls %zu\n", state["state"].c_str(),
+                state["output"].c_str(), runs, Script::sent.size());
+    assert(state["state"] == "queued" && runs == 3);
+    db.query("UPDATE jobs SET state='running' WHERE id=12 AND state='queued'");
+    {
+        Job next("12");
+        assert(next.cursor == 8 && next.round == 1);
+        session::Turn restored(next);
+        restored.execute<Script, shell>();
+        assert(restored.runOK && restored.observedOutput == "23");
+    }
+    auto done = db.query("SELECT state,output FROM jobs WHERE id=12")[0];
+    assert(done["state"] == "done" && done["output"].find("23") != string::npos);
+    auto actions = db.query("SELECT tool,state FROM agent_steps WHERE job=12 ORDER BY seq,ord");
+    assert(actions.size() == 9 && runs == 3 && Script::sent.size() == Script::replies.size());
+    for (size_t i = 0; i < actions.size(); ++i)
+        assert(actions[i]["state"] == (i == 1 || i == 4 ? "nonzero" : "done"));
+    assert(actions[7]["tool"] == "go_info" && actions[8]["tool"] == "go_log");
+    for (const auto &request : Script::sent)
+        assert(!contains(request, {"failed_inputs", "frame_digest", "failure_kind"}));
+    puts("PASS 9 steps across two workers, 3 real sh runs, 2 rejected repeats, output preserved");
+}
 
 void exercise(int number, vector<string> replies, bool done, vector<string> tools,
               const string &instruction = goal) {
@@ -93,7 +194,17 @@ int main() {
              true, {"go_info", "go_log"});
     assert(Script::sent[3].find("未声明") != string::npos);
     assert(Script::sent[3].find("unexpected_private") == string::npos);
+    // An unchanged completed check should yield to the missing sibling.
+    exercise(10, {route, status, status, logs, answer}, true, {"go_info", "go_log"});
+    exercise(11, {route, logs, logs, status, answer}, true, {"go_log", "go_info"});
+    const auto invented =
+        call("begin_task", R"({"checks":["system"],"outputs":["/tmp/untrusted.dat"]})");
+    exercise(13, {invented, route, logs, status, answer}, true, {"go_log", "go_info"});
+    assert(Script::sent[1].find("untrusted.dat") == string::npos);
+    exercise(14, {invented, invented}, false, {});
+    segment();
     assert(!chdir("/tmp"));
     std::filesystem::remove_all(tmp);
-    puts("PASS 9 sessions: plan and tool repairs, missing proof, local checks, incomplete replies");
+    puts(
+        "PASS 13 sessions: plan and tool repairs, missing proof, duplicate checks, incomplete replies");
 }

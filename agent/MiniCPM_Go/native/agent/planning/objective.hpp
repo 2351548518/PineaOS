@@ -164,7 +164,20 @@ inline set<string> producible(const cJSON *tools) {
 }
 // First generation can answer directly. A request to act declares only the
 // observable results. Tool parameters are chosen later from current reality.
-inline Json route(const cJSON *view, const string &capabilities, const set<string> &available) {
+// Context may help the model solve an unrelated task. Discovering a relevant
+// skill doesn't make reading it a deliverable of the user's request.
+inline set<string> requestedProofs(const cJSON *tools, string authority) {
+    auto result = producible(tools);
+    for (auto &c : authority)
+        if (c >= 'A' && c <= 'Z')
+            c += 'a' - 'A';
+    if (!contains(authority,
+                  {"记忆", "技能", "偏好", "习惯", "参考资料", "skill", "memory", "preferences"}))
+        result.erase("context");
+    return result;
+}
+inline Json route(const cJSON *view, const string &capabilities, const set<string> &available,
+                  bool scratchOnly = false) {
     auto req = own(cJSON_Duplicate(view, 1));
     cJSON_DeleteItemFromObjectCaseSensitive(req.get(), "tools");
     cJSON_DeleteItemFromObjectCaseSensitive(req.get(), "tool_choice");
@@ -182,8 +195,11 @@ inline Json route(const cJSON *view, const string &capabilities, const set<strin
         expose(
             list, "begin_task",
             "用户要求实际执行时，声明本轮不可缺少的核验项。只选必需结果，不选可选步骤或互斥分支。",
-            R"("checks":{"type":"array","items":{"type":"string","enum":[)" + types +
-                R"(]}},"outputs":{"type":"array","items":{"type":"string"},"description":"仅限用户要持久保存的具名交付物，临时文件与中间代码均省略"},"return_stdout":{"type":"boolean","description":"仅当用户要求原样或仅回复命令打印结果时为 true，其他情况为 false"})",
+            R"("checks":{"type":"array","items":{"type":"string","enum":[)" + types + R"(]}})" +
+                (scratchOnly
+                     ? ""
+                     : R"(,"outputs":{"type":"array","items":{"type":"string"},"description":"仅限用户要持久保存的具名交付物，临时文件与中间代码均省略"})") +
+                R"(,"return_stdout":{"type":"boolean","description":"仅当用户要求原样或仅回复命令打印结果时为 true，其他情况为 false"})",
             R"("checks")");
     expose(list, "go_ask", "仅在实际执行缺少必需信息时提问。", R"("question":{"type":"string"})",
            R"("question")");
@@ -198,6 +214,12 @@ inline Json route(const cJSON *view, const string &capabilities, const set<strin
         "程序执行选 program，普通命令选 shell，程序的中间脚本不是要求交付的文件。"
         "临时目录的文件用程序或命令核实。artifact 只指要求保留的交付物。不要把数据的选择、变换当作设备操作。新文件交付只选 artifact，不选 workspace。只声明必要证据，不给出具体调用步骤。" +
         glossary + "\n当前授权工具范围 " + capabilities;
+    if (scratchOnly)
+        instruction += "\n本轮文件全部是临时文件。不提供 outputs 字段，不添加路径或持久交付目标。";
+    if (available.count("image"))
+        instruction += "\n图片已绑定，本轮可获取独立图像回执，不需要再次索取文件。";
+    if (available.count("audio"))
+        instruction += "\n音频已绑定，本轮可获取独立语音回执，不需要再次索取文件。";
     check(sys && str(sys, "role") == "system", "缺少系统消息");
     // This first routing call may be the only generation for this turn.
     instruction += board_env::current().facts(true);

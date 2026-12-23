@@ -1,6 +1,8 @@
 """Use installed Panel in a test process. No synthetic taps into a live chat or private input.
 Only plain user requests are submitted, never a plan or any expected tool sequence.
 The screen operations are real. Test assets and questions only are sent to MAP.
+Use a disposable QA session with copies of the named public samples in its files
+directory. The ordinary agent never substitutes an installed demo for a file.
 """
 
 import sys, json, os, subprocess, time, re
@@ -45,7 +47,7 @@ elif case == "interact":
     goal = "先问我一个数字，收到回答后用代码把它乘以9，如果结果超过60就去设置查看亮度，否则摸一下宠物。"
 else:
     photo = "red7.jpg" if case == "red" else "blue2.jpg"
-    goal = f"请用视觉和双工分别看 {photo}、听 digit.pcm 核对数字。一致时用代码算它的平方。平方超过40就打开跑分切换模式再去设置查看亮度，否则只摸摸宠物。"
+    goal = f"请用视觉模型看 {photo}，再用双工模型结合这张图回答 digit.pcm 里说的问题。两边得到的数字一致时用代码算它的平方。平方超过40就打开跑分切换模式再去设置查看亮度，否则只摸摸宠物。"
 cmd = "agent-goal " + goal
 print("task", cmd[11:], flush=True)
 with open(DEVICE, "rb", buffering=0) as fd:

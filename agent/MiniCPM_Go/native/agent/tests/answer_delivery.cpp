@@ -42,6 +42,13 @@ static void selection() {
         assert(scratch.active.empty() && scratch.scratch == Names{"daily.json"});
         assert(d::requiresRead(goal, "daily.json") &&
                !d::requiresRead("不要执行 cat daily.json", "daily.json"));
+        for (const string s : {"先写 daily.json，然后单独读回 daily.json", "把 daily.json 重新读回",
+                               "再单独读取 daily.json", "执行 cat daily.json"})
+            assert(d::requiresRead(s, "daily.json"));
+        for (const string s : {"不要读回 daily.json", "读回 notdaily.json", "回读 daily.json.bak",
+                               "示例是读回 daily.json", "写入 daily.json，回读 raw.txt",
+                               "禁止执行 cat daily.json", "执行 mycat daily.json"})
+            assert(!d::requiresRead(s, "daily.json"));
         assert(d::readCommand("cat -- ./daily.json", "daily.json"));
         assert(!d::readCommand("echo cat daily.json", "daily.json") &&
                !d::readCommand("cat daily.json; true", "daily.json"));
