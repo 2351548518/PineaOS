@@ -17,6 +17,7 @@ SDK = ROOT / "frameworks/PineaSDK"
 NATIVE = ROOT / "build/public"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import installer
+import runtime_release
 
 
 def git(*args):
@@ -153,6 +154,7 @@ def assemble(put):
     put("usr/local/libexec/pinea-network", NATIVE / "pinea-network", 0o755)
     for unit in installer.UNITS:
         put("etc/systemd/system/" + unit, ROOT / "system/services" / unit)
+    runtime_release.assemble(put)
     return names
 
 
@@ -181,7 +183,7 @@ def build(output, development=False):
             info = zipfile.ZipInfo(path)
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            z.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            z.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
 
         def put(path, src, mode=0o644):
             check(path not in files and installer.valid_path(path), path)
@@ -210,6 +212,13 @@ def build(output, development=False):
             write("payload/" + path, data)
 
         write("__main__.py", Path(installer.__file__).read_bytes())
+        for filename, source in runtime_release.modules().items():
+            check(
+                source.relative_to(ROOT).as_posix() in tracked and not source.is_symlink(), filename
+            )
+            body = source.read_bytes()
+            compile(body, filename, "exec")
+            write(filename, body)
         manifest["apps"] = assemble(put)
         write("manifest.json", json.dumps(manifest, sort_keys=True, indent=2).encode())
     with zipfile.ZipFile(partial) as z:

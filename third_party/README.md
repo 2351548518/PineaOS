@@ -23,7 +23,11 @@ python -IB -X utf8 third_party/test_manifest.py
 | 设置菜单字形 | [menu_masks.py](../apps/settings/tools/menu_masks.py) 在板端把固定文字转换为掩码。清单固定掩码摘要，设备字体文件留在板端。 |
 | 手势模型与样例 | 按[导出步骤](../apps/gesture_classifier/README.md)从本地备份生成，未提供权重时只能验证通用页面和接口。 |
 | 视觉模型和驱动 | [模型目录](../models/pinea_models.py) 提供路径，MaixPy、MaixCDK、AX 系列 SDK 及实际模型由配套固件或本地安装提供。 |
-| 插件与云端 | Node 插件运行包、帐号、语音样本和测试媒体保留在开发机或设备。领取服务凭据和启用云端功能独立于本地构建。 |
-| 桌面与宠物 | 共享素材由本地生成流程准备，输出按 [assets/local.txt](../assets/local.txt) 排除。变更资源前核对源文件和使用权。 |
+| 插件与云端 | 设备版提供固定的 Node 运行时、插件包和经许可的参考音色。用户帐号、录音、远程授权和测试媒体仅留本机。 |
+| 桌面与宠物 | 共享素材由本地生成流程准备，工作副本按 [assets/local.txt](../assets/local.txt) 排除。发布只接受指定的 PET2 和 PCA1 图集。 |
+
+## 设备安装包
+
+Git 源码、开发机工作副本和设备安装包分别管理。v0.3.0 的离线包增加[发布输入清单](../tools/packaging/runtime_inputs.json)和[组装步骤](../tools/packaging/README.md)。蓝牙音频、Lua 和 SpeexDSP 使用 Ubuntu Jammy ARM64 软件包中的指定文件。包内 `payload/opt/pineacam/minicpm-go/notices.zip` 提供这些组件对应的源码、Debian 打包资料和许可文件。Node 的许可在同目录的 `NODE-LICENSE`，插件许可随插件包提供。官方固件、云端密钥、原厂模型及个人数据不进入安装包。
 
 重新生成拼音表或菜单掩码后，先比较内容并复测应用，再由维护者在清单更新对应 SHA-256。校验命令不会自动重写摘要。

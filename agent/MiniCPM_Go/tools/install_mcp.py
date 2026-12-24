@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import pwd
 import re
 import secrets
 import stat
@@ -142,6 +141,8 @@ def checked():
 
 
 def enable():
+    import pwd
+
     path = trusted(DEST / "remote-policy.json")
     require(path.stat().st_size <= 32768)
     config = json.loads(path.read_bytes())

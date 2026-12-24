@@ -1,0 +1,84 @@
+{
+  "debs": {
+    "bluez-alsa-utils": [
+      "bluez-alsa",
+      "3.0.0-2",
+      "bluez-alsa-utils_3.0.0-2_arm64.deb",
+      "7daaf954658fbccc47906489120d589270d32c6ff543fdd94ba134a44d687c43"
+    ],
+    "libasound2-plugin-bluez": [
+      "bluez-alsa",
+      "3.0.0-2",
+      "libasound2-plugin-bluez_3.0.0-2_arm64.deb",
+      "0ab912e6eff8b3c0a914e68f1b16f2e8bae7d0622f1e140188c9ee491a71dd67"
+    ],
+    "libbluetooth3": [
+      "bluez",
+      "5.64-0ubuntu1",
+      "libbluetooth3_5.64-0ubuntu1_arm64.deb",
+      "0ebf6f7f49ae1de77a1dd629d1dced8f327ee811606ccc7095ec297c5c0bf91a"
+    ],
+    "libldacbt-abr2": [
+      "libldac",
+      "2.0.2.3+git20200429+ed310a0-4",
+      "libldacbt-abr2_2.0.2.3+git20200429+ed310a0-4_arm64.deb",
+      "9dd4ad73a0904986b3c95c7841f154f50766560d955d1d68628f0cdb4c080530"
+    ],
+    "libldacbt-enc2": [
+      "libldac",
+      "2.0.2.3+git20200429+ed310a0-4",
+      "libldacbt-enc2_2.0.2.3+git20200429+ed310a0-4_arm64.deb",
+      "6390bf7a93ba535c0e302645b48e6a10ec9c3003d2fc1bea5c2dfff5433091f9"
+    ],
+    "liblua5.3-0": [
+      "lua5.3",
+      "5.3.6-1build1",
+      "liblua5.3-0_5.3.6-1build1_arm64.deb",
+      "fe34c3940ac3a14499dec5f5c2a9bc76c98d15ab4a82e98e459e1d82faf5fc62"
+    ],
+    "libsbc1": [
+      "sbc",
+      "1.5-3build2",
+      "libsbc1_1.5-3build2_arm64.deb",
+      "af0707bd2cc649d6708326b85dbb5f19979f3e198c4b3af7305a1ccf503341cf"
+    ],
+    "libspeexdsp1": [
+      "speex",
+      "1.2~rc1.2-1.1ubuntu3",
+      "libspeexdsp1_1.2~rc1.2-1.1ubuntu3_arm64.deb",
+      "9951da211ebb692b3d55cedc760a3cdf1189c2422243ae6d51dc562a80cc6094"
+    ]
+  },
+  "digests": {
+    "_ambient_frame.so": "031b4631a2abb02a32680fbb78faf710ebbdfae4837c11debffff8c507609bd5",
+    "_ambient_isp.so": "ebc272c2465c71e91f5b82de444084768e1496d72c1c5bcf50bce4ecb931842c",
+    "buddy_cat.rgbz": "af68039abf07c0148ec3ac6177c0cd138e4bbb8cd73ee945a72b528d32a0cb4f",
+    "companion54.rgbz": "8645794d744151b329c3443590e0758dee5ed1338f5e49b2da2188b83270054d",
+    "node_bundle.zip": "f7b737f099b5d280e87118c7b61fe13798cbdc663ce5570d61827e33f4ff109f",
+    "voice.wav": "d9debf2df66bc08e9813ab0f9defc36be9c1cfc3fa2038db8700c57556a3ba85"
+  },
+  "licenses": [
+    "pool/main/b/base-files/base-files_12ubuntu4_arm64.deb",
+    "278c097f912081bdc0c71e0403bfc200dbcbf51f45378d9a3e4a9d515f967ab8"
+  ],
+  "sources": {
+    "pool/main/b/bluez/bluez_5.64-0ubuntu1.debian.tar.xz": "b41eba65a09528487fef9c6a2f6ebcc4db2936db8483ae0928f6cfc7bfe5463b",
+    "pool/main/b/bluez/bluez_5.64-0ubuntu1.dsc": "1a36d83ad4e207af3fefde62d99968e8eebdc9f7b6cd840ece6df5ef8c23eebb",
+    "pool/main/b/bluez/bluez_5.64.orig.tar.xz": "ae437e65b6b3070c198bc5b0109fe9cdeb9eaa387380e2072f9de65fe8a1de34",
+    "pool/main/l/lua5.3/lua5.3_5.3.6-1build1.debian.tar.xz": "402c19c6e5bca06c2d48fe1aebeb480010d82edcf1e619546344d7112e689700",
+    "pool/main/l/lua5.3/lua5.3_5.3.6-1build1.dsc": "55532172b1f3301421d4be3b6c4bd6898b29a4f8784cea6571f460b06a284504",
+    "pool/main/l/lua5.3/lua5.3_5.3.6.orig.tar.gz": "fc5fd69bb8736323f026672b1b7235da613d7177e72558893a0bdcd320466d60",
+    "pool/main/s/sbc/sbc_1.5-3build2.debian.tar.xz": "fe9ed8fd5ed9409111bd2189be505b883db4ac2288ff8aa905e27adc83efbc27",
+    "pool/main/s/sbc/sbc_1.5-3build2.dsc": "c4748bfd9575e36e972241903cf8d1fb27afe02854e99b2fb7ce60d28bf3cb71",
+    "pool/main/s/sbc/sbc_1.5.orig.tar.gz": "51d4e385237e9d4780c7b20e660e30fb6a7a6d75ca069f1ed630fa6105232aba",
+    "pool/main/s/speex/speex_1.2~rc1.2-1.1ubuntu3.diff.gz": "0e3adcadfb73adeb92fe4b3a21eaa6153391788232f51bee2b857a5dcbcbdc65",
+    "pool/main/s/speex/speex_1.2~rc1.2-1.1ubuntu3.dsc": "cf019d5f22814adb9a1dc2bb2fcfdd92c1d8a2d8d38fe4f0ad85ce83d8cf2dd9",
+    "pool/main/s/speex/speex_1.2~rc1.2.orig.tar.gz": "8320fb86a024dfe1b6a78a7d57bc2388e5f8cb7f2fa10c946db2704e1e5d2805",
+    "pool/universe/b/bluez-alsa/bluez-alsa_3.0.0-2.debian.tar.xz": "7bd50338fc5409591fdd1c1991c5364c02f0c86032a4b575ec7ca08082205ad1",
+    "pool/universe/b/bluez-alsa/bluez-alsa_3.0.0-2.dsc": "5e01462a4f234e0c32e37c1840d99b8eb27cfe7e957bf3f14dbd5b33bb9fc260",
+    "pool/universe/b/bluez-alsa/bluez-alsa_3.0.0.orig.tar.xz": "b504bdea3942b70de9a0656d5bd46bb027c5078d159828ecd745aeac66e53e68",
+    "pool/universe/libl/libldac/libldac_2.0.2.3+git20200429+ed310a0-4.debian.tar.xz": "7e49faebe894b22169b68d6c676a1b0f4ba6009b36a78151e54187ce68f02c6d",
+    "pool/universe/libl/libldac/libldac_2.0.2.3+git20200429+ed310a0-4.dsc": "4832ab5fd36b7594ca68aaba790dfbb0ab6cbffb799f56bae7f9e24a4e667943",
+    "pool/universe/libl/libldac/libldac_2.0.2.3+git20200429+ed310a0.orig.tar.xz": "c74b49b80878beee77bfc6a7e24d718e7bee6a6ce68dbf863566ebd969fdc2d0"
+  }
+}
