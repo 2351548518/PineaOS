@@ -1,4 +1,5 @@
-# Paths relative to the monorepo. Optional local files, never publish.
+# Local working copies. Never commit or package these paths. Approved release
+# inputs are staged separately and pinned by tools/packaging/runtime_inputs.json.
 agent/MiniCPM_Go/app/companions/buddy_cat.rgbz
 agent/MiniCPM_Go/app/runtime/companion54.rgbz
 agent/MiniCPM_Go/app/voice/voice.wav

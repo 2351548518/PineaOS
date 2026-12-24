@@ -17,6 +17,10 @@ import tempfile
 import time
 import zipfile
 
+if __name__ != "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pinea_components as ext
+
 RELEASE = "opt/pineacam/rust-public"
 LINK = "opt/pineacam/apps16"
 FRONTEND = "usr/local/libexec/pineadesk/frontend21"
@@ -41,17 +45,21 @@ ENTRY = b"\n[minicpm_go]\nname=MiniCPM Go\nname[zh]=MiniCPM Go\nexec=main.py\nic
 SOCKETS = tuple("pinea-" + s + ".socket" for s in ("audio", "camera", "power", "bt"))
 WANTS = SOCKETS + ("minicpm-go.service", "pinea-network.service")
 UNITS = WANTS + tuple(s.replace(".socket", ".service") for s in SOCKETS)
+START = (*WANTS, *ext.WANTS)
+STOP = (*UNITS, *ext.WANTS, ext.REMOTE_SOCKET, Path(ext.MOUNT).name)
 OWNED = (
     "maixapp/apps/pinea_desk",
     "maixapp/apps/minicpm_go",
     RELEASE,
     "opt/pineacam/minicpm-go",
     "usr/local/libexec/pineadesk",
+    ext.STATUS.rstrip("/"),
+    ext.REMOTE,
 )
-LIBS = "/usr/local/lib:/usr/lib:/opt/lib:/opt/usr/lib:/soc/lib"
+LIBS = "/usr/local/lib:/usr/lib:/opt/lib:/opt/usr/lib:/soc/lib:/opt/pineacam/minicpm-go/lib"
 DROPIN = f"""[Unit]
-Wants={' '.join(WANTS)}
-After={' '.join(WANTS)}
+Wants={' '.join(START)}
+After={' '.join(START)}
 
 [Service]
 Type=exec
@@ -79,9 +87,13 @@ def sha(data):
 
 
 def valid_path(path):
+    if path in ext.FILES:
+        return True
     if not re.fullmatch(r"[a-zA-Z0-9_./-]+", path) or any(
         part in ("", ".", "..") for part in path.split("/")
     ):
+        return False
+    if path.startswith((ext.REMOTE + "/", ext.STATUS)):
         return False
     if "gesture_classifier" in path.split("/"):
         return path in {
@@ -123,23 +135,32 @@ def verify(z):
         len(entries) == len(names) and len(entries) < 650, "duplicate or excessive archive entries"
     )
     require(
-        sum(e.file_size for e in entries) < 192 * 1024 * 1024
+        sum(e.file_size for e in entries) < 288 * 1024 * 1024
         and all(not e.is_dir() and stat.S_ISREG(e.external_attr >> 16) for e in entries),
         "invalid archive types or size",
     )
     manifest = json.loads(z.read("manifest.json"))
     files = manifest["files"]
     require(
-        names == {"__main__.py", "manifest.json"} | {"payload/" + s for s in files},
+        names == {"__main__.py", "manifest.json", *ext.MODULES} | {"payload/" + s for s in files},
         "unexpected files",
     )
     for name, info in files.items():
         require(valid_path(name) and info["mode"] in (0o644, 0o755), f"unsafe entry {name}")
-        data = z.read("payload/" + name)
-        require(len(data) == info["size"] and sha(data) == info["sha256"], f"corrupt entry {name}")
+        entry = z.getinfo("payload/" + name)
+        with z.open(entry) as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
+        require(
+            entry.file_size == info["size"] and digest == info["sha256"], f"corrupt entry {name}"
+        )
+        if name in ext.PINNED:
+            require(digest == ext.PINNED[name], f"unapproved asset: {name}")
+        if name == ext.POLICY:
+            require(ext.policy_ok(z.read(entry)), "remote MCP must start disabled")
     require(
         {
             FRONTEND,
+            *ext.FILES,
             SESSION,
             "maixapp/apps/minicpm_go/main.py",
             "maixapp/apps/pinea_desk/main.py",
@@ -171,7 +192,10 @@ def write(path, data, mode=0o600, owner=None, *, replace=False):
     fd, name = tempfile.mkstemp(dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as out:
-            out.write(data)
+            if isinstance(data, bytes):
+                out.write(data)
+            else:
+                shutil.copyfileobj(data, out, 256 * 1024)
             out.flush()
             if owner is not None:
                 os.fchown(fd, *owner)
@@ -241,6 +265,7 @@ class Install:
     def paths(self):
         for rel in (
             *self.files,
+            *ext.GENERATED,
             LINK,
             TEMP,
             BOOT,
@@ -254,7 +279,7 @@ class Install:
 
     def fresh(self):
         self.paths()
-        for rel in (*OWNED, LINK, TEMP, BOOT, STATE, *self.files):
+        for rel in (*OWNED, *ext.GENERATED, LINK, TEMP, BOOT, STATE, *self.files):
             require(not exists(self.root / rel), f"already exists: /{rel}")
         ensure_regular(self.info)
         original = self.info.read_bytes()
@@ -292,10 +317,17 @@ class Install:
             )
             for name, info in self.files.items():
                 path = self.root / name
-                ensure_regular(path)
+                if name == ext.BACKEND + "node" and self.root == Path("/"):
+                    ext.trusted(path)
+                    require(
+                        path.stat().st_nlink == 2 and path.samefile(self.root / ext.MCP / "node"),
+                        "unexpected Node links",
+                    )
+                else:
+                    ensure_regular(path)
                 st = path.stat()
                 require(
-                    st.st_size == info["size"] and sha(path.read_bytes()) == info["sha256"],
+                    st.st_size == info["size"] and ext.digest(path) == info["sha256"],
                     f"modified file {name}",
                 )
                 if self.root == Path("/"):
@@ -305,6 +337,8 @@ class Install:
                     )
             ensure_regular(self.info)
             require(self.info.read_bytes().count(b"[minicpm_go]") == 1, "application index changed")
+            if self.root == Path("/"):
+                ext.generated(self)
 
     def stage(self, prepare):
         original = self.fresh()
@@ -313,17 +347,38 @@ class Install:
         write(self.state / "manifest.json", self.z.read("manifest.json"))
         try:
             for name, info in self.files.items():
-                write(self.root / name, self.z.read("payload/" + name), info["mode"])
+                with self.z.open("payload/" + name) as source:
+                    write(self.root / name, source, info["mode"])
             self.link.symlink_to(Path(RELEASE).name, target_is_directory=True)
             ensure_regular(self.info)
             require(self.info.read_bytes() == original, "app.info changed during install")
             self.replace_info(original + ENTRY)
             weights = prepare()
             require(len(weights) == MODEL_SIZE, "incomplete gesture model")
+            if self.root == Path("/"):
+                ext.generate(self, write)
+                ctl("daemon-reload")
+                for template in ext.TEMPLATES:
+                    output = subprocess.check_output(
+                        [
+                            "systemctl",
+                            "show",
+                            "-p",
+                            "LoadState",
+                            "--value",
+                            template.replace("@.", "@pinea-check."),
+                        ],
+                        timeout=8,
+                        text=True,
+                    )
+                    require(output.strip() == "loaded", f"cannot load {template}")
+                ext.generated(self)
             write(self.state / "gesture.weights", weights)
             write(self.state / "complete", sha(weights).encode())
         except BaseException:
             self.cleanup()
+            if self.root == Path("/"):
+                ctl("daemon-reload")
             raise
 
     def replace_info(self, data):
@@ -351,6 +406,9 @@ class Install:
                 "unexpected SDK link",
             )
             self.link.unlink()
+        if self.root == Path("/"):
+            ext.undo_tool(self, write)
+            ext.generated(self, remove=True)
         folders = set()
         kept = []
         for name, info in self.files.items():
@@ -360,7 +418,7 @@ class Install:
                     path.is_symlink()
                     or not path.is_file()
                     or path.stat().st_size != info["size"]
-                    or sha(path.read_bytes()) != info["sha256"]
+                    or ext.digest(path) != info["sha256"]
                 ):
                     kept.append(name)
                     continue
@@ -392,7 +450,7 @@ class Install:
             return (
                 main.isdigit()
                 and os.readlink("/proc/" + main + "/exe") == "/" + SESSION
-                and all(active(s) for s in WANTS)
+                and all(active(s) for s in START)
             )
         except (OSError, subprocess.SubprocessError):
             return False
@@ -407,7 +465,7 @@ class Install:
         ctl("daemon-reload")
         ctl("restart", LAUNCHER)
         ctl("is-active", "--quiet", LAUNCHER)
-        ctl("stop", *UNITS)
+        ctl("stop", *STOP)
 
     def trial(self):
         self.installed(full=True)
@@ -550,7 +608,8 @@ def preflight(inst):
     for module in ("maix", "PIL", "numpy"):
         require(importlib.util.find_spec(module) is not None, f"missing firmware module {module}")
     for directory in ("/maixapp/apps", "/opt", "/usr/local", "/var/lib", "/etc"):
-        require(shutil.disk_usage(directory).free >= 160 * 1024**2, f"free up space on {directory}")
+        require(shutil.disk_usage(directory).free >= 420 * 1024**2, f"free up space on {directory}")
+    ext.check_device()
     owner = user()
     data = Path("/") / DATA
     if exists(data):
@@ -559,10 +618,17 @@ def preflight(inst):
             "unmanaged MiniCPM Go data",
         )
     grp.getgrnam("audio")
-    for unit in UNITS:
+    for unit in (*UNITS, *ext.UNITS, Path(ext.MOUNT).name):
         # Some systemd versions return EXIT_NOTCONFIGURED for an unknown unit.
         result = subprocess.run(
-            ["systemctl", "show", "-p", "LoadState", "--value", unit],
+            [
+                "systemctl",
+                "show",
+                "-p",
+                "LoadState",
+                "--value",
+                unit.replace("@.", "@pinea-check."),
+            ],
             text=True,
             capture_output=True,
             timeout=8,
@@ -571,6 +637,7 @@ def preflight(inst):
             result.stdout.strip() == "not-found", f"unit already present or unavailable: {unit}"
         )
     check_port()
+    check_port(18765)
     search = [
         Path(p)
         for p in (LIBS + ":/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu").split(":")
@@ -586,9 +653,6 @@ def preflight(inst):
         "libax_vo.so",
     ):
         require(any((d / name).is_file() for d in search), f"missing required library {name}")
-    for name in ("liblua5.3.so.0", "libspeexdsp.so.1"):
-        if not any((d / name).is_file() for d in search):
-            print("Optional plugin/audio library not installed:", name)
     print("Stock firmware, storage, system services and file destinations checked.")
 
 
@@ -624,7 +688,6 @@ def prepare():
     ui = Path("/var/lib/minicpm-go-ui")
     for folder in (ui, ui / "inbox", ui / "skills"):
         private(folder, (0, 0))
-    ctl("daemon-reload")
     return weights
 
 
@@ -698,6 +761,8 @@ def main():
                 print("PineaOS selected for future boots.")
             elif op == "status":
                 inst.installed(full=True)
+                for service in (*ext.WANTS, ext.REMOTE_SOCKET):
+                    print(service, "active" if active(service) else "inactive")
                 print(
                     "Desktop ready:",
                     inst.ready(),
@@ -709,7 +774,7 @@ def main():
                 configure_key()
             elif op == "restore":
                 inst.installed()
-                if exists(inst.boot) or exists(inst.runtime) or any(active(s) for s in UNITS):
+                if exists(inst.boot) or exists(inst.runtime) or any(active(s) for s in STOP):
                     inst.revert_launcher()
                 inst.cleanup()
                 ctl("daemon-reload")

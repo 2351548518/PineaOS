@@ -12,4 +12,4 @@
 
 在装好 Pillow 和 NumPy 的本地工作树，`python -IB assets/pets/bake.py` 会生成并逐帧回读 PET2，再替换桌面和 Agent 使用的本地帧包。预览脚本在 [pets/preview.py](pets/preview.py)。资源更新后需重新核验消费模块的固定摘要。
 
-[私有输入](local.txt) 仍由使用者在本机准备。通过 `tools/pinea.py assets` 可检查缺项，公开构建不要求复制录音或原始素材。
+[本地输入清单](local.txt) 列出开发树中不纳入 Git 的工作副本。通过 `tools/pinea.py assets` 可检查缺项。v0.3.0 的设备安装包从独立的发布目录获取经过许可的参考音色和两种宠物图集，只允许[固定摘要](../tools/packaging/runtime_inputs.json)匹配的版本。普通安装者无需准备素材，源码检出不包含这些文件。

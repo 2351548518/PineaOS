@@ -17,6 +17,8 @@ from cross import LIB, ZIG, compile_one, WORKER, SERVICE, CACHE
 
 # Relative source paths and link-only inputs. The sysroot is never copied.
 PROGRAMS = {
+    "shell-runner": ("agent/MiniCPM_Go/native/agent/sandbox/runner.cpp", "libcjson.so.1"),
+    "node-guard": ("agent/MiniCPM_Go/native/node_guard.c", ""),
     "pineadesk-session": ("desktop/PineaDesk/launcher/session_manager.cpp", ""),
     "libdisplay24.so": (
         "desktop/PineaDesk/native/video_output.cpp desktop/PineaDesk/window/window_surface.cpp "
@@ -37,13 +39,20 @@ PROGRAMS = {
     ),
     "libgo_voice52.so": ("agent/MiniCPM_Go/native/voice/bridge.cpp", "-fno-exceptions -fno-rtti"),
     "libpreview.so": ("agent/MiniCPM_Go/native/preview.cpp", ""),
-    "libgoaudio.so": ("agent/MiniCPM_Go/native/goaudio.cpp", "libasound.so.2 libspeexdsp.so.1"),
+    "libgoaudio.so": (
+        "agent/MiniCPM_Go/native/goaudio.cpp",
+        "libasound.so.2 libspeexdsp.so.1 -Wl,-rpath,/opt/pineacam/minicpm-go/lib",
+    ),
     "go-terminal": (
         "agent/MiniCPM_Go/native/terminal/main.cpp",
         "libsqlite3.so.0 libcjson.so.1 libcrypto.so.3",
     ),
     "goctl": ("agent/MiniCPM_Go/native/cli/main.cpp", "libcurl.so.4 libcjson.so.1"),
-    "go-plugin": ("agent/MiniCPM_Go/native/plugin.c", "liblua5.3.so.0"),
+    # Sandboxed Lua jobs use an empty environment. Keep the fallback private.
+    "go-plugin": (
+        "agent/MiniCPM_Go/native/plugin.c",
+        "liblua5.3.so.0 -Wl,-rpath,/opt/pineacam/minicpm-go/lib",
+    ),
     "libobserve.so": (
         "agent/MiniCPM_Go/native/observe.c",
         "libax_sys.so libax_vo.so -Wl,-rpath,/opt/lib",
