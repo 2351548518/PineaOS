@@ -70,6 +70,20 @@ class Layout(TempCase):
         self.assertEqual(result[510:], b"\x55\xaa")
         self.assertEqual(self.source.read_bytes()[440:444], b"test")
 
+    def test_builder_matches_growth_contract(self):
+        grow = module("grow_root")
+        self.assertEqual(grow.BOOT_CODE, image.MBR_CODE)
+        self.assertEqual(grow.START, image.ROOT_LBA)
+        self.assertEqual(grow.INITIAL, image.ROOT_SIZE)
+        self.assertEqual(grow.SECTOR, image.SECTOR)
+        mbr = self.layout()
+        with patch.object(grow, "BOOT_CODE", hashlib.sha256(bytes(440)).hexdigest()):
+            old, new, updated = grow.plan(mbr.ljust(image.MIB, b"\0"), 32 * image.MIB)
+        self.assertEqual(old, image.ROOT_SIZE)
+        self.assertEqual(new + image.ROOT_LBA, 32 * image.MIB)
+        self.assertEqual(updated[:474], mbr[:474])
+        self.assertEqual(updated[478:], mbr[478:])
+
     def test_bad_layouts(self):
         for offset in (0, 450, 454, 466, 470, 477, 478, 510, 4096):
             with self.subTest(offset=offset):
@@ -174,6 +188,8 @@ class Privacy(TempCase):
         self.assertIn("maix_wifi_passwd=\n", factory.CONFIG)
         self.assertIn("PasswordAuthentication no", factory.SSH)
         self.assertIn("ConditionPathExists=!/var/lib/pinea-sd/attempted", factory.UNIT)
+        self.assertIn("Requires=pinea-grow-root.service", factory.UNIT)
+        self.assertFalse(factory.allowed("etc/systemd/system/pinea-grow-root.service"))
 
     def test_accounts_cannot_smuggle_new_users(self):
         (self.tmp / "etc").mkdir()
@@ -257,9 +273,11 @@ class Provision(TempCase):
             hashlib.sha256(out.read_bytes()).hexdigest(),
         )
         with zipfile.ZipFile(out) as z:
-            self.assertEqual(len(z.namelist()), 8)
+            self.assertEqual(len(z.namelist()), 10)
+            self.assertIn(kit.NAME + "/grow_root.py", z.namelist())
+            self.assertIn(kit.NAME + "/pinea-grow-root.service", z.namelist())
             for name in z.namelist():
-                self.assertIn(Path(name).suffix, {".py", ".md", ".sh", ".json"})
+                self.assertIn(Path(name).suffix, {".py", ".md", ".sh", ".json", ".service"})
                 z.read(name).decode("utf8")
         with self.assertRaises(FileExistsError):
             kit.package(out.parent)

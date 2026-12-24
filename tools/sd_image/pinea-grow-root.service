@@ -1,0 +1,17 @@
+[Unit]
+Description=Grow the PineaOS SD root filesystem once
+After=local-fs.target sd_boot.service pinea-ldconfig.service
+Before=pinea-first-boot.service
+RequiresMountsFor=/boot
+ConditionPathExists=!/var/lib/pinea-sd/grow.done
+
+[Service]
+Type=oneshot
+Environment=LD_LIBRARY_PATH=/usr/local/lib:/usr/lib:/opt/lib:/opt/usr/lib:/soc/lib
+ExecStart=/usr/local/bin/python3 -IBu /opt/pinea-sd/grow_root.py --apply
+Restart=no
+TimeoutStartSec=15min
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

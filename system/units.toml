@@ -11,6 +11,10 @@ status = "system/services/pineacam-board-status.service"
 [historical]
 desktop_python = "system/services/legacy/pineadesk.service"
 
+# Only enabled on media built by the SD Kit. Never stage for in-place upgrades.
+[sd_image]
+grow_root = "tools/sd_image/pinea-grow-root.service"
+
 [optional]
 camera = "system/services/pinea-camera.service"
 audio = "system/services/pinea-audio.service"

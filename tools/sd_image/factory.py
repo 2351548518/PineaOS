@@ -91,7 +91,8 @@ sysfs /sys sysfs defaults 0 0
 """
 UNIT = """[Unit]
 Description=Install the verified PineaOS bundle once from this SD card
-After=local-fs.target launcher.service
+After=local-fs.target launcher.service pinea-grow-root.service
+Requires=pinea-grow-root.service
 Wants=launcher.service
 RequiresMountsFor=/boot
 ConditionPathExists=!/var/lib/pinea-sd/attempted
@@ -420,6 +421,9 @@ ExecStart=/sbin/ldconfig
 """,
     )
     link(SYS + "/multi-user.target.wants/pinea-ldconfig.service", "../pinea-ldconfig.service")
+    write(SYS + "/pinea-grow-root.service", Path("/pinea-grow-root.service").read_bytes())
+    link(SYS + "/multi-user.target.wants/pinea-grow-root.service", "../pinea-grow-root.service")
+    write("opt/pinea-sd/grow_root.py", Path("/grow_root.py").read_bytes())
     write(SYS + "/pinea-first-boot.service", UNIT)
     link(SYS + "/multi-user.target.wants/pinea-first-boot.service", "../pinea-first-boot.service")
     write("opt/pinea-sd/first_boot.py", Path("/first_boot.py").read_bytes())

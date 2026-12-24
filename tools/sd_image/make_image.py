@@ -147,7 +147,14 @@ def ramdisk(tmp, inputs, pkg, key=None):
                     elif entry.issym():
                         fs.add(n, entry.linkname.encode(), 0o120777)
         fs.add("bin/sh", b"bash", 0o120777)
-        for f in ("guest.sh", "factory.py", "first_boot.py", "inventory.json"):
+        for f in (
+            "guest.sh",
+            "factory.py",
+            "first_boot.py",
+            "grow_root.py",
+            "pinea-grow-root.service",
+            "inventory.json",
+        ):
             fs.add(
                 "init" if f == "guest.sh" else f,
                 (HERE / f).read_bytes().replace(b"\r\n", b"\n"),
