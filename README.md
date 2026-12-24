@@ -4,6 +4,21 @@
 
 面向[松果 CAM](https://openbmb.cn/docs/hardware/pineacam/introduction) 的桌面、应用和智能体。适配 AX630C、1 GiB 内存和 640 × 480 触控屏。
 
+## 在空白 SD 卡上安装
+
+**[下载 SD 镜像合成工具与校验文件](https://github.com/2351548518/PineaOS/releases/tag/sd-kit-0.3.0-1) · [完整烧录教程和恢复步骤](tools/sd_image/README.md)**
+
+准备松果 CAM **1.1.12 SD 启动版**的匹配系统备份、一张可清空的 16 GB 或更大 SD 卡和读卡器。公开下载提供本地合成工具，原厂固件和模型需要从你自己的备份中提取。暂未提供可直接下载的整盘镜像。不同批次即使版本相同，也可能无法通过组件校验。
+
+1. 正常关机断电，将原卡读成完整的磁盘镜像并核验，收好原卡。不要把含个人数据的原始备份发给他人。
+2. 下载上面的 ZIP 和下方的 `.pyz`，按[教程](tools/sd_image/README.md)解压、自检并合成 `PineaOS.img`。核对本次生成的 `.img.sha256`。
+3. 在 [balenaEtcher](https://etcher.balena.io/) 选生成的 `.img`，核对目标为**可清空的备用卡**，写入整卡并完成校验。Windows 提示格式化时取消，安全弹出卡。
+4. 断电插卡后正常开机，不按 BOOT。首次启动会自动安装，请等待桌面就绪后再操作。打开设置和 MiniCPM Go，再正常重启确认。网络、设备绑定和模型密钥需要自行配置。
+
+在一张松果 CAM 备用卡上，我们完成了 11,142,168,576 字节的写入和读回校验，确认首次启动进入 PineaDesk、「设置」和 MiniCPM Go 可打开并返回、正常重启后仍能进入桌面。本轮未逐一测试其余应用或将个人备份写回这张卡。
+
+需要回到原来的环境时，正常关机断电后换回原卡。若只想在现有系统上安装，请按下面的步骤操作。
+
 ## 安装 PineaOS
 
 **[下载 ARM64 安装包](https://github.com/2351548518/PineaOS/releases/download/v0.3.0/PineaOS-0.3.0-pineacam-arm64.pyz) · [下载 SHA-256 校验文件](https://github.com/2351548518/PineaOS/releases/download/v0.3.0/PineaOS-0.3.0-pineacam-arm64.pyz.sha256) · [版本说明](https://github.com/2351548518/PineaOS/releases/tag/v0.3.0)**
