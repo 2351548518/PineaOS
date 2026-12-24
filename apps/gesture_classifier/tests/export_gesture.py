@@ -7,6 +7,7 @@ Python is executed. Neither the training data nor NumPy ships with the app.
 
 import io
 import os
+import sys
 from pathlib import Path
 import tarfile
 
@@ -17,10 +18,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 
 
+sys.path.insert(0, str(ROOT / "app"))
+from prepare_model import convert, packed, simple_model
+
+
 def read_data():
     # Refuse altered input before parsing arrays from a local snapshot.
-    import sys
-
     sys.path.insert(0, str(ROOT.parents[1] / "frameworks/PineaSDK/tools"))
     import original_projects
 
@@ -33,33 +36,6 @@ def read_data():
                     return dict(arr)
 
         return load("clf_dump.npz"), load("trainSets.npz")
-
-
-def simple_model(x, y, full):
-    mask = y < 4
-    x, y = x[mask], y[mask]
-    mean, std = x.mean(axis=0), x.std(axis=0)
-    x = (x - mean) / std
-    c, lr = float(full["C"]), float(full["learning_rate"])
-    weights = np.zeros((4, 40))
-    biases = np.zeros(4)
-    for label in range(4):
-        w, b = weights[label], 0.0
-        direction = np.where(y == label, 1, -1)
-        for _ in range(int(full["max_iter"])):
-            support = direction * (x @ w + b) < 1
-            if support.any():
-                w -= lr * (2 * w / len(x) - c * (x[support].T @ direction[support]))
-                b += lr * c * direction[support].sum()
-        biases[label] = b
-    return {"scaler_mean": mean, "scaler_std": std, "_W": weights, "_B": biases}
-
-
-def packed(model):
-    # Fold the StandardScaler into each row's weights and intercept.
-    w = model["_W"] / model["scaler_std"]
-    b = model["_B"] - w @ model["scaler_mean"]
-    return np.column_stack((w, b)).astype("<f8")
 
 
 def export():
@@ -88,6 +64,7 @@ def export():
             fixtures.append(
                 f"{len(w)} {label} {confidence[index]:.14f} " + " ".join(map(str, rel[index]))
             )
+    assert binary == convert(full, data)
     return binary, "\n".join(fixtures) + "\n"
 
 

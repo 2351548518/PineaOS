@@ -92,21 +92,29 @@ class Services(unittest.TestCase):
 
     def test_activation_from_inherited_listener(self):
         # Emulate systemd activation in a fresh interpreter. No system units changed.
-        path = self.paths["inherited"] = str(self.directory / "inherited.sock")
+        folder = self.directory / "cold"
+        folder.mkdir()
+        path = self.paths["inherited"] = str(folder / "pinea-camera.sock")
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
             listener.bind(path)
             listener.listen(4)
             code = (
                 "import os,sys; os.dup2(int(sys.argv[1]),3); os.set_inheritable(3,True);"
                 "os.environ.update(LISTEN_FDS='1', LISTEN_PID=str(os.getpid()));"
-                "os.execv(sys.argv[2],sys.argv[2:])"
+                "import time; time.sleep(0.6); os.execv(sys.argv[2],sys.argv[2:])"
             )
             fd = listener.fileno()
             with subprocess.Popen(
                 [sys.executable, "-I", "-c", code, str(fd), BIN / "pinea-camera"], pass_fds=[fd]
             ) as child:
                 try:
-                    self.assertEqual(self.query("inherited", b"HOLD camera,npu"), b"Y")
+                    with patch.object(pinea_device, "_SOCKET_DIR", str(folder)):
+                        leases = pinea_device.acquire("camera", "npu")
+                        try:
+                            self.assertEqual(len(leases), 1)
+                            self.assertEqual(self.query("inherited", b"HOLD camera"), b"B")
+                        finally:
+                            pinea_device.release(leases)
                     self.idle("inherited")
                 finally:
                     child.terminate()

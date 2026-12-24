@@ -41,6 +41,9 @@ def acquire(*resources):
                 held.pop().close()
                 continue
             stream.sendall(("HOLD " + ",".join(kinds) + "\n").encode("ascii"))
+            # A queued request may have to start the systemd service first.
+            # Wait for this same reply, never replay a claim or retry EBUSY.
+            stream.settimeout(1.5)
             reply = stream.recv(1)
             if reply == b"B":
                 raise OSError(errno.EBUSY, endpoint + " busy")

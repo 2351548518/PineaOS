@@ -80,7 +80,7 @@ def project_path(name):
     return Path("frameworks" if name in FRAMEWORKS else "apps") / name
 
 
-def compile_apps(name, test=False, release=False, *, output=None):
+def compile_apps(name, test=False, release=False, *, output=None, local_weights=True):
     framework = name in FRAMEWORKS
     root = ROOT / project_path(name)
     out = output if output is not None else ROOT
@@ -128,7 +128,7 @@ def compile_apps(name, test=False, release=False, *, output=None):
         "-C",
         "link-arg=now",
     ]
-    if name == "gesture_classifier":
+    if name == "gesture_classifier" and local_weights:
         cmd.extend(["--cfg", 'feature="local-weights"'])
     # Transitive dependencies must be discoverable when linking a page;
     # only direct dependencies are visible as names in the Rust prelude.
@@ -223,7 +223,9 @@ def build_shared_host(test, output=None):
     return builder(test, out=(output if output is not None else ROOT) / HOST_DIR)
 
 
-def build_apps(names, release=False, test=False, packages=False, *, output=None):
+def build_apps(
+    names, release=False, test=False, packages=False, *, output=None, local_weights=True
+):
     for module in FRAMEWORKS:
         compile_apps(module, output=output)
     if set(names) == set(APPS):
@@ -232,7 +234,10 @@ def build_apps(names, release=False, test=False, packages=False, *, output=None)
     if test:
         jobs += [(name, True, False) for name in [*FRAMEWORKS, *names]]
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        for job in [pool.submit(compile_apps, *args, output=output) for args in jobs]:
+        for job in [
+            pool.submit(compile_apps, *args, output=output, local_weights=local_weights)
+            for args in jobs
+        ]:
             job.result()
     if packages:
         for name in names:

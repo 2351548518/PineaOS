@@ -21,13 +21,42 @@ const NAMES: [&str; 14] = [
     "数字九",
     "小指",
 ];
-// Exported by tests/export_gesture.py. Full 14-way and separately trained
-// 4-way classifiers, one row of 40 scaled coefficients + bias per class.
-#[cfg(any(not(debug_assertions), feature = "local-weights"))]
-const WEIGHTS: Option<&[u8; 18 * 41 * 8]> = Some(include_bytes!("gesture.weights"));
-// The public checkout does not redistribute a vendor-trained classifier.
-#[cfg(all(debug_assertions, not(feature = "local-weights")))]
-const WEIGHTS: Option<&[u8; 18 * 41 * 8]> = None;
+// Each row holds 40 scaled coefficients and a bias. Both modes share the
+// same format whether exported locally or prepared by the on-board installer.
+type Weights = [u8; 18 * 41 * 8];
+
+#[cfg(feature = "local-weights")]
+fn weights() -> Option<&'static Weights> {
+    Some(include_bytes!("gesture.weights"))
+}
+
+#[cfg(not(feature = "local-weights"))]
+fn decode_weights(data: &[u8]) -> Option<Weights> {
+    let bytes: &Weights = data.try_into().ok()?;
+    if !bytes
+        .chunks_exact(8)
+        .all(|v| f64::from_le_bytes(v.try_into().unwrap()).is_finite())
+    {
+        return None;
+    }
+    Some(*bytes)
+}
+
+#[cfg(not(feature = "local-weights"))]
+fn weights() -> Option<&'static Weights> {
+    use std::sync::OnceLock;
+    static MODEL: OnceLock<Option<Weights>> = OnceLock::new();
+    MODEL
+        .get_or_init(|| {
+            let path = "/var/lib/pineaos-installer/gesture.weights";
+            let meta = std::fs::symlink_metadata(path).ok()?;
+            if !meta.is_file() || meta.len() != std::mem::size_of::<Weights>() as u64 {
+                return None;
+            }
+            decode_weights(&std::fs::read(path).ok()?)
+        })
+        .as_ref()
+}
 
 fn predict(
     points: &[i32],
@@ -36,7 +65,7 @@ fn predict(
     height: i32,
     simple: bool,
 ) -> Option<(usize, f64)> {
-    let weights = WEIGHTS?;
+    let weights = weights()?;
     if points.len() < 71 || width <= 0 || height <= 0 {
         return None;
     }
@@ -173,7 +202,7 @@ impl Gesture {
     }
 
     fn event(&mut self, event: &Event) -> Action {
-        if WEIGHTS.is_none() {
+        if weights().is_none() {
             return match event {
                 Event::Back | Event::Tap(0..=84, 0..=80) => Action::Home,
                 _ => Action::None,
@@ -228,16 +257,9 @@ impl Gesture {
     }
 
     fn draw(&self, c: &mut Canvas) {
-        if WEIGHTS.is_none() {
+        if weights().is_none() {
             c.header("手势分类", "");
-            c.text(
-                42,
-                220,
-                "开发版未加载手势模型，无法开始识别。",
-                19,
-                TEXT,
-                556,
-            );
+            c.text(42, 220, "手势模型不可用，请检查安装状态。", 19, TEXT, 556);
             return;
         }
         if self.guide {
@@ -298,7 +320,17 @@ pinea_sdk::application!(Gesture, "gesture_classifier", Gesture::new());
 mod tests {
     use super::*;
 
-    #[cfg(all(debug_assertions, not(feature = "local-weights")))]
+    #[cfg(not(feature = "local-weights"))]
+    #[test]
+    fn runtime_model_requires_exact_finite_coefficients() {
+        let mut values = [0; std::mem::size_of::<Weights>()];
+        assert!(decode_weights(&values).is_some());
+        assert!(decode_weights(&values[1..]).is_none());
+        values[8..16].copy_from_slice(&f64::NAN.to_le_bytes());
+        assert!(decode_weights(&values).is_none());
+    }
+
+    #[cfg(not(feature = "local-weights"))]
     #[test]
     fn missing_model_never_opens_camera() {
         let mut g = Gesture::new();
@@ -307,7 +339,7 @@ mod tests {
         assert_eq!(predict(&[0; 71], false, 320, 224, false), None);
     }
 
-    #[cfg(any(not(debug_assertions), feature = "local-weights"))]
+    #[cfg(feature = "local-weights")]
     #[test]
     fn all_class_scores_match_offline_numpy_on_both_hands() {
         let mut counts = [0; 2];
@@ -357,7 +389,7 @@ mod tests {
         );
     }
 
-    #[cfg(any(not(debug_assertions), feature = "local-weights"))]
+    #[cfg(feature = "local-weights")]
     #[test]
     fn selecting_modes_and_pausing_use_existing_camera_session() {
         let mut g = Gesture::new();

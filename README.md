@@ -6,14 +6,16 @@
 
 ## 安装 PineaOS
 
-**[下载 ARM64 安装包](https://github.com/2351548518/PineaOS/releases/download/v0.2.0-preview.1/PineaOS-0.2.0-preview.1-pineacam-arm64.pyz) · [下载 SHA-256 校验文件](https://github.com/2351548518/PineaOS/releases/download/v0.2.0-preview.1/PineaOS-0.2.0-preview.1-pineacam-arm64.pyz.sha256) · [版本说明](https://github.com/2351548518/PineaOS/releases/tag/v0.2.0-preview.1)**
+**[下载 ARM64 安装包](https://github.com/2351548518/PineaOS/releases/download/v0.2.0/PineaOS-0.2.0-pineacam-arm64.pyz) · [下载 SHA-256 校验文件](https://github.com/2351548518/PineaOS/releases/download/v0.2.0/PineaOS-0.2.0-pineacam-arm64.pyz.sha256) · [版本说明](https://github.com/2351548518/PineaOS/releases/tag/v0.2.0)**
 
-`v0.2.0-preview.1` 是在原厂系统上安装的预览版，约 15 MB。**不要把 .pyz 写进 SD 卡或交给烧录工具。** 安装时保留原厂启动器、分区、内核和设备绑定。已在隔离 Linux 环境验证文件安装、回退，并仿真测试部分 ARM64 组件。新安装包还没有在一台全新原厂设备上完整开机验收。建议先用备用卡，保留可启动的原卡及个人数据备份。
+`v0.2.0` 是约 15 MiB 的 ARM64 安装包，需在原厂系统上运行。**不要把 .pyz 写进 SD 卡或交给烧录工具。** 安装时保留原厂启动器、分区、内核和设备绑定。在松果 CAM 备用卡上从备份恢复原厂 1.1.12 启动器、应用、内核和配套驱动进行验收，保留了网络和设备身份。建议先在备用卡上试用，保留可启动的原卡及个人数据备份。
 
 ### 1. 准备设备
 
 - 适用范围为原厂 **1.1.12** 的松果 CAM，使用板载 64 位 Linux、systemd、MaixPy 和 `/usr/local/bin/python3`（CPython 3.13）。其他版本、普通 PC、空卡及已改装的 PineaOS 暂不支持覆盖安装。
 - 确保有 root SSH 访问权限、稳定供电以及至少 160 MiB 可用空间。关闭应用自启动，停在原厂桌面。安装过程不需要 MAP Key，也无需在板上下载依赖。
+- 手势分类需要原厂应用目录中未修改的 `clf_dump.npz` 和 `trainSets.npz`。安装时会用设备已有的 NumPy 在板上生成分类参数。如果检查报错，请恢复与固件匹配的原厂应用文件。
+- 已安装预览版的设备，请先用原来的预览包执行下文的 `restore`，再按新版步骤操作。旧版卸载后若提示端口忙，请稍等片刻并确认没有其他服务占用 18766 端口。
 - 下载上方两个同版本文件，保留原文件名。GitHub 自动生成的 `Source code` 供开发使用。
 
 ### 2. 从电脑传到板上
@@ -21,7 +23,7 @@
 在下载目录打开终端。将下面两处 `BOARD_IP` 换成设备「设置 → 网络」里显示的实际地址。首次连接请先核对设备的 SSH 主机指纹。
 
 ~~~sh
-scp -O PineaOS-0.2.0-preview.1-pineacam-arm64.pyz PineaOS-0.2.0-preview.1-pineacam-arm64.pyz.sha256 root@BOARD_IP:/root/
+scp -O PineaOS-0.2.0-pineacam-arm64.pyz PineaOS-0.2.0-pineacam-arm64.pyz.sha256 root@BOARD_IP:/root/
 ssh root@BOARD_IP
 ~~~
 
@@ -31,7 +33,7 @@ ssh root@BOARD_IP
 
 ~~~sh
 cd /root
-PKG=PineaOS-0.2.0-preview.1-pineacam-arm64.pyz
+PKG=PineaOS-0.2.0-pineacam-arm64.pyz
 sha256sum -c "$PKG.sha256" &&
   /usr/local/bin/python3 -IB "$PKG" check &&
   /usr/local/bin/python3 -IB "$PKG" install &&
@@ -47,13 +49,13 @@ sha256sum -c "$PKG.sha256" &&
 先确认能看到 PineaDesk，能点开「设置」、返回桌面、打开 MiniCPM Go 并正常退出。保持 SSH 在线，查看状态。
 
 ~~~sh
-/usr/local/bin/python3 -IB /root/PineaOS-0.2.0-preview.1-pineacam-arm64.pyz status
+/usr/local/bin/python3 -IB /root/PineaOS-0.2.0-pineacam-arm64.pyz status
 ~~~
 
-确认显示 `Desktop ready: True` 且屏幕和触控均正常后，才执行以下命令。执行后再运行 `status` 应看到 `Boot enabled: True`。
+确认显示 `Desktop ready: True` 且屏幕和触控均正常后，才执行以下命令。执行后再运行 `status` 应看到 `Boot enabled: True`。然后在桌面空闲时正常重启，重新通过 SSH 登录，再执行一次上面的 `status`，确认两项均为 `True`。
 
 ~~~sh
-/usr/local/bin/python3 -IB /root/PineaOS-0.2.0-preview.1-pineacam-arm64.pyz enable
+/usr/local/bin/python3 -IB /root/PineaOS-0.2.0-pineacam-arm64.pyz enable
 ~~~
 
 ### 5. 恢复原厂桌面
@@ -61,19 +63,19 @@ sha256sum -c "$PKG.sha256" &&
 退出应用，保留并使用**安装时的同一份文件**。试用期间和开启自启动后均可执行。
 
 ~~~sh
-/usr/local/bin/python3 -IB /root/PineaOS-0.2.0-preview.1-pineacam-arm64.pyz restore
+/usr/local/bin/python3 -IB /root/PineaOS-0.2.0-pineacam-arm64.pyz restore
 ~~~
 
 恢复会撤销安装器添加的启动配置，移除未改动的程序文件和 MiniCPM Go 注册项。原始索引和安装清单保留在 `/var/lib/pineaos-installer-restored-*`。后来安装的应用、改过的文件、服务账户、对话及个人 Key 会保留。若索引被改写到无法安全区分原记录，程序会停止并提示检查备份。若已启用开机桌面且 SSH 无法连接，可关机断电后换回备份卡。[安装器和恢复细节](tools/packaging/README.md)
 
 ### 可选功能
 
-- 包含 PineaDesk、PineaSDK、50 个 ARM64 应用模块、MiniCPM Go 和设备服务。加载取决于原厂应用入口及驱动是否匹配。手势分类器继续使用原厂版本。官方 O5 入口依赖设备原有的官方程序和绑定。
+- 包含 PineaDesk、PineaSDK、51 个 ARM64 Rust 应用模块、MiniCPM Go 和设备服务。加载取决于原厂应用入口及驱动是否匹配。[手势分类](apps/gesture_classifier/README.md)由 Rust 执行，原厂模型文件留在本机。部分硬件适配仍使用 MaixPy。官方 O5 入口依赖设备原有的官方程序和绑定。
 - 不分发模型权重、专用宠物图集、参考音频、Node 插件运行时或独立终端沙箱。部分宠物外观、语音、插件和命令行功能受限。网络状态服务会向 MAP 发起无需密钥的连通性检查。
 - MiniCPM Go 云端功能使用自己的 MAP 账户，可能产生费用。要首次配置个人 Key，请先结束当前任务，再在板上交互终端执行下方命令。输入时不回显。安装器不会覆盖已有 Key，恢复桌面也不会删除它。
 
 ~~~sh
-/usr/local/bin/python3 -IB /root/PineaOS-0.2.0-preview.1-pineacam-arm64.pyz key
+/usr/local/bin/python3 -IB /root/PineaOS-0.2.0-pineacam-arm64.pyz key
 ~~~
 
 ## 开发者入口
