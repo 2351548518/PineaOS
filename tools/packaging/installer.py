@@ -1,4 +1,4 @@
-"""PineaOS preview installer. No downloads, partition writes, or firmware replacement."""
+"""PineaOS installer. No downloads, partition writes, or firmware replacement."""
 
 import argparse
 import hashlib
@@ -24,6 +24,13 @@ SESSION = "usr/local/libexec/pineadesk/pineadesk-session"
 ACCOUNT = "minicpm-go"
 DATA = "var/lib/minicpm-go"
 STATE = "var/lib/pineaos-installer"
+WEIGHTS = "/" + STATE + "/gesture.weights"
+MODEL_SIZE = 18 * 41 * 8
+CONVERTER = RELEASE + "/gesture_classifier/prepare_model.py"
+GESTURE_INPUTS = (
+    ("clf_dump.npz", 7354, "8207fa71eb9cd8a5b15ba8e4a758d38a7ed6fa33bca10f81e438b462b7f88582"),
+    ("trainSets.npz", 629266, "bb522b3834122ce935a7a1cded615f17d97ddcd1f9e7df80057da1ca2a550399"),
+)
 INFO = "maixapp/apps/app.info"
 STOCK = "maixapp/apps/launcher/launcher"
 STOCK_HASH = "b0084505c4d02d15f858bf3b67ab269ea3e01a162fff5a3883eb08cdb83f8eea"
@@ -73,9 +80,15 @@ def sha(data):
 
 def valid_path(path):
     if not re.fullmatch(r"[a-zA-Z0-9_./-]+", path) or any(
-        part in ("", ".", "..", "gesture_classifier") for part in path.split("/")
+        part in ("", ".", "..") for part in path.split("/")
     ):
         return False
+    if "gesture_classifier" in path.split("/"):
+        return path in {
+            CONVERTER,
+            RELEASE + "/gesture_classifier/libapp.so",
+            RELEASE + "/gesture_classifier/gesture_adapter.py",
+        }
     if path in ("opt/pineacam/bluetooth/pinea-bt", "usr/local/libexec/pinea-network"):
         return True
     if path in {"usr/local/libexec/pinea/pinea-" + s for s in ("audio", "camera", "power")}:
@@ -131,6 +144,8 @@ def verify(z):
             "maixapp/apps/minicpm_go/main.py",
             "maixapp/apps/pinea_desk/main.py",
             RELEASE + "/sdk/pinea_runtime.py",
+            CONVERTER,
+            RELEASE + "/gesture_classifier/gesture_adapter.py",
             *("etc/systemd/system/" + u for u in UNITS),
         }
         <= set(files),
@@ -138,7 +153,8 @@ def verify(z):
     )
     apps = manifest["apps"]
     require(
-        len(set(apps)) == len(apps) == 50
+        len(set(apps)) == len(apps) == 51
+        and "gesture_classifier" in apps
         and all(RELEASE + "/" + a + "/libapp.so" in files for a in apps),
         "application inventory mismatch",
     )
@@ -264,8 +280,12 @@ class Install:
             "use the same installer version",
         )
         if full:
+            model = self.state / "gesture.weights"
+            ensure_regular(model)
+            ensure_regular(self.state / "complete")
             require(
-                (self.state / "complete").is_file()
+                model.stat().st_size == MODEL_SIZE
+                and (self.state / "complete").read_bytes() == sha(model.read_bytes()).encode()
                 and self.link.is_symlink()
                 and os.readlink(self.link) == Path(RELEASE).name,
                 "incomplete install, run restore",
@@ -298,8 +318,10 @@ class Install:
             ensure_regular(self.info)
             require(self.info.read_bytes() == original, "app.info changed during install")
             self.replace_info(original + ENTRY)
-            prepare()
-            write(self.state / "complete", b"ok\n")
+            weights = prepare()
+            require(len(weights) == MODEL_SIZE, "incomplete gesture model")
+            write(self.state / "gesture.weights", weights)
+            write(self.state / "complete", sha(weights).encode())
         except BaseException:
             self.cleanup()
             raise
@@ -489,12 +511,37 @@ def stock():
     )
 
 
+def model_inputs(root=Path("/")):
+    folder = root / "maixapp/apps/gesture_classifier"
+    require(folder.resolve() == folder, "unexpected gesture source directory")
+    sources = []
+    for name, size, digest in GESTURE_INPUTS:
+        path = folder / name
+        ensure_regular(path)
+        require(path.stat().st_size == size, f"unexpected factory model size: {name}")
+        blob = path.read_bytes()
+        require(sha(blob) == digest, f"unexpected factory model: {name}")
+        sources.append(blob)
+    return sources
+
+
+def check_port(port=18766):
+    import socket
+
+    # Match the Unix Rust TcpListener. A recent close leaves TIME_WAIT sockets,
+    # but a second listener must still fail even if both specify SO_REUSEADDR.
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("127.0.0.1", port))
+        sock.listen(1)
+
+
 def preflight(inst):
     import grp
-    import socket
 
     inst.fresh()
     stock()
+    model_inputs()
     require(
         sys.version_info[:2] == (3, 13)
         and os.path.samefile(sys.executable, "/usr/local/bin/python3"),
@@ -523,8 +570,7 @@ def preflight(inst):
         require(
             result.stdout.strip() == "not-found", f"unit already present or unavailable: {unit}"
         )
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 18766))
+    check_port()
     search = [
         Path(p)
         for p in (LIBS + ":/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu").split(":")
@@ -547,6 +593,13 @@ def preflight(inst):
 
 
 def prepare():
+    full, training = model_inputs()
+    weights = subprocess.check_output(
+        [sys.executable, "-IB", "/" + CONVERTER, str(len(full))],
+        input=full + training,
+        env=dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1"),
+        timeout=60,
+    )
     run("/" + SESSION, "--check")
     run("/" + FRONTEND, "--check")
     for name in ("go-agent", "go-terminal"):
@@ -572,6 +625,7 @@ def prepare():
     for folder in (ui, ui / "inbox", ui / "skills"):
         private(folder, (0, 0))
     ctl("daemon-reload")
+    return weights
 
 
 def configure_key():

@@ -17,7 +17,7 @@ python -IB apps/human_pose/build.py --test --bundle
 
 单应用构建生成 `apps/human_pose/build/` 下的 `libapp.so`、`tests` 和 `human_pose.zip`。安装包供 ABI 16 宿主使用，不会自动安装到板端。部分应用复用同级目录的 Rust 模块，单独构建时请保留仓库目录结构。
 
-发布[手势分类](gesture_classifier/README.md)前需从自己的备份生成模型。原厂程序、图标及备份目录不随仓库分发。如需校验或导出原程序，将 `PINEA_BACKUP_ROOT` 指向包含 `pre-rust-016` 子目录的本地备份根目录。
+私有构建的[手势分类](gesture_classifier/README.md)可使用自己的备份生成模型。公开安装包直接使用设备上的原厂数据。原厂程序、图标及备份目录不随仓库分发。如需校验或导出原程序，将 `PINEA_BACKUP_ROOT` 指向包含 `pre-rust-016` 子目录的本地备份根目录。
 
 新增或修改应用元数据后，在仓库根运行 `python -IB -X utf8 frameworks/PineaSDK/tools/index_projects.py --write` 更新此索引。
 

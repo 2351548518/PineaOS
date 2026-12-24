@@ -105,12 +105,23 @@ def assemble(put):
                 "unrecognized native model client",
             )
         put(base + "sdk/" + src.name, src, 0o755 if src.name == "pinea-studio" else 0o644)
-    # This target embeds private weights at compile time. Keep the factory application.
-    names = sorted(set(sdk["NAMES"]) - {"gesture_classifier"})
-    check(len(names) == 50, "review new app inventory before publication")
+    # Always rebuild outside the developer's SDK bundle directory. A private
+    # build at apps/gesture_classifier/build may contain embedded model data.
+    public = NATIVE / "device"
+    build = runpy.run_path(str(SDK / "build.py"))
+    build["build_apps"](["gesture_classifier"], packages=True, output=public, local_weights=False)
+    names = sorted(sdk["NAMES"])
+    check(len(set(names)) == len(names) == 51, "review new app inventory before publication")
     for name in names:
         folder = ROOT / "apps" / name
-        paths = {"libapp.so": folder / "build/libapp.so"}
+        target = (public / "apps" / name if name == "gesture_classifier" else folder) / "build"
+        paths = {"libapp.so": target / "libapp.so"}
+        if name == "gesture_classifier":
+            check(
+                installer.WEIGHTS.encode() in paths["libapp.so"].read_bytes(),
+                "expected device model loader",
+            )
+            put(installer.CONVERTER, folder / "app/prepare_model.py")
         paths.update(
             {
                 p.name: p
@@ -118,7 +129,7 @@ def assemble(put):
                 if p.name.endswith("_adapter.py") or p.name == "settings_wireless.py"
             }
         )
-        with zipfile.ZipFile(folder / "build" / (name + ".zip")) as bundle:
+        with zipfile.ZipFile(target / (name + ".zip")) as bundle:
             meta = json.loads(bundle.read("bundle.json"))
         check(
             meta["abi"] == 16
@@ -148,7 +159,7 @@ def assemble(put):
 def build(output, development=False):
     version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
     check(
-        re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+", version), "expected preview version"
+        re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-preview\.[0-9]+)?", version), "unexpected version"
     )
     if not development:
         check(not git("status", "--porcelain"), "build public assets from a clean checkout")

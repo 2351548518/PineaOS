@@ -7,7 +7,7 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [features]
-# Embed a locally exported classifier in development builds. Releases always require it.
+# Private development bundles only. Public builds load the device-local model.
 local-weights = []
 
 [dependencies]
