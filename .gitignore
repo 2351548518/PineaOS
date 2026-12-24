@@ -18,6 +18,7 @@ local/
 *.log
 *.jsonl
 *.raw
+*.raw.sha256
 *.pcm
 *.wav
 *.rgbz
@@ -33,6 +34,7 @@ local/
 *.deb
 *.iso
 *.img
+*.img.sha256
 *.onnx
 *.axmodel
 *.safetensors
