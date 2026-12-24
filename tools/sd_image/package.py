@@ -7,13 +7,15 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 KERNEL = HERE.parents[1] / "system/kernel/tools"
-NAME = "PineaOS-SD-Kit-0.3.0-1"
+NAME = "PineaOS-SD-Kit-0.3.0-2"
 KIT_FILES = (
     "README.md",
     "make_image.py",
     "factory.py",
     "inventory.json",
     "first_boot.py",
+    "grow_root.py",
+    "pinea-grow-root.service",
     "guest.sh",
 )
 SUPPORT_FILES = ("kernel_inputs.py", "kernel_vm.py")

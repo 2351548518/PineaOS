@@ -78,7 +78,7 @@ def main():
             "unexpected SD mount",
         )
     os.umask(0o077)
-    STATE.mkdir(mode=0o700, exist_ok=True)
+    require((STATE / "grow.done").is_file(), "root growth has not been verified")
     attempted = STATE / "attempted"
     with attempted.open("x") as f:
         f.write("PineaOS 0.3.0\n")
